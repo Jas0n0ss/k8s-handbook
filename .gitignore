@@ -1,0 +1,12 @@
+.venv/
+site/
+.screens/
+.chrome-*/
+.chrome-profile*/
+source-repo/
+__pycache__/
+*.pyc
+.DS_Store
+.npm-cache/
+node_modules/
+.wrangler/

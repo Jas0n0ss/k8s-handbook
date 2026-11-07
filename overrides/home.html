@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <meta name="theme-color" content="#0A0F1C">
+{% endblock %}
+
+{% block site_nav %}{% endblock %}
+{% block tabs %}{% endblock %}
+
+{% block container %}
+  <div class="home-shell" data-md-component="content">
+    <article class="md-typeset home-article">
+      {{ page.content }}
+    </article>
+  </div>
+{% endblock %}
+
+{% block footer %}{% endblock %}
