@@ -4,6 +4,9 @@
 
 站点基于 **MkDocs + Material for MkDocs** 构建，支持全文搜索、明暗主题、响应式布局、Mermaid 架构图与可复制的 YAML。
 
+- **在线站点**：https://k8s-handbook.pages.dev/
+- **代码仓库**：https://github.com/Jas0n0ss/k8s-handbook
+
 ![首页](docs/assets/screenshots/home.png)
 
 ## 快速开始
@@ -11,7 +14,7 @@
 需要 Python 3.10+。
 
 ```bash
-cd k8s-doc
+cd k8s-handbook
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -27,7 +30,34 @@ mkdocs serve -a 127.0.0.1:8000
 ./build.sh    # 严格模式构建到 site/
 ```
 
-构建产物在 `site/`，可以直接部署到 GitHub Pages、Nginx 或任意静态托管。
+构建产物在 `site/`，可以直接部署到 Cloudflare Pages、Nginx 或任意静态托管。
+
+## 部署
+
+### Cloudflare Pages
+
+站点已部署到 Cloudflare Pages 项目 `k8s-handbook`：
+
+- 生产地址：https://k8s-handbook.pages.dev/
+- 配置文件：[`wrangler.toml`](wrangler.toml)
+- 自定义响应头：[`docs/_headers`](docs/_headers)
+
+手动部署：
+
+```bash
+export CLOUDFLARE_API_TOKEN=...
+export CLOUDFLARE_ACCOUNT_ID=...
+./deploy.sh
+```
+
+仓库内置了 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)。在 GitHub 仓库设置中添加以下 Secrets 后，推送到 `main` 会自动构建并部署：
+
+| Secret | 内容 |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token，权限至少包含 `Account.Cloudflare Pages:Edit` |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID |
+
+未配置 Secrets 时，工作流仍会执行构建校验，只跳过部署步骤。
 
 ## 内容结构
 
@@ -52,7 +82,7 @@ mkdocs serve -a 127.0.0.1:8000
 ## 目录
 
 ```text
-k8s-doc/
+k8s-handbook/
 ├── mkdocs.yml                 # 站点配置与导航
 ├── requirements.txt
 ├── serve.sh / build.sh

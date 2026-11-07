@@ -10,3 +10,5 @@ __pycache__/
 .npm-cache/
 node_modules/
 .wrangler/
+
+.wrangler-config/
