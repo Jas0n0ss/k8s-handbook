@@ -1,17 +1,11 @@
----
-title: 环境与工具
-description: 准备 Kubernetes 实验环境：虚拟机规划、系统预检、containerd、kubeadm、kubectl 与常用工具链。
----
-
 # 环境与工具
 
-<p class="chapter-deck">90% 的集群部署失败，都能在安装前避免：swap 没关、内核模块没加载、时间不同步、沙箱镜像拉不到。这一章把「装之前该做的事」一次做对。</p>
+> 90% 的集群部署失败，都能在安装前避免：swap 没关、内核模块没加载、时间不同步、沙箱镜像拉不到。这一章把「装之前该做的事」一次做对。
 
-<div class="chapter-meta">
-  <span>难度 · 入门</span>
-  <span>预计 45 分钟</span>
-  <span>前置：Linux、SSH、网络基础</span>
-</div>
+:层级: L1 · 入门
+:难度: 入门
+:预计: 45 分钟
+:前置: Linux、SSH、网络基础
 
 ## 你将学到
 
@@ -44,9 +38,10 @@ description: 准备 Kubernetes 实验环境：虚拟机规划、系统预检、c
 | 系统 | Ubuntu 22.04 / 24.04 | 22.04 LTS |
 | 网络 | 同一二层网段 | 固定 IP + 可访问外网 |
 
-!!! tip "为什么推荐 Ubuntu"
+:::{tip} 为什么推荐 Ubuntu
 
-    仓库中的 Ansible playbook、containerd 配置、内核参数示例都以 Debian / Ubuntu 为基线。用 CentOS / Rocky 也能做，但需要自行替换包管理与 SELinux 配置，初学阶段会增加变量。
+仓库中的 Ansible playbook、containerd 配置、内核参数示例都以 Debian / Ubuntu 为基线。用 CentOS / Rocky 也能做，但需要自行替换包管理与 SELinux 配置，初学阶段会增加变量。
+:::
 
 ## 节点规划
 
@@ -201,9 +196,10 @@ containerd 2.x 的 registry 配置与 1.x 有差异。以 1.7 为例，编辑 `/
 
 然后 `sudo systemctl restart containerd`。
 
-!!! warning "配置格式随版本变化"
+:::{warning} 配置格式随版本变化
 
-    仓库 README 也提示：`registry.mirrors` / `registry.configs` 在 containerd 2.x 中逐步弃用，新格式使用 `[plugins."io.containerd.cri.v1.images".registry]`。配置前先执行 `containerd --version`，按对应版本文档修改，不要盲目复制。
+仓库 README 也提示：`registry.mirrors` / `registry.configs` 在 containerd 2.x 中逐步弃用，新格式使用 `[plugins."io.containerd.cri.v1.images".registry]`。配置前先执行 `containerd --version`，按对应版本文档修改，不要盲目复制。
+:::
 
 ## 安装 kubeadm、kubelet、kubectl
 
@@ -349,4 +345,4 @@ exit "$fail"
 - [kubeadm 安装准备](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/)
 - [containerd 配置文档](https://github.com/containerd/containerd/blob/main/docs/cri/config.md)
 - [Kubernetes 端口与协议](https://kubernetes.io/docs/reference/networking/ports-and-protocols/)
-- 下一步：[集群部署](cluster-install.md)
+- 下一步：[集群部署](cluster-install.html)

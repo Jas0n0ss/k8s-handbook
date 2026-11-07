@@ -1,17 +1,11 @@
----
-title: Helm 与包管理
-description: 从 Chart、Release、Values 到 upgrade/rollback，用 Helm 部署 ingress-nginx、OpenEBS、Harbor 与 WordPress，并掌握打包与私有仓库实践。
----
-
 # Helm 与包管理
 
-<p class="chapter-deck">装了十几个组件之后，`kubectl apply -f` 的清单会变成一堆没人敢改的 YAML：镜像 tag 散落在十几处，回滚靠翻 Git 历史，环境差异靠复制目录。Helm 把「一组资源」打包成带版本、带默认值、可参数化的 Chart，再用 Release 记录每一次变更。</p>
+> 装了十几个组件之后，`kubectl apply -f` 的清单会变成一堆没人敢改的 YAML：镜像 tag 散落在十几处，回滚靠翻 Git 历史，环境差异靠复制目录。Helm 把「一组资源」打包成带版本、带默认值、可参数化的 Chart，再用 Release 记录每一次变更。
 
-<div class="chapter-meta">
-  <span>难度 · 入门到进阶</span>
-  <span>预计 50 分钟</span>
-  <span>前置：Deployment、Service、Ingress</span>
-</div>
+:层级: L4 · 实战
+:难度: 入门到进阶
+:预计: 50 分钟
+:前置: Deployment、Service、Ingress
 
 ## 你将学到
 
@@ -37,7 +31,9 @@ Kubernetes 的声明式 API 解决了「描述期望状态」，但没解决「�
 
 ### Chart 目录结构
 
-```text title="demo/"
+```{code-block} text
+:caption: demo/
+
 demo/
 ├── Chart.yaml         # 名称、version、appVersion、依赖声明
 ├── values.yaml        # 默认值
@@ -52,7 +48,9 @@ demo/
 
 `templates/` 里是 Go template，渲染时能拿到四个内置对象：`.Values`（合并后的配置）、`.Release`（`Name`、`Namespace`、`Revision`、`IsInstall`、`IsUpgrade`）、`.Chart`（`Chart.yaml` 的内容）、`.Capabilities`（`KubeVersion`、`APIVersions`，用于按集群版本分支）。
 
-```yaml title="demo/templates/deployment.yaml"
+```{code-block} yaml
+:caption: demo/templates/deployment.yaml
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -83,7 +81,7 @@ helm upgrade app ./demo --set-string image.tag="1.10"         # 否则 1.10 会�
 
 ### install、upgrade、rollback 与 hooks
 
-```mermaid
+```{mermaid}
 flowchart LR
   C["Chart 模板"] --> R["helm template 渲染"]
   V["values.yaml / -f / --set"] --> R
@@ -100,7 +98,9 @@ flowchart LR
 
 ### 依赖、打包与私有仓库
 
-```yaml title="demo/Chart.yaml"
+```{code-block} yaml
+:caption: demo/Chart.yaml
+
 apiVersion: v2
 name: demo
 version: 0.1.0
@@ -122,11 +122,13 @@ dependencies:
 
 ## 动手实验
 
-!!! example "实验：从 helm create 到私有仓库，再装一个 Harbor"
+:::{admonition} 实验：从 helm create 到私有仓库，再装一个 Harbor
+:class: example
 
-    **目标**：手写 Chart、改 values、完成 upgrade/rollback、打包成仓库，最后用仓库里的 values 部署 Harbor。
+**目标**：手写 Chart、改 values、完成 upgrade/rollback、打包成仓库，最后用仓库里的 values 部署 Harbor。
 
-    **前置**：Helm 3.x；集群有 `nfs-csi` StorageClass 与 ingress-nginx；可选装 `helm-diff` 插件。
+**前置**：Helm 3.x；集群有 `nfs-csi` StorageClass 与 ingress-nginx；可选装 `helm-diff` 插件。
+:::
 
 ### 步骤 1 · 创建并检查 Chart
 
@@ -145,7 +147,9 @@ metadata:
 
 ### 步骤 2 · 用 values 覆盖默认配置
 
-```yaml title="my-values.yaml"
+```{code-block} yaml
+:caption: my-values.yaml
+
 replicaCount: 2
 image: {repository: ikubernetes/demoapp, tag: "v1.0"}
 logLevel: debug
@@ -257,4 +261,4 @@ persistentvolumeclaim/harbor-registry   Bound   pvc-...   5Gi        nfs-csi
 - [Helm 官方文档](https://helm.sh/docs/)
 - [Chart 模板指南](https://helm.sh/docs/chart_template_guide/)
 - [原仓库示例：helm-examples](https://github.com/iKubernetes/learning-k8s/tree/master/helm-examples)
-- 相关章节：[Jenkins 流水线](jenkins.md)、[备份与恢复：Velero](../platform/backup.md)
+- 相关章节：[Jenkins 流水线](jenkins.html)、[备份与恢复：Velero](../platform/backup.html)

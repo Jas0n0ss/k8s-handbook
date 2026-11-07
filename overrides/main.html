@@ -1,7 +1,0 @@
-{% extends "base.html" %}
-
-{# 把本地 Mermaid 放到主题 bundle 之前，避免 Material 回退到 CDN #}
-{% block scripts %}
-  <script src="{{ 'assets/javascripts/mermaid.min.js' | url }}"></script>
-  {{ super() }}
-{% endblock %}

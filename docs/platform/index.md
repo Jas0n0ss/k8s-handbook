@@ -1,13 +1,9 @@
----
-title: 平台能力总览
-description: Kubernetes 平台能力的依赖关系、安装顺序与选型建议，覆盖调度、可观测性、网络、存储、证书、备份与多集群。
----
-
 # 平台能力总览
 
 <p class="chapter-deck">集群能启动，只是平台工程的起点。真正让 Kubernetes 可用的，是网络、存储、可观测性、证书、备份这些「第二层能力」。本章给出一张依赖地图，帮你决定先装什么、后装什么，以及哪些其实可以不装。</p>
 
 <div class="chapter-meta">
+  <span class="level">L3 · 平台</span>
   <span>难度 · 进阶</span>
   <span>预计 30 分钟</span>
   <span>前置：核心对象、集群部署</span>
@@ -39,7 +35,7 @@ description: Kubernetes 平台能力的依赖关系、安装顺序与选型建�
 
 ## 依赖地图
 
-```mermaid
+```{mermaid}
 flowchart TB
   subgraph L0[集群底座]
     K[Kubernetes v1.31]
@@ -81,20 +77,21 @@ flowchart TB
 
 | 步骤 | 安装内容 | 依赖 | 验证 | 对应章节 |
 | --- | --- | --- | --- | --- |
-| 1 | CNI 插件 | 集群初始化时指定 Pod CIDR | `kubectl get pods -n kube-system` | [CNI 网络](cni.md) |
-| 2 | metrics-server | CNI、kubelet 证书 | `kubectl top nodes` | [调度与弹性](scheduling.md) |
-| 3 | StorageClass | 磁盘 / NFS / LVM | PVC 变为 `Bound` | [存储扩展](storage-addons.md) |
-| 4 | MetalLB / OpenELB | CNI、可用 IP 段 | Service 获得 `EXTERNAL-IP` | [负载均衡](loadbalancer.md) |
-| 5 | ingress-nginx | MetalLB 或 NodePort | `curl` 命中后端 | [负载均衡](loadbalancer.md) |
-| 6 | Prometheus / Grafana | StorageClass | Target 全部 `UP` | [Prometheus](prometheus.md) |
-| 7 | Loki 或 ECK | StorageClass、对象存储 | Grafana 能查到日志 | [日志与 ELK](logging.md) |
-| 8 | cert-manager | ingress-nginx | Certificate 变为 `Ready` | [证书管理](cert-manager.md) |
-| 9 | Velero | 对象存储、快照能力 | Backup 状态 `Completed` | [备份与恢复](backup.md) |
-| 10 | Karmada | 多个可用集群 | 资源被分发到成员集群 | [多集群](karmada.md) |
+| 1 | CNI 插件 | 集群初始化时指定 Pod CIDR | `kubectl get pods -n kube-system` | [CNI 网络](cni.html) |
+| 2 | metrics-server | CNI、kubelet 证书 | `kubectl top nodes` | [调度与弹性](scheduling.html) |
+| 3 | StorageClass | 磁盘 / NFS / LVM | PVC 变为 `Bound` | [存储扩展](storage-addons.html) |
+| 4 | MetalLB / OpenELB | CNI、可用 IP 段 | Service 获得 `EXTERNAL-IP` | [负载均衡](loadbalancer.html) |
+| 5 | ingress-nginx | MetalLB 或 NodePort | `curl` 命中后端 | [负载均衡](loadbalancer.html) |
+| 6 | Prometheus / Grafana | StorageClass | Target 全部 `UP` | [Prometheus](prometheus.html) |
+| 7 | Loki 或 ECK | StorageClass、对象存储 | Grafana 能查到日志 | [日志与 ELK](logging.html) |
+| 8 | cert-manager | ingress-nginx | Certificate 变为 `Ready` | [证书管理](cert-manager.html) |
+| 9 | Velero | 对象存储、快照能力 | Backup 状态 `Completed` | [备份与恢复](backup.html) |
+| 10 | Karmada | 多个可用集群 | 资源被分发到成员集群 | [多集群](karmada.html) |
 
-!!! warning "不要一次装完"
+:::{warning} 不要一次装完
 
-    在 4C8G 的单机实验环境里同时安装 Prometheus、Loki、ECK、GitLab，最常见的结局是节点 OOM，然后误以为是 Kubernetes 的问题。一次只加一个能力域，记录资源占用，再决定是否保留。
+在 4C8G 的单机实验环境里同时安装 Prometheus、Loki、ECK、GitLab，最常见的结局是节点 OOM，然后误以为是 Kubernetes 的问题。一次只加一个能力域，记录资源占用，再决定是否保留。
+:::
 
 ## 选型判断
 
@@ -147,9 +144,10 @@ Prometheus 负责指标，日志侧二选一即可：
 | Velero | 1.15+ | 注意 node-agent 与 CSI |
 | Karmada | 1.13+ | 与成员集群版本保持兼容 |
 
-!!! note "版本不是越新越好"
+:::{note} 版本不是越新越好
 
-    平台组件与 Kubernetes 有版本 skew 限制。升级集群前，先查组件的兼容矩阵；升级 CNI / CSI 时，先在测试集群验证 Pod 网络与 PVC 挂载。
+平台组件与 Kubernetes 有版本 skew 限制。升级集群前，先查组件的兼容矩阵；升级 CNI / CSI 时，先在测试集群验证 Pod 网络与 PVC 挂载。
+:::
 
 ## 实验：检查你的平台完成度
 
@@ -210,4 +208,4 @@ kubectl get servicemonitors -A 2>/dev/null | head -10
 - [Kubernetes 官方文档：集群管理](https://kubernetes.io/docs/tasks/administer-cluster/)
 - [CNCF 云原生全景图](https://landscape.cncf.io/)
 - [原仓库目录](https://github.com/iKubernetes/learning-k8s)
-- 下一章：[调度、资源与弹性](scheduling.md)
+- 下一章：[调度、资源与弹性](scheduling.html)

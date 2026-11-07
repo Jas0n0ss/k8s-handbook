@@ -1,13 +1,9 @@
----
-title: 应用交付与实战
-description: 从 Helm 打包、Jenkins/GitLab 流水线到 WordPress、微服务商城与私有云的端到端交付实战。
----
-
 # 应用交付与实战
 
 <p class="chapter-deck">会部署一个 Pod，和能交付一套系统，是两件事。这一部分把 Helm、CI/CD、Ingress、存储、可观测性串成一条完整链路，再用三个真实案例检验你是否能把它们组合起来。</p>
 
 <div class="chapter-meta">
+  <span class="level">L4 · 实战</span>
   <span>难度 · 实战</span>
   <span>预计 60 分钟</span>
   <span>前置：核心对象、平台能力</span>
@@ -23,7 +19,7 @@ description: 从 Helm 打包、Jenkins/GitLab 流水线到 WordPress、微服务
 
 ## 交付的五个阶段
 
-```mermaid
+```{mermaid}
 flowchart LR
   A[代码提交] --> B[构建镜像]
   B --> C[推送仓库]
@@ -38,11 +34,11 @@ flowchart LR
 
 | 阶段 | 关键问题 | 本站对应章节 |
 | --- | --- | --- |
-| 构建 | 镜像是否可复现、是否最小化 | [Jenkins](jenkins.md)、[GitLab](gitlab.md) |
-| 打包 | 不同环境如何复用同一份清单 | [Helm](helm.md) |
-| 部署 | 用何种策略发布、失败如何回滚 | [工作负载](../core/workloads.md) |
-| 暴露 | 域名、TLS、灰度 | [负载均衡](../platform/loadbalancer.md) |
-| 观测 | 部署后如何确认真的健康 | [Prometheus](../platform/prometheus.md) |
+| 构建 | 镜像是否可复现、是否最小化 | [Jenkins](jenkins.html)、[GitLab](gitlab.html) |
+| 打包 | 不同环境如何复用同一份清单 | [Helm](helm.html) |
+| 部署 | 用何种策略发布、失败如何回滚 | [工作负载](../core/workloads.html) |
+| 暴露 | 域名、TLS、灰度 | [负载均衡](../platform/loadbalancer.html) |
+| 观测 | 部署后如何确认真的健康 | [Prometheus](../platform/prometheus.html) |
 
 ## 三条实战路线
 
@@ -56,7 +52,7 @@ flowchart LR
 - 为什么 MySQL 需要 headless Service？
 - 删除 WordPress Pod 后，为什么数据还在？
 
-进入：[WordPress 综合实战](wordpress.md)
+进入：[WordPress 综合实战](wordpress.html)
 
 ### 路线二：微服务商城（多组件、依赖顺序）
 
@@ -66,13 +62,13 @@ Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上
 - 注册中心 / 配置中心挂了，应用会表现成什么样；
 - 如何用 SkyWalking 把一次请求串起来。
 
-进入：[微服务商城](microservices.md)
+进入：[微服务商城](microservices.html)
 
 ### 路线三：私有云（基础设施 + 平台 + 应用）
 
 从 OpenStack Heat 模板创建虚拟机，到 kubeadm 集群、Flannel、ingress-nginx、Kuboard、基础服务、商城应用。这是最接近「从零交付一个私有云」的路径。
 
-进入：[私有云案例](private-cloud.md)
+进入：[私有云案例](private-cloud.html)
 
 ## 工具链定位
 
@@ -84,9 +80,10 @@ Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上
 | Kuboard | 可视化排错、RBAC 展示 | 代替 `kubectl` 做精确操作 |
 | Argo CD（未展开） | Git 作为唯一事实源的持续部署 | 手工 hotfix 的替代品 |
 
-!!! tip "先手工，再自动化"
+:::{tip} 先手工，再自动化
 
-    在写 Pipeline 之前，先把整条链路手工跑通：`docker build` → `docker push` → `helm upgrade --install` → `kubectl rollout status`。流水线只是把这些命令固化，手工都没跑通就自动化，只会把错误藏得更深。
+在写 Pipeline 之前，先把整条链路手工跑通：`docker build` → `docker push` → `helm upgrade --install` → `kubectl rollout status`。流水线只是把这些命令固化，手工都没跑通就自动化，只会把错误藏得更深。
+:::
 
 ## 一个最小可用的交付检查清单
 
@@ -111,7 +108,7 @@ Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上
 - Helm 3.16+、`kubectl`、`git`；
 - 能访问镜像仓库（或已配置镜像加速）。
 
-如果缺其中一项，先回到 [平台能力总览](../platform/index.md) 补齐，不要在案例里临时修基础设施。
+如果缺其中一项，先回到 [平台能力总览](../platform/index.html) 补齐，不要在案例里临时修基础设施。
 
 ## 常见失败点
 

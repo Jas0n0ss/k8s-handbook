@@ -1,21 +1,15 @@
----
-title: 排错手册
-description: 一套系统化的 Kubernetes 排错方法，覆盖 Pod、网络、存储、节点与控制平面的高频故障。
----
-
 # 排错手册
 
-<p class="chapter-deck">排错不是「猜一个原因然后重启」。先确定故障边界，再收集证据，最后验证假设。这份手册给你一套可以重复执行的流程，以及一张按现象索引的故障表。</p>
+> 排错不是「猜一个原因然后重启」。先确定故障边界，再收集证据，最后验证假设。这份手册给你一套可以重复执行的流程，以及一张按现象索引的故障表。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>用途 · 故障处理</span>
-  <span>前置：核心对象、网络、存储</span>
-</div>
+:层级: L5 · 参考
+:难度: 进阶
+:用途: 故障处理
+:前置: 核心对象、网络、存储
 
 ## 五步排错法
 
-```mermaid
+```{mermaid}
 flowchart LR
   A[定义现象] --> B[确定边界]
   B --> C[收集证据]
@@ -32,9 +26,10 @@ flowchart LR
 4. **提出假设**：一次只验证一个，写出「如果假设成立，应该看到什么」。
 5. **验证并修复**：修复后做回归，确认没有引入新问题。
 
-!!! warning "先取证，再重启"
+:::{warning} 先取证，再重启
 
-    `kubectl delete pod` 会清掉容器日志与上一次退出状态。先执行 `kubectl logs --previous`、`describe`、保存事件，再考虑重启。
+`kubectl delete pod` 会清掉容器日志与上一次退出状态。先执行 `kubectl logs --previous`、`describe`、保存事件，再考虑重启。
+:::
 
 ## 第一分钟做什么
 
@@ -267,4 +262,4 @@ kubectl get --raw='/readyz?verbose'
 - [官方排错文档](https://kubernetes.io/docs/tasks/debug/)
 - [Pod 排错](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/)
 - [集群排错](https://kubernetes.io/docs/tasks/debug/debug-cluster/)
-- [命令速查](cheatsheet.md)
+- [命令速查](cheatsheet.html)

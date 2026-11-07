@@ -1,17 +1,11 @@
----
-title: 集群部署
-description: 用 Ansible + kubeadm 部署 Kubernetes v1.31 三节点集群，覆盖 Flannel、Calico、Cilium 三种 CNI 与初始化后的验收。
----
-
 # 集群部署
 
-<p class="chapter-deck">这一章把「装集群」拆成可验证的四步：装包、初始化控制平面、安装 CNI、加入工作节点。仓库提供了 Ansible 版本，我们也给出等价的手工命令，方便你理解每一步到底改了什么。</p>
+> 这一章把「装集群」拆成可验证的四步：装包、初始化控制平面、安装 CNI、加入工作节点。仓库提供了 Ansible 版本，我们也给出等价的手工命令，方便你理解每一步到底改了什么。
 
-<div class="chapter-meta">
-  <span>难度 · 入门</span>
-  <span>预计 40 分钟</span>
-  <span>前置：环境与工具</span>
-</div>
+:层级: L1 · 入门
+:难度: 入门
+:预计: 40 分钟
+:前置: 环境与工具
 
 ## 你将学到
 
@@ -63,9 +57,10 @@ NODE_02_IP='192.168.10.12'
 NODE_03_IP='192.168.10.13'
 ```
 
-!!! warning "脚本会追加 inventory"
+:::{warning} 脚本会追加 inventory
 
-    `cluster-install.sh` 使用 `cat >> /etc/ansible/hosts` 追加主机记录。重复执行会产生重复条目。第二次执行前，先清理 `/etc/ansible/hosts` 中旧的 `[master]` / `[nodes]` 段。
+`cluster-install.sh` 使用 `cat >> /etc/ansible/hosts` 追加主机记录。重复执行会产生重复条目。第二次执行前，先清理 `/etc/ansible/hosts` 中旧的 `[master]` / `[nodes]` 段。
+:::
 
 ### 3. 安装基础组件
 
@@ -92,63 +87,63 @@ ansible all -m shell -a 'kubeadm version -o short; systemctl is-active container
 
 仓库为三种 CNI 各准备了一个 playbook，**只选一个执行**：
 
-=== "Flannel"
+#### Flannel
 
-    ```bash
-    ansible-playbook install-k8s-flannel.yaml
-    ```
+```bash
+ansible-playbook install-k8s-flannel.yaml
+```
 
-    默认使用 VXLAN 隧道；可在 playbook 的 `vars` 中调整：
+默认使用 VXLAN 隧道；可在 playbook 的 `vars` 中调整：
 
-    ```yaml
-    k8s_version: "v1.31.0"
-    pod_cidr: "10.244.0.0/16"
-    service_cidr: "10.96.0.0/12"
-    mode: "tunneling"          # tunneling / routing
-    tunnel_protocol: "vxlan"
-    vxlan_directrouting: "false"
-    image_repo: "registry.aliyuncs.com/google_containers"
-    ```
+```yaml
+k8s_version: "v1.31.0"
+pod_cidr: "10.244.0.0/16"
+service_cidr: "10.96.0.0/12"
+mode: "tunneling"          # tunneling / routing
+tunnel_protocol: "vxlan"
+vxlan_directrouting: "false"
+image_repo: "registry.aliyuncs.com/google_containers"
+```
 
-=== "Calico"
+#### Calico
 
-    ```bash
-    ansible-playbook install-k8s-calico.yaml
-    ```
+```bash
+ansible-playbook install-k8s-calico.yaml
+```
 
-    Calico 支持三种组合：
+Calico 支持三种组合：
 
-    | mode | tunnel_protocol | 效果 |
-    | --- | --- | --- |
-    | tunneling | VXLAN | VXLAN 隧道，通用性最好 |
-    | tunneling | IPIP | IPIP 隧道，部分云网络更友好 |
-    | routing | IPIP | BGP 路由 + 跨子网 IPIP |
+| mode | tunnel_protocol | 效果 |
+| --- | --- | --- |
+| tunneling | VXLAN | VXLAN 隧道，通用性最好 |
+| tunneling | IPIP | IPIP 隧道，部分云网络更友好 |
+| routing | IPIP | BGP 路由 + 跨子网 IPIP |
 
-    关键变量：
+关键变量：
 
-    ```yaml
-    k8s_version: "v1.31.0"
-    pod_cidr: "10.244.0.0/16"
-    pod_cidr_block_size: "24"
-    service_cidr: "10.96.0.0/12"
-    mode: "tunneling"
-    tunnel_protocol: "IPIP"
-    image_repo: "registry.aliyuncs.com/google_containers"
-    ```
+```yaml
+k8s_version: "v1.31.0"
+pod_cidr: "10.244.0.0/16"
+pod_cidr_block_size: "24"
+service_cidr: "10.96.0.0/12"
+mode: "tunneling"
+tunnel_protocol: "IPIP"
+image_repo: "registry.aliyuncs.com/google_containers"
+```
 
-=== "Cilium"
+#### Cilium
 
-    ```bash
-    ansible-playbook install-k8s-cilium.yaml
-    ```
+```bash
+ansible-playbook install-k8s-cilium.yaml
+```
 
-    Cilium 默认使用 VXLAN，并可替换 kube-proxy。若使用 kube-proxy replacement，初始化时必须加：
+Cilium 默认使用 VXLAN，并可替换 kube-proxy。若使用 kube-proxy replacement，初始化时必须加：
 
-    ```bash
-    --skip-phases=addon/kube-proxy
-    ```
+```bash
+--skip-phases=addon/kube-proxy
+```
 
-    Cilium 的详细模式选择见 [CNI 网络](../platform/cni.md)。
+Cilium 的详细模式选择见 [CNI 网络](../platform/cni.html)。
 
 ### 5. 重启并验收
 
@@ -288,12 +283,12 @@ kubectl run client --image=busybox:1.36 --rm -it --restart=Never -- \
 
 集群可用后，按需安装：
 
-- [MetalLB](../platform/loadbalancer.md)：为 LoadBalancer Service 提供地址
-- [ingress-nginx](../platform/loadbalancer.md)：七层入口
-- [StorageClass](../platform/storage-addons.md)：OpenEBS 或 NFS CSI
-- [metrics-server](../platform/scheduling.md)：`kubectl top` 与 HPA
-- [Prometheus](../platform/prometheus.md)：监控
-- [Kuboard](../delivery/dashboards.md)：可视化面板
+- [MetalLB](../platform/loadbalancer.html)：为 LoadBalancer Service 提供地址
+- [ingress-nginx](../platform/loadbalancer.html)：七层入口
+- [StorageClass](../platform/storage-addons.html)：OpenEBS 或 NFS CSI
+- [metrics-server](../platform/scheduling.html)：`kubectl top` 与 HPA
+- [Prometheus](../platform/prometheus.html)：监控
+- [Kuboard](../delivery/dashboards.html)：可视化面板
 
 ## 重置集群
 
@@ -312,9 +307,10 @@ sudo rm -rf "$HOME/.kube"
 sudo reboot
 ```
 
-!!! danger "reset 会删除数据"
+:::{danger} reset 会删除数据
 
-    `kubeadm reset` 会移除本地 etcd 数据与 kubelet 状态。生产环境执行前必须确认 etcd 已备份，且节点已从负载均衡中摘除。
+`kubeadm reset` 会移除本地 etcd 数据与 kubelet 状态。生产环境执行前必须确认 etcd 已备份，且节点已从负载均衡中摘除。
+:::
 
 ## 常见问题
 
@@ -348,4 +344,4 @@ sudo reboot
 - [Calico 安装](https://docs.tigera.io/calico/latest/getting-started/kubernetes/)
 - [Cilium 安装](https://docs.cilium.io/en/stable/gettingstarted/k8s-install-default/)
 - [原仓库 ansible-k8s-install](https://github.com/iKubernetes/learning-k8s/tree/master/ansible-k8s-install)
-- 下一步：[第一个应用](first-app.md)
+- 下一步：[第一个应用](first-app.html)

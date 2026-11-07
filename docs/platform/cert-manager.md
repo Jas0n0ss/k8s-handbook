@@ -1,17 +1,11 @@
----
-title: 证书管理与 cert-manager
-description: 理清 Kubernetes 的 CA、服务端/客户端证书与 SA token，再用 cert-manager 自动签发、轮换证书，并用 CSR API 手动给用户签发客户端证书。
----
-
 # 证书管理与 cert-manager
 
-<p class="chapter-deck">Kubernetes 里几乎每条连接都要过 TLS：apiserver 对外提供服务端证书，kubelet 与用户用客户端证书认证，ServiceAccount 用 token 换身份。手工签发和续期迟早会出错。本章先梳理这套证书体系，再用 cert-manager 把签发、续期、Ingress TLS 自动化，最后走一遍不依赖 cert-manager 的 CSR API 手动签发。</p>
+> Kubernetes 里几乎每条连接都要过 TLS：apiserver 对外提供服务端证书，kubelet 与用户用客户端证书认证，ServiceAccount 用 token 换身份。手工签发和续期迟早会出错。本章先梳理这套证书体系，再用 cert-manager 把签发、续期、Ingress TLS 自动化，最后走一遍不依赖 cert-manager 的 CSR API 手动签发。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 75 分钟</span>
-  <span>前置：认证授权与 Secret</span>
-</div>
+:层级: L3 · 平台
+:难度: 进阶
+:预计: 75 分钟
+:前置: 认证授权与 Secret
 
 ## 你将学到
 
@@ -39,7 +33,7 @@ ServiceAccount 走另一条路。v1.24 起不再自动创建长期 token Secret�
 
 `Issuer` 是命名空间级签发者，`ClusterIssuer` 是集群级；`Certificate` 描述 DNS 名、用途、私钥算法、有效期与 renewBefore；`CertificateRequest` 是控制器生成的 CSR 对象，签发结果写入 `Secret`。ACME 场景还会多出 `Order` 与 `Challenge` 跟踪域名验证。
 
-```mermaid
+```{mermaid}
 flowchart LR
   I["Ingress 注解或 Certificate"] --> CR["CertificateRequest"]
   CR --> IS["Issuer / ClusterIssuer"]
@@ -64,7 +58,9 @@ ACME 是公开 CA 的自动化协议，Let's Encrypt 生产端点为 `https://ac
 
 仓库的 `kube-root-ca/` 示例把集群 CA 变成 cert-manager 的签发者：先把 `/etc/kubernetes/pki/ca.crt` 与 `ca.key` 导入 `cert-manager` 命名空间的 TLS Secret（`kubectl create secret tls kube-root-ca --cert=/etc/kubernetes/pki/ca.crt --key=/etc/kubernetes/pki/ca.key -n cert-manager`），再建 `ca` 类型 ClusterIssuer。这样签出的证书天然被 apiserver 与 kubelet 信任，适合给运维用户或内部组件签发客户端证书。
 
-```yaml title="kube-root-clusterissuer.yaml"
+```{code-block} yaml
+:caption: kube-root-clusterissuer.yaml
+
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
@@ -88,142 +84,152 @@ spec:
 
 ## 动手实验
 
-!!! example "实验一：用 Helm 安装 cert-manager"
+:::{admonition} 实验一：用 Helm 安装 cert-manager
+:class: example
 
-    ```bash
-    helm repo add jetstack https://charts.jetstack.io
-    helm repo update
-    helm install cert-manager jetstack/cert-manager \
-      --namespace cert-manager --create-namespace \
-      --version v1.16.2 --set crds.enabled=true
-    kubectl -n cert-manager get pods
-    cmctl check api
-    ```
+```bash
+helm repo add jetstack https://charts.jetstack.io
+helm repo update
+helm install cert-manager jetstack/cert-manager \
+  --namespace cert-manager --create-namespace \
+  --version v1.16.2 --set crds.enabled=true
+kubectl -n cert-manager get pods
+cmctl check api
+```
 
-    三个 Pod 全部 Running，`cmctl check api` 输出 `The cert-manager API is ready` 即就绪。仓库用静态清单与 `v1.13.3`；`v1.13` 的 chart 用 `installCRDs=true`，`v1.16` 改为 `crds.enabled=true`。
+三个 Pod 全部 Running，`cmctl check api` 输出 `The cert-manager API is ready` 即就绪。仓库用静态清单与 `v1.13.3`；`v1.13` 的 chart 用 `installCRDs=true`，`v1.16` 改为 `crds.enabled=true`。
+:::
 
-!!! example "实验二：创建自签名 Issuer、私有 CA 与服务端证书"
+:::{admonition} 实验二：创建自签名 Issuer、私有 CA 与服务端证书
+:class: example
 
-    **步骤 1 · 用 selfSigned 签出根 CA**
+**步骤 1 · 用 selfSigned 签出根 CA**
 
-    ```yaml title="private-ca.yaml"
-    apiVersion: cert-manager.io/v1
+```{code-block} yaml
+:caption: private-ca.yaml
+
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: selfsigned-issuer
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: private-ca
+spec:
+  isCA: true
+  commonName: private-ca
+  secretName: private-ca-secret
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: selfsigned-issuer
     kind: Issuer
-    metadata:
-      name: selfsigned-issuer
-    spec:
-      selfSigned: {}
-    ---
-    apiVersion: cert-manager.io/v1
-    kind: Certificate
-    metadata:
-      name: private-ca
-    spec:
-      isCA: true
-      commonName: private-ca
-      secretName: private-ca-secret
-      privateKey:
-        algorithm: ECDSA
-        size: 256
-      issuerRef:
-        name: selfsigned-issuer
-        kind: Issuer
-    ```
+```
 
-    ```bash
-    kubectl apply -f private-ca.yaml
-    ```
+```bash
+kubectl apply -f private-ca.yaml
+```
 
-    **步骤 2 · 用根 CA 签发服务端证书**
+**步骤 2 · 用根 CA 签发服务端证书**
 
-    ```yaml title="nginx-server-cert.yaml"
-    apiVersion: cert-manager.io/v1
+```{code-block} yaml
+:caption: nginx-server-cert.yaml
+
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: private-ca-issuer
+spec:
+  ca:
+    secretName: private-ca-secret
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nginx-server
+spec:
+  secretName: nginx-server-tls
+  isCA: false
+  usages:
+    - server auth
+    - client auth
+  dnsNames:
+    - "nginx-server.default.svc.cluster.local"
+    - "nginx-server"
+  issuerRef:
+    name: private-ca-issuer
     kind: Issuer
-    metadata:
-      name: private-ca-issuer
-    spec:
-      ca:
-        secretName: private-ca-secret
-    ---
-    apiVersion: cert-manager.io/v1
-    kind: Certificate
-    metadata:
-      name: nginx-server
-    spec:
-      secretName: nginx-server-tls
-      isCA: false
-      usages:
-        - server auth
-        - client auth
-      dnsNames:
-        - "nginx-server.default.svc.cluster.local"
-        - "nginx-server"
-      issuerRef:
-        name: private-ca-issuer
-        kind: Issuer
-    ```
+```
 
-    ```bash
-    kubectl apply -f nginx-server-cert.yaml
-    kubectl get certificate
-    ```
+```bash
+kubectl apply -f nginx-server-cert.yaml
+kubectl get certificate
+```
 
-    两张 Certificate 都应为 `READY=True`，SECRET 分别是 `private-ca-secret` 与 `nginx-server-tls`。
+两张 Certificate 都应为 `READY=True`，SECRET 分别是 `private-ca-secret` 与 `nginx-server-tls`。
 
-    **步骤 3 · 验证证书链**
+**步骤 3 · 验证证书链**
 
-    ```bash
-    kubectl get secret nginx-server-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > tls.crt
-    kubectl get secret nginx-server-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > ca.crt
-    openssl verify -CAfile ca.crt tls.crt
-    openssl x509 -in tls.crt -noout -subject -issuer
-    ```
+```bash
+kubectl get secret nginx-server-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > tls.crt
+kubectl get secret nginx-server-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > ca.crt
+openssl verify -CAfile ca.crt tls.crt
+openssl x509 -in tls.crt -noout -subject -issuer
+```
 
-    预期 `tls.crt: OK`，且 Issuer 是 `CN = private-ca`。`tls.crt` 里是服务端证书，`ca.crt` 是根 CA，`tls.key` 是私钥，三个键缺一不可。
+预期 `tls.crt: OK`，且 Issuer 是 `CN = private-ca`。`tls.crt` 里是服务端证书，`ca.crt` 是根 CA，`tls.key` 是私钥，三个键缺一不可。
+:::
 
-!!! example "实验三：用 CSR API 给 mason 签发客户端证书"
+:::{admonition} 实验三：用 CSR API 给 mason 签发客户端证书
+:class: example
 
-    ```bash
-    openssl genrsa -out mason.key 2048
-    openssl req -new -key mason.key -out mason.csr -subj "/CN=mason/O=developers"
-    CSR_B64=$(base64 < mason.csr | tr -d '\n')
-    cat > certificatesignrequest-mason.yaml <<EOF
-    apiVersion: certificates.k8s.io/v1
-    kind: CertificateSigningRequest
-    metadata:
-      name: mason
-    spec:
-      request: ${CSR_B64}
-      signerName: kubernetes.io/kube-apiserver-client
-      expirationSeconds: 864000
-      usages:
-      - client auth
-    EOF
-    kubectl apply -f certificatesignrequest-mason.yaml
-    kubectl certificate approve mason && kubectl get csr mason
-    ```
+```bash
+openssl genrsa -out mason.key 2048
+openssl req -new -key mason.key -out mason.csr -subj "/CN=mason/O=developers"
+CSR_B64=$(base64 < mason.csr | tr -d '\n')
+cat > certificatesignrequest-mason.yaml <<EOF
+apiVersion: certificates.k8s.io/v1
+kind: CertificateSigningRequest
+metadata:
+  name: mason
+spec:
+  request: ${CSR_B64}
+  signerName: kubernetes.io/kube-apiserver-client
+  expirationSeconds: 864000
+  usages:
+  - client auth
+EOF
+kubectl apply -f certificatesignrequest-mason.yaml
+kubectl certificate approve mason && kubectl get csr mason
+```
 
-    预期 `CONDITION` 为 `Approved,Issued`。仓库 README 的 `openssl req` 命令写的是 `-key myuser.key`，与实际生成的 `mason.key` 不一致，照抄会报找不到文件，这里已修正。
+预期 `CONDITION` 为 `Approved,Issued`。仓库 README 的 `openssl req` 命令写的是 `-key myuser.key`，与实际生成的 `mason.key` 不一致，照抄会报找不到文件，这里已修正。
 
-    ```bash
-    kubectl get csr mason -o jsonpath='{.status.certificate}' | base64 -d > mason.crt
-    openssl x509 -in mason.crt -noout -subject -issuer
-    kubectl --client-certificate=mason.crt --client-key=mason.key \
-      --certificate-authority=ca.crt --server=https://kubeapi.magedu.com:6443 auth whoami
-    ```
+```bash
+kubectl get csr mason -o jsonpath='{.status.certificate}' | base64 -d > mason.crt
+openssl x509 -in mason.crt -noout -subject -issuer
+kubectl --client-certificate=mason.crt --client-key=mason.key \
+  --certificate-authority=ca.crt --server=https://kubeapi.magedu.com:6443 auth whoami
+```
 
-    预期输出：
+预期输出：
 
-    ```console
-    subject=CN = mason, O = developers
-    issuer=CN = kubernetes
+```console
+subject=CN = mason, O = developers
+issuer=CN = kubernetes
 
-    ATTRIBUTE   VALUE
-    Username    mason
-    Groups      [developers system:authenticated]
-    ```
+ATTRIBUTE   VALUE
+Username    mason
+Groups      [developers system:authenticated]
+```
 
-    此时 mason 只有身份，没有任何权限。执行 `kubectl auth can-i get pods` 会得到 `no`，需要另外创建 RoleBinding 把 `developers` 组绑到某个 Role 上。
+此时 mason 只有身份，没有任何权限。执行 `kubectl auth can-i get pods` 会得到 `no`，需要另外创建 RoleBinding 把 `developers` 组绑到某个 Role 上。
+:::
 
 ### 验证清单
 
@@ -257,4 +263,4 @@ spec:
 - [cert-manager 官方文档](https://cert-manager.io/docs/)
 - [原仓库 Cert-Manager 示例](https://github.com/iKubernetes/learning-k8s/tree/master/Cert-Manager)
 - [原仓库 CSR 示例](https://github.com/iKubernetes/learning-k8s/tree/master/examples/authn_and_authz/certificate-sign-request-demo)
-- 回顾入口链路：[负载均衡与 Ingress 流量入口](loadbalancer.md)。
+- 回顾入口链路：[负载均衡与 Ingress 流量入口](loadbalancer.html)。

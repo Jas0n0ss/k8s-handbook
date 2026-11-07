@@ -1,17 +1,11 @@
----
-title: 第一个应用
-description: 从 Namespace、Deployment、Service 到 Ingress，完整跑通一个应用的部署、暴露、扩缩容与回滚。
----
-
 # 第一个应用
 
-<p class="chapter-deck">这一章不追求覆盖所有字段，而是让你完整走一遍「部署 → 暴露 → 验证 → 变更 → 回滚」的闭环。走完之后，你会对声明式 API 有一次真实的体感。</p>
+> 这一章不追求覆盖所有字段，而是让你完整走一遍「部署 → 暴露 → 验证 → 变更 → 回滚」的闭环。走完之后，你会对声明式 API 有一次真实的体感。
 
-<div class="chapter-meta">
-  <span>难度 · 入门</span>
-  <span>预计 35 分钟</span>
-  <span>前置：集群部署</span>
-</div>
+:层级: L1 · 入门
+:难度: 入门
+:预计: 35 分钟
+:前置: 集群部署
 
 ## 你将学到
 
@@ -34,7 +28,7 @@ description: 从 Namespace、Deployment、Service 到 Ingress，完整跑通一�
 
 最终拓扑：
 
-```mermaid
+```{mermaid}
 flowchart LR
   U[客户端] --> I[Ingress<br/>demo.lab]
   I --> S[Service<br/>demoapp]
@@ -62,7 +56,9 @@ kubectl config set-context --current --namespace=default
 
 ## 步骤 2 · 创建 Deployment 和 Service
 
-```yaml title="demoapp.yaml"
+```{code-block} yaml
+:caption: demoapp.yaml
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -141,9 +137,10 @@ NAME              TYPE        CLUSTER-IP      PORT(S)   AGE
 service/demoapp   ClusterIP   10.96.123.45    80/TCP    20s
 ```
 
-!!! note "selector 必须匹配"
+:::{note} selector 必须匹配
 
-    Deployment 的 `spec.selector.matchLabels` 必须与 `template.metadata.labels` 匹配，否则 API Server 直接拒绝。Service 的 `selector` 则匹配 Pod 标签，不匹配时 Endpoints 为空，这是「Service 访问不通」的第一大原因。
+Deployment 的 `spec.selector.matchLabels` 必须与 `template.metadata.labels` 匹配，否则 API Server 直接拒绝。Service 的 `selector` 则匹配 Pod 标签，不匹配时 Endpoints 为空，这是「Service 访问不通」的第一大原因。
+:::
 
 ## 步骤 3 · 在集群内验证
 
@@ -175,7 +172,9 @@ curl -s http://127.0.0.1:8080/
 
 前提：已安装 ingress-nginx，并有一个可解析的域名。实验环境可以在本机 `/etc/hosts` 中把 `demo.lab` 指向 Ingress 入口 IP。
 
-```yaml title="demoapp-ingress.yaml"
+```{code-block} yaml
+:caption: demoapp-ingress.yaml
+
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -259,14 +258,15 @@ kubectl rollout history deploy/demoapp -n demo
 kubectl rollout undo deploy/demoapp -n demo --to-revision=1
 ```
 
-!!! tip "把变更原因写进 annotation"
+:::{tip} 把变更原因写进 annotation
 
-    ```bash
-    kubectl annotate deploy/demoapp -n demo \
-      kubernetes.io/change-cause="upgrade demoapp to v1.1" --overwrite
-    ```
+```bash
+kubectl annotate deploy/demoapp -n demo \
+  kubernetes.io/change-cause="upgrade demoapp to v1.1" --overwrite
+```
 
-    这样 `rollout history` 会显示可读的原因，而不是一串镜像名。
+这样 `rollout history` 会显示可读的原因，而不是一串镜像名。
+:::
 
 ## 步骤 7 · 删除
 
@@ -323,4 +323,4 @@ kubectl delete namespace demo
 - [Service 官方文档](https://kubernetes.io/docs/concepts/services-networking/service/)
 - [Ingress 官方文档](https://kubernetes.io/docs/concepts/services-networking/ingress/)
 - 原仓库示例：[examples/deployments](https://github.com/iKubernetes/learning-k8s/tree/master/examples/deployments)
-- 下一步：[架构与对象模型](../core/index.md)
+- 下一步：[架构与对象模型](../core/index.html)

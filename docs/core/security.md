@@ -1,17 +1,11 @@
----
-title: 认证与安全
-description: Kubernetes 的认证、RBAC 授权、ServiceAccount、SecurityContext、Pod 安全标准与 CSR 证书签发。
----
-
 # 认证与安全
 
-<p class="chapter-deck">Kubernetes 的安全模型是分层的：先证明你是谁，再判断你能做什么，最后在准入阶段拦截不合规的请求。任何一层缺失，后面的隔离都不可靠。</p>
+> Kubernetes 的安全模型是分层的：先证明你是谁，再判断你能做什么，最后在准入阶段拦截不合规的请求。任何一层缺失，后面的隔离都不可靠。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 55 分钟</span>
-  <span>前置：架构与对象模型、网络</span>
-</div>
+:层级: L2 · 核心
+:难度: 进阶
+:预计: 55 分钟
+:前置: 架构与对象模型、网络
 
 ## 你将学到
 
@@ -24,7 +18,7 @@ description: Kubernetes 的认证、RBAC 授权、ServiceAccount、SecurityConte
 
 ## 四层模型
 
-```mermaid
+```{mermaid}
 flowchart LR
   U[请求] --> A[认证<br/>你是谁]
   A --> B[授权<br/>你能做什么]
@@ -62,7 +56,9 @@ kubectl config view --minify
 
 ### ServiceAccount
 
-```yaml title="serviceaccount.yaml"
+```{code-block} yaml
+:caption: serviceaccount.yaml
+
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -96,7 +92,9 @@ RBAC 由四个对象组成：
 | RoleBinding | namespace | 把 Role/ClusterRole 绑给主体 |
 | ClusterRoleBinding | 集群 | 把 ClusterRole 绑给主体 |
 
-```yaml title="rbac.yaml"
+```{code-block} yaml
+:caption: rbac.yaml
+
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -156,15 +154,18 @@ kubectl auth can-i --list -n demo \
 - 定期审计 `system:masters`、`cluster-admin` 的绑定；
 - 用 `kubectl auth reconcile` 管理 RBAC 变更。
 
-!!! warning "cluster-admin 不是万能钥匙"
+:::{warning} cluster-admin 不是万能钥匙
 
-    给应用绑定 `cluster-admin`，等于把整个集群交给它。一旦容器被攻破，攻击者可以直接创建特权 Pod、读取所有 Secret。生产环境应使用命名空间级 Role。
+给应用绑定 `cluster-admin`，等于把整个集群交给它。一旦容器被攻破，攻击者可以直接创建特权 Pod、读取所有 Secret。生产环境应使用命名空间级 Role。
+:::
 
 ## SecurityContext
 
 Pod 级与容器级的安全配置：
 
-```yaml title="secure-pod.yaml"
+```{code-block} yaml
+:caption: secure-pod.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -235,7 +236,9 @@ openssl genrsa -out mason.key 2048
 openssl req -new -key mason.key -out mason.csr -subj "/CN=mason/O=dev"
 ```
 
-```yaml title="mason-csr.yaml"
+```{code-block} yaml
+:caption: mason-csr.yaml
+
 apiVersion: certificates.k8s.io/v1
 kind: CertificateSigningRequest
 metadata:
@@ -273,9 +276,10 @@ kubectl --context=mason auth whoami
 
 新用户默认没有任何权限，需要额外绑定 Role。这正是「认证」与「授权」分离的体现。
 
-!!! note "证书里有什么"
+:::{note} 证书里有什么
 
-    `CN` 是用户名，`O` 是组。RBAC 的 subject 可以用 `User` 或 `Group` 匹配。不要把 `O=system:masters` 签给普通用户，那是超级权限组。
+`CN` 是用户名，`O` 是组。RBAC 的 subject 可以用 `User` 或 `Group` 匹配。不要把 `O=system:masters` 签给普通用户，那是超级权限组。
+:::
 
 ## Secret 与静态加密
 
@@ -294,7 +298,7 @@ kubectl auth can-i get secrets -n demo
 
 ## 网络与供应链
 
-- **NetworkPolicy**：默认拒绝 + 按需放行，参见 [服务与网络](network.md)。
+- **NetworkPolicy**：默认拒绝 + 按需放行，参见 [服务与网络](network.html)。
 - **镜像**：使用不可变 tag / digest，启用镜像签名与漏洞扫描。
 - **准入**：用 Kyverno / OPA Gatekeeper 强制「禁止 latest」「必须设置 resources」等策略。
 - **运行时**：启用 seccomp、AppArmor，限制 hostPath 与 hostNetwork。
@@ -369,4 +373,4 @@ kubectl run bad --image=nginx:1.27 -n demo
 - [Pod 安全标准](https://kubernetes.io/docs/concepts/security/pod-security-standards/)
 - [证书签发](https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/)
 - 原仓库示例：[examples/authn_and_authz](https://github.com/iKubernetes/learning-k8s/tree/master/examples/authn_and_authz)
-- 下一章：[平台能力总览](../platform/index.md)
+- 下一章：[平台能力总览](../platform/index.html)

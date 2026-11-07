@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://k8s-handbook.pages.dev/sitemap.xml

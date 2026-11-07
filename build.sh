@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 if [ ! -d .venv ]; then
   python3 -m venv .venv
 fi
-
 . .venv/bin/activate
+
 pip install -q -r requirements.txt
-mkdocs build --strict
-echo "→ site/"
+sphinx-build -b html -W --keep-going docs _build/html
+echo "→ _build/html"

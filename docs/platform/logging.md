@@ -1,17 +1,11 @@
----
-title: 日志与 ELK / Loki
-description: 从 Kubernetes 的 stdout 与节点日志出发，掌握 Loki 的读写路径、MinIO 后端、Promtail 采集、LogQL，以及 ECK 部署 Elasticsearch、Filebeat 与 Kibana 的完整流程。
----
-
 # 日志与 ELK / Loki
 
-<p class="chapter-deck">容器日志默认写在节点磁盘上，Pod 一删就散。要把它变成可检索、可告警的数据，需要一条从采集、传输、存储到查询的链路。本章用 Loki 和 ECK 两套方案走同一条链路，最后给出选型依据。</p>
+> 容器日志默认写在节点磁盘上，Pod 一删就散。要把它变成可检索、可告警的数据，需要一条从采集、传输、存储到查询的链路。本章用 Loki 和 ECK 两套方案走同一条链路，最后给出选型依据。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 65 分钟</span>
-  <span>前置：Pod 与 Service、Helm 基础</span>
-</div>
+:层级: L3 · 平台
+:难度: 进阶
+:预计: 65 分钟
+:前置: Pod 与 Service、Helm 基础
 
 ## 你将学到
 
@@ -24,7 +18,7 @@ description: 从 Kubernetes 的 stdout 与节点日志出发，掌握 Loki 的�
 
 指标告诉你“错误率涨了”，日志才告诉你“为什么”。但 Kubernetes 的日志有三个麻烦：容器是临时的，Pod 重建后旧日志随节点文件一起被清理；日志分散在每个节点，不可能逐台 SSH；业务希望按 namespace、Pod、容器、关键字组合检索，手工 `grep` 无法满足。
 
-因此日志系统必须解决采集、传输与存储、检索三件事。Loki 用“只索引标签、不索引内容”换取低成本，ELK 用倒排索引换取强检索能力，两者没有绝对优劣，只有场景匹配。指标侧见 [Prometheus 监控](prometheus.md)，资源与弹性见 [调度、资源与弹性](scheduling.md)。
+因此日志系统必须解决采集、传输与存储、检索三件事。Loki 用“只索引标签、不索引内容”换取低成本，ELK 用倒排索引换取强检索能力，两者没有绝对优劣，只有场景匹配。指标侧见 [Prometheus 监控](prometheus.html)，资源与弹性见 [调度、资源与弹性](scheduling.html)。
 
 ## 核心概念
 
@@ -40,7 +34,7 @@ description: 从 Kubernetes 的 stdout 与节点日志出发，掌握 Loki 的�
 
 Loki 只索引标签，不索引正文。`{namespace="default", pod="demoapp-xxx"}` 能快速定位 chunk，但 `|= "OutOfMemory"` 是在 chunk 内逐行扫描。这让存储成本远低于 ELK，代价是全文检索和大范围模糊查询更慢。
 
-```mermaid
+```{mermaid}
 flowchart LR
   PT[Promtail DaemonSet] --> GW[loki-gateway]
   GW --> D[distributor]
@@ -86,139 +80,147 @@ ECK 是 Elastic 官方 Operator，用 CRD 管理 Elasticsearch、Kibana、Beat�
 
 ## 动手实验
 
-!!! example "实验：按顺序部署 Loki Stack 并部署 ECK"
+:::{admonition} 实验：按顺序部署 Loki Stack 并部署 ECK
+:class: example
 
-    **目标**：用 MinIO 做对象存储，按顺序部署 Loki、Promtail、Grafana 并查询日志；再用 ECK 部署 Elasticsearch、Kibana、Filebeat，验证索引。
+**目标**：用 MinIO 做对象存储，按顺序部署 Loki、Promtail、Grafana 并查询日志；再用 ECK 部署 Elasticsearch、Kibana、Filebeat，验证索引。
 
-    **步骤 1 · 部署 MinIO Operator 与 Tenant**
+**步骤 1 · 部署 MinIO Operator 与 Tenant**
 
-    ```bash
-    helm repo add minio-operator https://operator.min.io
-    helm upgrade --install operator minio-operator/operator \
-      -n minio-operator --create-namespace
-    ```
+```bash
+helm repo add minio-operator https://operator.min.io
+helm upgrade --install operator minio-operator/operator \
+  -n minio-operator --create-namespace
+```
 
-    ```yaml title="minio-tenant-values.yaml"
-    secrets: {name: myminio-env-configuration, accessKey: minioadmin, secretKey: MageEdu123}
-    tenant:
-      name: minio
-      configuration: {name: myminio-env-configuration}
-      pools:
-      - {name: pool-0, servers: 1, volumesPerServer: 2, storageClassName: openebs-hostpath, size: 5Gi}
-      certificate: {requestAutoCert: false}
-      buckets:
-      - name: chunks
-      - name: ruler
-      - name: admin
-    ```
+```{code-block} yaml
+:caption: minio-tenant-values.yaml
 
-    ```bash
-    helm upgrade --install --namespace minio --values minio-tenant-values.yaml \
-      --create-namespace minio minio-operator/tenant
-    ```
+secrets: {name: myminio-env-configuration, accessKey: minioadmin, secretKey: MageEdu123}
+tenant:
+  name: minio
+  configuration: {name: myminio-env-configuration}
+  pools:
+  - {name: pool-0, servers: 1, volumesPerServer: 2, storageClassName: openebs-hostpath, size: 5Gi}
+  certificate: {requestAutoCert: false}
+  buckets:
+  - name: chunks
+  - name: ruler
+  - name: admin
+```
 
-    **步骤 2 · 部署 Loki**
+```bash
+helm upgrade --install --namespace minio --values minio-tenant-values.yaml \
+  --create-namespace minio minio-operator/tenant
+```
 
-    ```yaml title="loki-values.yaml"
-    deploymentMode: SimpleScalable
-    loki:
-      replication_factor: 1
-      storage:
-        type: s3
-        bucketNames: {chunks: chunks, ruler: ruler, admin: admin}
-        s3:
-          endpoint: minio.minio.svc.cluster.local:9000
-          accessKeyId: minioadmin
-          secretAccessKey: MageEdu123
-          s3ForcePathStyle: true
-          insecure: true
-      schemaConfig:
-        configs:
-        - from: 2024-04-01
-          store: tsdb
-          object_store: s3
-          schema: v13
-          index: {prefix: index_, period: 24h}
-    write: {replicas: 1}
-    read: {replicas: 1}
-    backend: {replicas: 1}
-    ```
+**步骤 2 · 部署 Loki**
 
-    ```bash
-    helm repo add grafana https://grafana.github.io/helm-charts
-    helm upgrade --install --values loki-values.yaml loki grafana/loki \
-      -n loki --create-namespace
-    ```
+```{code-block} yaml
+:caption: loki-values.yaml
 
-    原 values 的 `s3.endpoint` 没写端口，MinIO S3 API 在 9000，必须补上；实验把副本降到 1，生产建议至少 3。
+deploymentMode: SimpleScalable
+loki:
+  replication_factor: 1
+  storage:
+    type: s3
+    bucketNames: {chunks: chunks, ruler: ruler, admin: admin}
+    s3:
+      endpoint: minio.minio.svc.cluster.local:9000
+      accessKeyId: minioadmin
+      secretAccessKey: MageEdu123
+      s3ForcePathStyle: true
+      insecure: true
+  schemaConfig:
+    configs:
+    - from: 2024-04-01
+      store: tsdb
+      object_store: s3
+      schema: v13
+      index: {prefix: index_, period: 24h}
+write: {replicas: 1}
+read: {replicas: 1}
+backend: {replicas: 1}
+```
 
-    **步骤 3 · 部署 Promtail**
+```bash
+helm repo add grafana https://grafana.github.io/helm-charts
+helm upgrade --install --values loki-values.yaml loki grafana/loki \
+  -n loki --create-namespace
+```
 
-    ```bash
-    helm upgrade --install promtail grafana/promtail -n loki \
-      --set 'config.clients[0].url=http://loki-gateway/loki/api/v1/push' \
-      --set 'config.clients[0].tenant_id=tenant1'
-    ```
+原 values 的 `s3.endpoint` 没写端口，MinIO S3 API 在 9000，必须补上；实验把副本降到 1，生产建议至少 3。
 
-    **步骤 4 · 部署 Grafana 并查询**
+**步骤 3 · 部署 Promtail**
 
-    ```yaml title="grafana-values.yaml"
-    adminUser: admin
-    adminPassword: magedu.com
+```bash
+helm upgrade --install promtail grafana/promtail -n loki \
+  --set 'config.clients[0].url=http://loki-gateway/loki/api/v1/push' \
+  --set 'config.clients[0].tenant_id=tenant1'
+```
+
+**步骤 4 · 部署 Grafana 并查询**
+
+```{code-block} yaml
+:caption: grafana-values.yaml
+
+adminUser: admin
+adminPassword: magedu.com
+datasources:
+  datasources.yaml:
+    apiVersion: 1
     datasources:
-      datasources.yaml:
-        apiVersion: 1
-        datasources:
-        - name: loki
-          type: loki
-          url: http://loki-gateway
-          jsonData: {httpHeaderName1: X-Scope-OrgID}
-          secureJsonData: {httpHeaderValue1: tenant1}
-    ```
+    - name: loki
+      type: loki
+      url: http://loki-gateway
+      jsonData: {httpHeaderName1: X-Scope-OrgID}
+      secureJsonData: {httpHeaderValue1: tenant1}
+```
 
-    ```bash
-    helm upgrade --install grafana grafana/grafana -n loki -f grafana-values.yaml
-    kubectl -n loki port-forward svc/loki-gateway 3100:80 &
-    curl -s -H 'X-Scope-OrgID: tenant1' \
-      'http://127.0.0.1:3100/loki/api/v1/query_range?query=%7Bnamespace%3D%22default%22%7D&limit=2' \
-      | jq -r '.data.result[].values[][1]'
-    ```
+```bash
+helm upgrade --install grafana grafana/grafana -n loki -f grafana-values.yaml
+kubectl -n loki port-forward svc/loki-gateway 3100:80 &
+curl -s -H 'X-Scope-OrgID: tenant1' \
+  'http://127.0.0.1:3100/loki/api/v1/query_range?query=%7Bnamespace%3D%22default%22%7D&limit=2' \
+  | jq -r '.data.result[].values[][1]'
+```
 
-    ```console
-    10.244.1.5 - - [07/Nov/2026:10:00:01 +0000] "GET / HTTP/1.1" 200
-    10.244.2.7 - - [07/Nov/2026:10:00:02 +0000] "GET /healthz HTTP/1.1" 200
-    ```
+```console
+10.244.1.5 - - [07/Nov/2026:10:00:01 +0000] "GET / HTTP/1.1" 200
+10.244.2.7 - - [07/Nov/2026:10:00:02 +0000] "GET /healthz HTTP/1.1" 200
+```
 
-    Grafana 用 `kubectl -n loki port-forward svc/grafana 3000:80` 打开，账号 `admin/magedu.com`；401 `no org id` 表示请求漏了 `X-Scope-OrgID`。
+Grafana 用 `kubectl -n loki port-forward svc/grafana 3000:80` 打开，账号 `admin/magedu.com`；401 `no org id` 表示请求漏了 `X-Scope-OrgID`。
 
-    **步骤 5 · 部署 ECK 与 Elasticsearch**
+**步骤 5 · 部署 ECK 与 Elasticsearch**
 
-    ```bash
-    helm repo add elastic https://helm.elastic.co
-    helm install elastic-operator elastic/eck-operator \
-      -n elastic-system --create-namespace
-    ```
+```bash
+helm repo add elastic https://helm.elastic.co
+helm install elastic-operator elastic/eck-operator \
+  -n elastic-system --create-namespace
+```
 
-    ```bash
-    kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/eck-operator/elasticsearch-myes-cluster.yaml
-    kubectl -n elastic-system get elasticsearch
-    PASSWORD=$(kubectl -n elastic-system get secret myes-es-elastic-user \
-      -o go-template='{{.data.elastic | base64decode}}')
-    kubectl -n elastic-system port-forward svc/myes-es-http 9200:9200 &
-    curl -sk -u "elastic:$PASSWORD" https://127.0.0.1:9200 | jq -r '.version.number'
-    ```
+```bash
+kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/eck-operator/elasticsearch-myes-cluster.yaml
+kubectl -n elastic-system get elasticsearch
+PASSWORD=$(kubectl -n elastic-system get secret myes-es-elastic-user \
+  -o go-template='{{.data.elastic | base64decode}}')
+kubectl -n elastic-system port-forward svc/myes-es-http 9200:9200 &
+curl -sk -u "elastic:$PASSWORD" https://127.0.0.1:9200 | jq -r '.version.number'
+```
 
-    `kubectl -n elastic-system get elasticsearch` 应显示 `HEALTH=green`、`VERSION=8.14.0`，curl 返回 `8.14.0`。仓库 YAML 用 3 个节点，实验环境按资源情况调整；版本以 YAML 的 8.14.0 为准。
+`kubectl -n elastic-system get elasticsearch` 应显示 `HEALTH=green`、`VERSION=8.14.0`，curl 返回 `8.14.0`。仓库 YAML 用 3 个节点，实验环境按资源情况调整；版本以 YAML 的 8.14.0 为准。
 
-    **步骤 6 · 部署 Kibana 与 Filebeat，查看索引**
+**步骤 6 · 部署 Kibana 与 Filebeat，查看索引**
 
-    ```bash
-    kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/eck-operator/kibana-myes.yaml
-    kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/eck-operator/beats-filebeat.yaml
-    curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/_cat/indices/.ds-filebeat-*?v'
-    ```
+```bash
+kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/eck-operator/kibana-myes.yaml
+kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/eck-operator/beats-filebeat.yaml
+curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/_cat/indices/.ds-filebeat-*?v'
+```
 
-    输出中应出现 `.ds-filebeat-8.14.0-YYYY.MM.DD-000001` 索引。Filebeat 以 DaemonSet 采集节点日志，`elasticsearchRef` 指向 `myes`，`kibanaRef` 指向 `kibana`；Kibana 会自动加载 `filebeat-*` pattern。清单会丢弃 `kube-system`、`logging`、`elastic-system` 等命名空间，别在那里找应用日志。
+输出中应出现 `.ds-filebeat-8.14.0-YYYY.MM.DD-000001` 索引。Filebeat 以 DaemonSet 采集节点日志，`elasticsearchRef` 指向 `myes`，`kibanaRef` 指向 `kibana`；Kibana 会自动加载 `filebeat-*` pattern。清单会丢弃 `kube-system`、`logging`、`elastic-system` 等命名空间，别在那里找应用日志。
+:::
 
 ### 验证清单
 

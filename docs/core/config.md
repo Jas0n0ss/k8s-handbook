@@ -1,17 +1,11 @@
----
-title: 配置与密钥
-description: ConfigMap、Secret、Downward API 与 Projected Volume 的使用方式、热更新边界与安全实践。
----
-
 # 配置与密钥
 
-<p class="chapter-deck">把配置从镜像里拆出来，是十二要素应用的第一条。但「拆出来」不等于「管好了」：环境变量不会自动更新，Secret 默认只是 base64，挂载卷还有 subPath 的坑。</p>
+> 把配置从镜像里拆出来，是十二要素应用的第一条。但「拆出来」不等于「管好了」：环境变量不会自动更新，Secret 默认只是 base64，挂载卷还有 subPath 的坑。
 
-<div class="chapter-meta">
-  <span>难度 · 基础</span>
-  <span>预计 40 分钟</span>
-  <span>前置：Pod 与容器</span>
-</div>
+:层级: L2 · 核心
+:难度: 基础
+:预计: 40 分钟
+:前置: Pod 与容器
 
 ## 你将学到
 
@@ -32,9 +26,10 @@ description: ConfigMap、Secret、Downward API 与 Projected Volume 的使用方
 | RBAC | 可读 | 应严格限制 `get/list/watch` |
 | 版本化 | 手工 | 可用 SealedSecret / External Secrets |
 
-!!! warning "base64 不是加密"
+:::{warning} base64 不是加密
 
-    `data` 字段只是 base64 编码，任何有权限读 Secret 的人都能解码。生产环境应开启 etcd 静态加密、限制 RBAC，并考虑 External Secrets Operator / Sealed Secrets。
+`data` 字段只是 base64 编码，任何有权限读 Secret 的人都能解码。生产环境应开启 etcd 静态加密、限制 RBAC，并考虑 External Secrets Operator / Sealed Secrets。
+:::
 
 ## 创建 ConfigMap
 
@@ -58,7 +53,9 @@ kubectl create configmap nginx-conf \
 
 ### 从 YAML
 
-```yaml title="configmap.yaml"
+```{code-block} yaml
+:caption: configmap.yaml
+
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -143,9 +140,10 @@ volumeMounts:
     subPath: nginx.conf
 ```
 
-!!! danger "subPath 不会热更新"
+:::{danger} subPath 不会热更新
 
-    使用 `subPath` 挂载的文件，在 ConfigMap 更新后**不会**同步到容器。这是最常见的热更新坑。需要热更新时，挂载目录而不是单文件，或者接受重启 Pod。
+使用 `subPath` 挂载的文件，在 ConfigMap 更新后**不会**同步到容器。这是最常见的热更新坑。需要热更新时，挂载目录而不是单文件，或者接受重启 Pod。
+:::
 
 ## 消费 Secret
 
@@ -165,7 +163,9 @@ kubectl create secret tls demo-tls \
 
 ### YAML 形式
 
-```yaml title="secret.yaml"
+```{code-block} yaml
+:caption: secret.yaml
+
 apiVersion: v1
 kind: Secret
 metadata:
@@ -232,7 +232,9 @@ spec:
 3. **Checksum 注解**：Helm 中把 ConfigMap 的 hash 写进 Pod template，配置变则 Pod 重建；
 4. **配置热加载 Sidecar**：如 reloader，监听 ConfigMap 变化并触发重启。
 
-```yaml title="checksum-annotation.yaml"
+```{code-block} yaml
+:caption: checksum-annotation.yaml
+
 spec:
   template:
     metadata:
@@ -244,7 +246,9 @@ spec:
 
 Downward API 把 Pod / 容器的元数据注入容器，不需要额外对象。
 
-```yaml title="downward-api.yaml"
+```{code-block} yaml
+:caption: downward-api.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -293,7 +297,9 @@ spec:
 
 Projected Volume 把多个来源（Secret、ConfigMap、Downward API、ServiceAccount Token）投影到同一个目录，适合需要把证书、配置、Token 放在一起的场景。
 
-```yaml title="projected.yaml"
+```{code-block} yaml
+:caption: projected.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -336,7 +342,9 @@ kubectl create configmap web-config \
   -n demo
 ```
 
-```yaml title="web.yaml"
+```{code-block} yaml
+:caption: web.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -433,4 +441,4 @@ The ConfigMap "immutable-config" is invalid: data: Forbidden: field is immutable
 - [Secret](https://kubernetes.io/docs/concepts/configuration/secret/)
 - [Projected Volume](https://kubernetes.io/docs/concepts/storage/projected-volumes/)
 - 原仓库示例：[examples/configmaps_and_secrets](https://github.com/iKubernetes/learning-k8s/tree/master/examples/configmaps_and_secrets)
-- 下一章：[存储与持久化](storage.md)
+- 下一章：[存储与持久化](storage.html)

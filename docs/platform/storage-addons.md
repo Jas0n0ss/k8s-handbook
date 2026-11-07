@@ -1,17 +1,11 @@
----
-title: 存储扩展：OpenEBS、NFS CSI 与 MinIO
-description: 从 CSI 架构讲起，部署 csi-driver-nfs 做动态供给，用 OpenEBS 提供本地与 LVM 卷，并用 MinIO 补齐对象存储。
----
-
 # 存储扩展：OpenEBS、NFS CSI 与 MinIO
 
-<p class="chapter-deck">Pod 一重建，emptyDir 里的数据就没了；hostPath 又把数据钉死在某台机器上。生产集群需要的是动态供给、可快照、可扩容的持久卷。本章从 CSI 的 controller/node 分工讲起，依次落地 NFS CSI、OpenEBS 本地卷与 LVM 卷，最后用 MinIO 补上对象存储。</p>
+> Pod 一重建，emptyDir 里的数据就没了；hostPath 又把数据钉死在某台机器上。生产集群需要的是动态供给、可快照、可扩容的持久卷。本章从 CSI 的 controller/node 分工讲起，依次落地 NFS CSI、OpenEBS 本地卷与 LVM 卷，最后用 MinIO 补上对象存储。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 90 分钟</span>
-  <span>前置：PV/PVC 与 StorageClass</span>
-</div>
+:层级: L3 · 平台
+:难度: 进阶
+:预计: 90 分钟
+:前置: PV/PVC 与 StorageClass
 
 ## 你将学到
 
@@ -40,7 +34,7 @@ CSI 驱动分两组进程。controller 侧通常以 Deployment 运行，包含 `
 
 PVC 的绑定流程是：创建 PVC → provisioner 发现未绑定对象 → 调 `CreateVolume` → 建 PV 并绑定 → 创建 Pod → kubelet 在目标节点调 node 插件挂载。`volumeBindingMode: WaitForFirstConsumer` 把造卷推迟到调度之后，localpv 才知道该在哪台节点切空间。
 
-```mermaid
+```{mermaid}
 sequenceDiagram
   participant U as 用户
   participant A as API Server
@@ -120,110 +114,120 @@ mc cp ./model.bin myminio/mybucket/ && mc admin info myminio
 
 ## 动手实验
 
-!!! example "实验一：部署 NFS CSI 并跑通动态供给"
+:::{admonition} 实验一：部署 NFS CSI 并跑通动态供给
+:class: example
 
-    **步骤 1 · 准备 NFS Server 与驱动**
+**步骤 1 · 准备 NFS Server 与驱动**
 
-    ```bash
-    kubectl create namespace nfs
-    kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/deploy/example/nfs-provisioner/nfs-server.yaml -n nfs
-    kubectl apply -f csi-driver-nfs/deploy/04-csi-driver-nfs-4.6.0/
-    kubectl -n kube-system get pod -l 'app in (csi-nfs-node,csi-nfs-controller)'
-    ```
+```bash
+kubectl create namespace nfs
+kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/deploy/example/nfs-provisioner/nfs-server.yaml -n nfs
+kubectl apply -f csi-driver-nfs/deploy/04-csi-driver-nfs-4.6.0/
+kubectl -n kube-system get pod -l 'app in (csi-nfs-node,csi-nfs-controller)'
+```
 
-    每节点一个 `csi-nfs-node`（3/3），另一个 `csi-nfs-controller`（4/4），全部 Running 再继续。
+每节点一个 `csi-nfs-node`（3/3），另一个 `csi-nfs-controller`（4/4），全部 Running 再继续。
 
-    **步骤 2 · 创建 StorageClass**
+**步骤 2 · 创建 StorageClass**
 
-    ```yaml title="nfs-csi-storageclass.yaml"
-    apiVersion: storage.k8s.io/v1
-    kind: StorageClass
-    metadata:
-      name: nfs-csi
-      annotations:
-        storageclass.kubernetes.io/is-default-class: "true"
-    provisioner: nfs.csi.k8s.io
-    parameters:
-      server: nfs-server.nfs.svc.cluster.local
-      share: /
-    reclaimPolicy: Delete
-    volumeBindingMode: Immediate
-    ```
+```{code-block} yaml
+:caption: nfs-csi-storageclass.yaml
 
-    ```bash
-    kubectl apply -f nfs-csi-storageclass.yaml
-    ```
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: nfs-csi
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: nfs.csi.k8s.io
+parameters:
+  server: nfs-server.nfs.svc.cluster.local
+  share: /
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+```
 
-    **步骤 3 · 创建 PVC 并挂载到 Pod**
+```bash
+kubectl apply -f nfs-csi-storageclass.yaml
+```
 
-    ```yaml title="nfs-pvc-pod.yaml"
-    apiVersion: v1
-    kind: PersistentVolumeClaim
-    metadata:
-      name: pvc-nfs-dynamic
-    spec:
-      accessModes:
-        - ReadWriteMany
-      resources:
-        requests:
-          storage: 10Gi
-      storageClassName: nfs-csi
-    ---
-    apiVersion: v1
-    kind: Pod
-    metadata:
-      name: volumes-nfs-csi-demo
-    spec:
-      containers:
-      - name: redis
-        image: redis:alpine
-        volumeMounts:
-        - mountPath: /data
-          name: redisdata
-      volumes:
-      - name: redisdata
-        persistentVolumeClaim:
-          claimName: pvc-nfs-dynamic
-    ```
+**步骤 3 · 创建 PVC 并挂载到 Pod**
 
-    ```bash
-    kubectl apply -f nfs-pvc-pod.yaml
-    kubectl get pvc pvc-nfs-dynamic -w
-    kubectl exec volumes-nfs-csi-demo -- sh -c 'echo hello-nfs > /data/probe.txt'
-    kubectl -n nfs exec deploy/nfs-server -- ls /exports
-    ```
+```{code-block} yaml
+:caption: nfs-pvc-pod.yaml
 
-    预期能看到 `probe.txt`：
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-nfs-dynamic
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: nfs-csi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: volumes-nfs-csi-demo
+spec:
+  containers:
+  - name: redis
+    image: redis:alpine
+    volumeMounts:
+    - mountPath: /data
+      name: redisdata
+  volumes:
+  - name: redisdata
+    persistentVolumeClaim:
+      claimName: pvc-nfs-dynamic
+```
 
-    ```console
-    probe.txt
-    ```
+```bash
+kubectl apply -f nfs-pvc-pod.yaml
+kubectl get pvc pvc-nfs-dynamic -w
+kubectl exec volumes-nfs-csi-demo -- sh -c 'echo hello-nfs > /data/probe.txt'
+kubectl -n nfs exec deploy/nfs-server -- ls /exports
+```
 
-!!! example "实验二：用 OpenEBS LVM 创建 PVC 并扩容"
+预期能看到 `probe.txt`：
 
-    **前置**：节点已安装 lvm2、加载 `dm-snapshot`、创建了 `lvmvg` 卷组，并已应用 `openebs-local-lvm-storageclass.yaml`。
+```console
+probe.txt
+```
+:::
 
-    ```yaml title="openebs-lvm-pvc.yaml"
-    apiVersion: v1
-    kind: PersistentVolumeClaim
-    metadata:
-      name: openebs-lvm-pvc
-    spec:
-      storageClassName: openebs-lvmpv
-      accessModes:
-        - ReadWriteOnce
-      resources:
-        requests:
-          storage: 5Gi
-    ```
+:::{admonition} 实验二：用 OpenEBS LVM 创建 PVC 并扩容
+:class: example
 
-    ```bash
-    kubectl apply -f openebs-lvm-pvc.yaml
-    kubectl patch pvc openebs-lvm-pvc -p '{"spec":{"resources":{"requests":{"storage":"10Gi"}}}}'
-    kubectl get pvc openebs-lvm-pvc
-    ```
+**前置**：节点已安装 lvm2、加载 `dm-snapshot`、创建了 `lvmvg` 卷组，并已应用 `openebs-local-lvm-storageclass.yaml`。
 
-    扩容后 `CAPACITY` 应变为 `10Gi`；再把 PVC 挂进 Pod，用 `df -h /data` 确认文件系统也扩展了。
+```{code-block} yaml
+:caption: openebs-lvm-pvc.yaml
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: openebs-lvm-pvc
+spec:
+  storageClassName: openebs-lvmpv
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+```
+
+```bash
+kubectl apply -f openebs-lvm-pvc.yaml
+kubectl patch pvc openebs-lvm-pvc -p '{"spec":{"resources":{"requests":{"storage":"10Gi"}}}}'
+kubectl get pvc openebs-lvm-pvc
+```
+
+扩容后 `CAPACITY` 应变为 `10Gi`；再把 PVC 挂进 Pod，用 `df -h /data` 确认文件系统也扩展了。
+:::
 
 ### 验证清单
 
@@ -257,4 +261,4 @@ mc cp ./model.bin myminio/mybucket/ && mc admin info myminio
 - [csi-driver-nfs](https://github.com/kubernetes-csi/csi-driver-nfs)
 - [原仓库 OpenEBS 示例](https://github.com/iKubernetes/learning-k8s/tree/master/OpenEBS)
 - [原仓库 csi-driver-nfs](https://github.com/iKubernetes/learning-k8s/tree/master/csi-driver-nfs)
-- 需要给 MinIO Console 配 HTTPS？读[证书管理与 cert-manager](cert-manager.md)。
+- 需要给 MinIO Console 配 HTTPS？读[证书管理与 cert-manager](cert-manager.html)。

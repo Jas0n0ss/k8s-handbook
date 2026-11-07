@@ -1,17 +1,11 @@
----
-title: 术语表
-description: Kubernetes 与云原生核心术语的中英对照与一句话解释，便于快速查阅。
----
-
 # 术语表
 
-<p class="chapter-deck">同一个概念在不同文档里可能有不同叫法。这张表给出一句话定义，并在容易混淆的地方标注「不是什么」。</p>
+> 同一个概念在不同文档里可能有不同叫法。这张表给出一句话定义，并在容易混淆的地方标注「不是什么」。
 
-<div class="chapter-meta">
-  <span>难度 · 全阶段</span>
-  <span>用途 · 查阅</span>
-  <span>前置：无</span>
-</div>
+:层级: L5 · 参考
+:难度: 全阶段
+:用途: 查阅
+:前置: 无
 
 ## 架构与 API
 
@@ -148,4 +142,4 @@ description: Kubernetes 与云原生核心术语的中英对照与一句话解�
 
 - [Kubernetes 词汇表](https://kubernetes.io/docs/reference/glossary/)
 - [CNCF 全景图](https://landscape.cncf.io/)
-- [原仓库索引](source-map.md)
+- [原仓库索引](source-map.html)

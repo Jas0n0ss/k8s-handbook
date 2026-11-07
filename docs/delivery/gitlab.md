@@ -1,17 +1,11 @@
----
-title: GitLab 平台部署
-description: 在 Kubernetes 上部署 GitLab：组件职责、非持久化与持久化两种形态、Ingress 暴露、初始 root 密码、SMTP 与备份。
----
-
 # GitLab 平台部署
 
-<p class="chapter-deck">GitLab 不只是一个 Git 仓库，它把代码托管、合并请求、CI 流水线和制品仓库塞进了一套应用。本章用仓库里的清单把它跑起来，重点讲清「哪些数据必须持久化」，以及从实验形态走到生产形态还差什么。</p>
+> GitLab 不只是一个 Git 仓库，它把代码托管、合并请求、CI 流水线和制品仓库塞进了一套应用。本章用仓库里的清单把它跑起来，重点讲清「哪些数据必须持久化」，以及从实验形态走到生产形态还差什么。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 60 分钟</span>
-  <span>前置：工作负载、Service 与 Ingress、存储与持久化</span>
-</div>
+:层级: L4 · 实战
+:难度: 进阶
+:预计: 60 分钟
+:前置: 工作负载、Service 与 Ingress、存储与持久化
 
 ## 你将学到
 
@@ -50,7 +44,7 @@ description: 在 Kubernetes 上部署 GitLab：组件职责、非持久化与持
 
 `emptyDir` 的生命周期跟随 Pod：Pod 被删除、被驱逐、节点重启导致重建，数据全部消失。所以非持久化版本只适合验证「能不能启动」，一旦你建了仓库、推了代码，就不该再删 Pod。
 
-```mermaid
+```{mermaid}
 flowchart LR
   U[浏览器 / git 客户端] --> I[Ingress gitlab.magedu.com]
   I --> S[Service gitlab 80 与 22]
@@ -75,9 +69,10 @@ gitlab 容器完全靠环境变量配置，关键几组：
 - `GITLAB_BACKUP_SCHEDULE=daily`、`GITLAB_BACKUP_TIME=01:00`：内置备份计划。
 - `SMTP_*`：仓库里 `SMTP_ENABLED=false`，邮件默认发不出去。
 
-!!! warning "Secret 里的值不是占位符"
+:::{warning} Secret 里的值不是占位符
 
-    `deploy/secret.yaml` 里的 base64 解码后是 `gitlab` / `magedu.com` / `gitlab_production`。这些是公开在仓库里的弱口令，实验可以照用，任何能被外网访问的环境都必须换掉；生产环境用 SealedSecret 或外部密钥管理，不要把明文或 base64 提交回 Git。
+`deploy/secret.yaml` 里的 base64 解码后是 `gitlab` / `magedu.com` / `gitlab_production`。这些是公开在仓库里的弱口令，实验可以照用，任何能被外网访问的环境都必须换掉；生产环境用 SealedSecret 或外部密钥管理，不要把明文或 base64 提交回 Git。
+:::
 
 ### 存储与访问
 
@@ -102,116 +97,120 @@ Service 是 `type: LoadBalancer`，没有 MetalLB 时 `EXTERNAL-IP` 永远是 `<
 
 ## 动手实验
 
-!!! example "实验：从零跑起 GitLab，再从临时存储切到持久化"
+:::{admonition} 实验：从零跑起 GitLab，再从临时存储切到持久化
+:class: example
 
-    **目标**：完成一次「能登录、能推代码、重启不丢数据」的部署，并理解两次部署之间丢了什么。
+**目标**：完成一次「能登录、能推代码、重启不丢数据」的部署，并理解两次部署之间丢了什么。
 
-    **步骤 1 · 检查前置条件**
+**步骤 1 · 检查前置条件**
 
-    ```bash
-    kubectl get storageclass
-    kubectl get ingressclass
-    ```
+```bash
+kubectl get storageclass
+kubectl get ingressclass
+```
 
-    至少要有一个默认 StorageClass 和 nginx IngressClass。
+至少要有一个默认 StorageClass 和 nginx IngressClass。
 
-    **步骤 2 · 创建 namespace**
+**步骤 2 · 创建 namespace**
 
-    ```bash
-    kubectl create namespace gitlab
-    kubectl get ns gitlab
-    ```
+```bash
+kubectl create namespace gitlab
+kubectl get ns gitlab
+```
 
-    **步骤 3 · 部署非持久化版本**
+**步骤 3 · 部署非持久化版本**
 
-    ```bash
-    kubectl apply -f deploy/ -n gitlab
-    kubectl get pods -n gitlab -w
-    ```
+```bash
+kubectl apply -f deploy/ -n gitlab
+kubectl get pods -n gitlab -w
+```
 
-    首次启动要初始化数据库、编译资源，`livenessProbe` 的 `initialDelaySeconds` 是 180 秒，此时往往只有 gitlab 还在启动，`postgresql` 与 `redis` 应已 `1/1`。等 gitlab 变成 `1/1 Running` 后再继续，否则登录页会 502。
+首次启动要初始化数据库、编译资源，`livenessProbe` 的 `initialDelaySeconds` 是 180 秒，此时往往只有 gitlab 还在启动，`postgresql` 与 `redis` 应已 `1/1`。等 gitlab 变成 `1/1 Running` 后再继续，否则登录页会 502。
 
-    **步骤 4 · 设置已知密码并登录**
+**步骤 4 · 设置已知密码并登录**
 
-    仓库的清单没有设置 `GITLAB_ROOT_PASSWORD`。用一份 strategic merge patch 补上，同时把错误的 `GITLAB_HOST` 改对：
+仓库的清单没有设置 `GITLAB_ROOT_PASSWORD`。用一份 strategic merge patch 补上，同时把错误的 `GITLAB_HOST` 改对：
 
-    ```yaml title="gitlab-env-patch.yaml"
+```{code-block} yaml
+:caption: gitlab-env-patch.yaml
+
+spec:
+  template:
     spec:
-      template:
-        spec:
-          containers:
-            - name: gitlab
-              env:
-                - name: GITLAB_HOST
-                  value: gitlab.magedu.com
-                - name: GITLAB_ROOT_PASSWORD
-                  value: "Magedu@12345"
-    ```
+      containers:
+        - name: gitlab
+          env:
+            - name: GITLAB_HOST
+              value: gitlab.magedu.com
+            - name: GITLAB_ROOT_PASSWORD
+              value: "Magedu@12345"
+```
 
-    ```bash
-    kubectl patch deployment gitlab -n gitlab --patch-file gitlab-env-patch.yaml
-    kubectl rollout status deployment/gitlab -n gitlab
-    kubectl port-forward -n gitlab svc/gitlab 8080:80
-    ```
+```bash
+kubectl patch deployment gitlab -n gitlab --patch-file gitlab-env-patch.yaml
+kubectl rollout status deployment/gitlab -n gitlab
+kubectl port-forward -n gitlab svc/gitlab 8080:80
+```
 
-    ```console
-    HTTP/1.1 302 Found
-    Location: /users/sign_in
-    ```
+```console
+HTTP/1.1 302 Found
+Location: /users/sign_in
+```
 
-    用 `root` / `Magedu@12345` 登录。没打补丁的实例初始密码是 `5iveL!fe`，新版 GitLab 会强制改密；这也是必须显式设置 `GITLAB_ROOT_PASSWORD` 的原因。
+用 `root` / `Magedu@12345` 登录。没打补丁的实例初始密码是 `5iveL!fe`，新版 GitLab 会强制改密；这也是必须显式设置 `GITLAB_ROOT_PASSWORD` 的原因。
 
-    **步骤 5 · 切换到持久化版本**
+**步骤 5 · 切换到持久化版本**
 
-    先确认当前没有任何 PVC，再删除旧对象。**这一步会丢掉非持久化版本里的所有数据**，包括刚建的仓库：
+先确认当前没有任何 PVC，再删除旧对象。**这一步会丢掉非持久化版本里的所有数据**，包括刚建的仓库：
 
-    ```bash
-    kubectl get pvc -n gitlab
-    kubectl delete -f deploy/ -n gitlab
-    kubectl apply -f deploy-persistent/ -n gitlab
-    kubectl get pvc,pods -n gitlab
-    ```
+```bash
+kubectl get pvc -n gitlab
+kubectl delete -f deploy/ -n gitlab
+kubectl apply -f deploy-persistent/ -n gitlab
+kubectl get pvc,pods -n gitlab
+```
 
-    ```console
-    NAME                   STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS
-    persistentvolumeclaim/gitlab-pvc      Bound    pvc-3f1c...   10Gi   RWO   openebs-hostpath
-    persistentvolumeclaim/postgresql-pvc  Bound    pvc-8a2d...   5Gi    RWO   openebs-hostpath
-    persistentvolumeclaim/redis-pvc       Bound    pvc-9c4e...   5Gi    RWO   openebs-hostpath
-    ```
+```console
+NAME                   STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS
+persistentvolumeclaim/gitlab-pvc      Bound    pvc-3f1c...   10Gi   RWO   openebs-hostpath
+persistentvolumeclaim/postgresql-pvc  Bound    pvc-8a2d...   5Gi    RWO   openebs-hostpath
+persistentvolumeclaim/redis-pvc       Bound    pvc-9c4e...   5Gi    RWO   openebs-hostpath
+```
 
-    如果 PVC 停在 `Pending`，先看 `kubectl describe pvc gitlab-pvc -n gitlab` 的 Events，多半是 StorageClass 名字不存在或没有默认 SC。
+如果 PVC 停在 `Pending`，先看 `kubectl describe pvc gitlab-pvc -n gitlab` 的 Events，多半是 StorageClass 名字不存在或没有默认 SC。
 
-    **步骤 6 · 用 Ingress 访问**
+**步骤 6 · 用 Ingress 访问**
 
-    Ingress 已随清单创建，补一条本地域名解析即可：
+Ingress 已随清单创建，补一条本地域名解析即可：
 
-    ```bash
-    kubectl get ingress -n gitlab
-    echo "192.168.1.240 gitlab.magedu.com" | sudo tee -a /etc/hosts  # 换成 Ingress 入口 IP
-    curl -I http://gitlab.magedu.com
-    ```
+```bash
+kubectl get ingress -n gitlab
+echo "192.168.1.240 gitlab.magedu.com" | sudo tee -a /etc/hosts  # 换成 Ingress 入口 IP
+curl -I http://gitlab.magedu.com
+```
 
-    ```console
-    NAME     CLASS   HOSTS               ADDRESS         PORTS   AGE
-    gitlab   nginx   gitlab.magedu.com   192.168.1.240   80      6m
-    ```
+```console
+NAME     CLASS   HOSTS               ADDRESS         PORTS   AGE
+gitlab   nginx   gitlab.magedu.com   192.168.1.240   80      6m
+```
 
-    用 `curl -I` 看到 `302` 跳到 `/users/sign_in` 就说明 Ingress → Service → Pod 链路通了。集群外的机器要访问，需要把 `gitlab.magedu.com` 解析到 Ingress Controller 的入口地址（LoadBalancer IP 或任一节点的 NodePort）。
+用 `curl -I` 看到 `302` 跳到 `/users/sign_in` 就说明 Ingress → Service → Pod 链路通了。集群外的机器要访问，需要把 `gitlab.magedu.com` 解析到 Ingress Controller 的入口地址（LoadBalancer IP 或任一节点的 NodePort）。
 
-    **步骤 7 · 备份与 SMTP**
+**步骤 7 · 备份与 SMTP**
 
-    ```bash
-    kubectl exec -n gitlab deploy/gitlab -- gitlab-rake gitlab:backup:create
-    kubectl exec -n gitlab deploy/gitlab -- ls -lh /home/git/data/backups
-    ```
+```bash
+kubectl exec -n gitlab deploy/gitlab -- gitlab-rake gitlab:backup:create
+kubectl exec -n gitlab deploy/gitlab -- ls -lh /home/git/data/backups
+```
 
-    备份文件在数据卷里，和源数据同生共死，必须再拷出去：
+备份文件在数据卷里，和源数据同生共死，必须再拷出去：
 
-    ```bash
-    kubectl cp gitlab/gitlab-6b7c9f7d4b-2xk9p:/home/git/data/backups/1704067200_2024_01_01_17.3.1_gitlab_backup.tar ./gitlab-backup.tar
-    ```
+```bash
+kubectl cp gitlab/gitlab-6b7c9f7d4b-2xk9p:/home/git/data/backups/1704067200_2024_01_01_17.3.1_gitlab_backup.tar ./gitlab-backup.tar
+```
 
-    开 SMTP 只需把 `SMTP_ENABLED` 改成 `"true"`，并补齐 `SMTP_USER`、`SMTP_PASS`；仓库已在 Secret 里留了 `smtp_user` / `smtp_pass` 两个 key，改完滚动更新即可。
+开 SMTP 只需把 `SMTP_ENABLED` 改成 `"true"`，并补齐 `SMTP_USER`、`SMTP_PASS`；仓库已在 Secret 里留了 `smtp_user` / `smtp_pass` 两个 key，改完滚动更新即可。
+:::
 
 ### 验证清单
 
@@ -232,9 +231,10 @@ Service 是 `type: LoadBalancer`，没有 MetalLB 时 `EXTERNAL-IP` 永远是 `<
 | 克隆地址是 `git.default.svc.cluster.local` | `GITLAB_HOST` 沿用了示例的 namespace | 改为实际域名或 `gitlab.<ns>.svc.cluster.local` |
 | SSH 克隆 22 端口被拒 | 节点 22 被 sshd 占用；Service 未暴露 22 | 用 HTTP 克隆，或换 `GITLAB_SSH_PORT` 并映射 NodePort |
 
-!!! note "关于旧 API"
+:::{note} 关于旧 API
 
-    仓库里的 Ingress 已经是 `networking.k8s.io/v1`，`pathType` 也写了 `Prefix`，在 v1.31 上可直接用。若你从更早的资料里抄到 `extensions/v1beta1` 的 Ingress，需要改三处：`apiVersion` 换成 `networking.k8s.io/v1`、`serviceName/servicePort` 换成 `backend.service.name/number`、补 `pathType`。同理，`Service` 的 `type: LoadBalancer` 在裸机上要依赖 MetalLB，否则只会得到 `<pending>`。
+仓库里的 Ingress 已经是 `networking.k8s.io/v1`，`pathType` 也写了 `Prefix`，在 v1.31 上可直接用。若你从更早的资料里抄到 `extensions/v1beta1` 的 Ingress，需要改三处：`apiVersion` 换成 `networking.k8s.io/v1`、`serviceName/servicePort` 换成 `backend.service.name/number`、补 `pathType`。同理，`Service` 的 `type: LoadBalancer` 在裸机上要依赖 MetalLB，否则只会得到 `<pending>`。
+:::
 
 ## 进阶挑战
 
@@ -253,4 +253,4 @@ Service 是 `type: LoadBalancer`，没有 MetalLB 时 `EXTERNAL-IP` 永远是 `<
 - [GitLab 官方安装文档](https://docs.gitlab.com/ee/install/)
 - [GitLab Helm Chart](https://docs.gitlab.com/charts/)
 - [原仓库 gitlab 目录](https://github.com/iKubernetes/learning-k8s/tree/master/gitlab)
-- 相关章节：[集群面板：Kuboard 与 Dashboard](dashboards.md)、[私有云环境综合案例](private-cloud.md)
+- 相关章节：[集群面板：Kuboard 与 Dashboard](dashboards.html)、[私有云环境综合案例](private-cloud.html)

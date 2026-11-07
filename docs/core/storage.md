@@ -1,17 +1,11 @@
----
-title: 存储与持久化
-description: 从 emptyDir、hostPath、NFS 到 PV/PVC/StorageClass 与 CSI 动态供给，建立 Kubernetes 存储的完整模型。
----
-
 # 存储与持久化
 
-<p class="chapter-deck">Pod 随时会被删除、重建、漂移，容器里的文件也跟着消失。存储卷要解决的就是：哪些数据应该跟着 Pod 走，哪些应该独立于 Pod 存在。</p>
+> Pod 随时会被删除、重建、漂移，容器里的文件也跟着消失。存储卷要解决的就是：哪些数据应该跟着 Pod 走，哪些应该独立于 Pod 存在。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 55 分钟</span>
-  <span>前置：Pod、工作负载</span>
-</div>
+:层级: L2 · 核心
+:难度: 进阶
+:预计: 55 分钟
+:前置: Pod、工作负载
 
 ## 你将学到
 
@@ -34,7 +28,7 @@ description: 从 emptyDir、hostPath、NFS 到 PV/PVC/StorageClass 与 CSI 动�
 | NFS | 独立于 Pod | 多 Pod 共享 |
 | PVC | 独立于 Pod，可动态供给 | 数据库、业务数据 |
 
-```mermaid
+```{mermaid}
 flowchart LR
   P[Pod] --> V[Volume]
   V --> E[emptyDir]
@@ -55,7 +49,9 @@ flowchart LR
 
 Pod 启动时创建，Pod 删除时销毁。适合同一 Pod 内多容器共享文件、临时缓存。
 
-```yaml title="emptydir.yaml"
+```{code-block} yaml
+:caption: emptydir.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -87,7 +83,9 @@ spec:
 
 把节点上的目录挂进 Pod。适合 DaemonSet 类型的节点代理，不适合业务数据。
 
-```yaml title="hostpath.yaml"
+```{code-block} yaml
+:caption: hostpath.yaml
+
 volumes:
   - name: host-data
     hostPath:
@@ -156,7 +154,9 @@ volumeBindingMode: WaitForFirstConsumer
 
 先创建一个 NFS PV：
 
-```yaml title="pv-nfs.yaml"
+```{code-block} yaml
+:caption: pv-nfs.yaml
+
 apiVersion: v1
 kind: PersistentVolume
 metadata:
@@ -174,7 +174,9 @@ spec:
 
 创建 PVC 绑定它：
 
-```yaml title="pvc-nfs.yaml"
+```{code-block} yaml
+:caption: pvc-nfs.yaml
+
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -203,7 +205,9 @@ volumes:
 
 以 NFS CSI 为例：
 
-```yaml title="storageclass-nfs.yaml"
+```{code-block} yaml
+:caption: storageclass-nfs.yaml
+
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
@@ -221,7 +225,9 @@ allowVolumeExpansion: true
 
 创建 PVC 时指定：
 
-```yaml title="pvc-dynamic.yaml"
+```{code-block} yaml
+:caption: pvc-dynamic.yaml
+
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -243,14 +249,15 @@ kubectl get pv | grep app-data
 
 预期 PVC `Bound`，并自动出现一个对应的 PV。
 
-!!! tip "设置默认 StorageClass"
+:::{tip} 设置默认 StorageClass
 
-    ```bash
-    kubectl patch storageclass nfs-csi -p \
-      '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
-    ```
+```bash
+kubectl patch storageclass nfs-csi -p \
+  '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
+```
 
-    集群只能有一个默认 StorageClass。PVC 不写 `storageClassName` 时使用默认值。
+集群只能有一个默认 StorageClass。PVC 不写 `storageClassName` 时使用默认值。
+:::
 
 ## StatefulSet 与卷模板
 
@@ -297,7 +304,9 @@ kubectl get pvc app-data -w
 
 需要 `VolumeSnapshotClass`、`VolumeSnapshot` CRD 与支持快照的 CSI：
 
-```yaml title="snapshot.yaml"
+```{code-block} yaml
+:caption: snapshot.yaml
+
 apiVersion: snapshot.storage.k8s.io/v1
 kind: VolumeSnapshot
 metadata:
@@ -327,7 +336,9 @@ kubectl get pvc app-data
 
 3. 创建 Pod 写入数据：
 
-```yaml title="writer.yaml"
+```{code-block} yaml
+:caption: writer.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -396,4 +407,4 @@ kubectl run reader --image=busybox:1.36 --restart=Never --overrides='
 - [Persistent Volume](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)
 - [CSI 规范](https://github.com/container-storage-interface/spec)
 - 原仓库示例：[examples/volumes](https://github.com/iKubernetes/learning-k8s/tree/master/examples/volumes)
-- 下一章：[服务与网络](network.md)
+- 下一章：[服务与网络](network.html)

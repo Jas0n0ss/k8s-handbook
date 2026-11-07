@@ -1,17 +1,11 @@
----
-title: 负载均衡与 Ingress 流量入口
-description: 在裸金属集群用 MetalLB 补齐 LoadBalancer 实现，再用 ingress-nginx 打通七层入口，并用 canary 注解完成按权重与请求头的灰度。
----
-
 # 负载均衡与 Ingress 流量入口
 
-<p class="chapter-deck">云上点一下就能拿到的 LoadBalancer，在裸金属集群里默认永远是 Pending。本章先补齐四层：用 MetalLB 分配并通告 VIP；再补齐七层：用 ingress-nginx 做域名与路径路由，最后把一条流量按权重和请求头切给新版本。</p>
+> 云上点一下就能拿到的 LoadBalancer，在裸金属集群里默认永远是 Pending。本章先补齐四层：用 MetalLB 分配并通告 VIP；再补齐七层：用 ingress-nginx 做域名与路径路由，最后把一条流量按权重和请求头切给新版本。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 75 分钟</span>
-  <span>前置：Service、CNI 与 DNS</span>
-</div>
+:层级: L3 · 平台
+:难度: 进阶
+:预计: 75 分钟
+:前置: Service、CNI 与 DNS
 
 ## 你将学到
 
@@ -31,7 +25,7 @@ MetalLB 与 OpenELB 监听 `LoadBalancer` Service，从地址池分配 IP，再�
 | MetalLB BGP | L4，ECMP 多节点 | 支持 BGP 的交换机 | 需要网络团队配合 |
 | ingress-nginx | L7，域名/路径/TLS | 一个 LoadBalancer 或 NodePort | 配置错误表现为 404/503 |
 
-```mermaid
+```{mermaid}
 flowchart LR
   C["集群外客户端"] --> D["DNS 解析到 VIP"]
   D --> V["MetalLB 通告的 172.29.7.51"]
@@ -54,8 +48,10 @@ L2 模式通过 ARP/NDP 宣告 VIP，同一时刻只有一个节点响应，流�
 
 BGP 模式把 VIP 以 /32 路由通告给上游交换机，多节点同时宣告形成 ECMP，流量真正分散。代价是需要交换机配合与 ASN 规划：`BGPPeer` 定义邻居与 `myASN`/`peerASN`，`BGPAdvertisement` 定义哪些池参与通告。
 
-!!! warning "ipvs 模式必须开 StrictARP"
-    kube-proxy 使用 ipvs 时，VIP 由 ipvs 接管，节点不会替 VIP 回答 ARP，MetalLB 的 L2 宣告就失效。仓库的做法是改 kube-proxy 的 ConfigMap，把 `ipvs.strictARP` 从 `false` 改成 `true`，再重启 kube-proxy。iptables 模式不需要这一步。
+:::{warning} ipvs 模式必须开 StrictARP
+
+kube-proxy 使用 ipvs 时，VIP 由 ipvs 接管，节点不会替 VIP 回答 ARP，MetalLB 的 L2 宣告就失效。仓库的做法是改 kube-proxy 的 ConfigMap，把 `ipvs.strictARP` 从 `false` 改成 `true`，再重启 kube-proxy。iptables 模式不需要这一步。
+:::
 
 ### OpenELB 的定位
 
@@ -85,149 +81,159 @@ Ingress v1 的后端结构也变了：`serviceName`/`servicePort` 被 `service.n
 
 ## 动手实验
 
-!!! example "实验一：部署 MetalLB 并拿到 EXTERNAL-IP"
+:::{admonition} 实验一：部署 MetalLB 并拿到 EXTERNAL-IP
+:class: example
 
-    **步骤 1 · 开启 StrictARP 并部署 MetalLB**
+**步骤 1 · 开启 StrictARP 并部署 MetalLB**
 
-    ```bash
-    kubectl get configmap kube-proxy -n kube-system -o yaml | \
-      sed -e "s/strictARP: false/strictARP: true/" | \
-      kubectl apply -f - -n kube-system
-    kubectl rollout restart ds/kube-proxy -n kube-system
-    METALLB_VERSION='v0.13.12'
-    kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/${METALLB_VERSION}/config/manifests/metallb-native.yaml
-    ```
+```bash
+kubectl get configmap kube-proxy -n kube-system -o yaml | \
+  sed -e "s/strictARP: false/strictARP: true/" | \
+  kubectl apply -f - -n kube-system
+kubectl rollout restart ds/kube-proxy -n kube-system
+METALLB_VERSION='v0.13.12'
+kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/${METALLB_VERSION}/config/manifests/metallb-native.yaml
+```
 
-    `v0.13.12` 已偏旧，新环境可用 v0.14.x，CRD 组与字段名不变。
+`v0.13.12` 已偏旧，新环境可用 v0.14.x，CRD 组与字段名不变。
 
-    **步骤 2 · 创建地址池与 L2 通告**
+**步骤 2 · 创建地址池与 L2 通告**
 
-    ```yaml title="metallb-pool-l2.yaml"
-    apiVersion: metallb.io/v1beta1
-    kind: IPAddressPool
-    metadata:
-      name: localip-pool
-      namespace: metallb-system
-    spec:
-      addresses:
-      - 172.29.7.51-172.29.7.80
-      autoAssign: true
-      avoidBuggyIPs: true
-    ---
-    apiVersion: metallb.io/v1beta1
-    kind: L2Advertisement
-    metadata:
-      name: localip-pool-l2a
-      namespace: metallb-system
-    spec:
-      ipAddressPools:
-      - localip-pool
-      interfaces:
-      - enp1s0
-    ```
+```{code-block} yaml
+:caption: metallb-pool-l2.yaml
 
-    ```bash
-    kubectl apply -f metallb-pool-l2.yaml
-    ```
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: localip-pool
+  namespace: metallb-system
+spec:
+  addresses:
+  - 172.29.7.51-172.29.7.80
+  autoAssign: true
+  avoidBuggyIPs: true
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: localip-pool-l2a
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+  - localip-pool
+  interfaces:
+  - enp1s0
+```
 
-    **步骤 3 · 创建 LoadBalancer Service**
+```bash
+kubectl apply -f metallb-pool-l2.yaml
+```
 
-    ```bash
-    kubectl create deployment demoapp --image=ikubernetes/demoapp:v1.0 --replicas=2
-    kubectl create service loadbalancer demoapp --tcp=80:80
-    kubectl get svc demoapp -w
-    ```
+**步骤 3 · 创建 LoadBalancer Service**
 
-    ```console
-    NAME      TYPE           CLUSTER-IP     EXTERNAL-IP    PORT(S)        AGE
-    demoapp   LoadBalancer   10.97.7.114    172.29.7.51    80:30072/TCP   8m
-    ```
+```bash
+kubectl create deployment demoapp --image=ikubernetes/demoapp:v1.0 --replicas=2
+kubectl create service loadbalancer demoapp --tcp=80:80
+kubectl get svc demoapp -w
+```
 
-!!! example "实验二：用 Helm 部署 ingress-nginx"
+```console
+NAME      TYPE           CLUSTER-IP     EXTERNAL-IP    PORT(S)        AGE
+demoapp   LoadBalancer   10.97.7.114    172.29.7.51    80:30072/TCP   8m
+```
+:::
 
-    ```bash
-    helm install ingress-nginx ingress-nginx \
-      --repo https://kubernetes.github.io/ingress-nginx \
-      --namespace ingress-nginx \
-      --set controller.metrics.enabled=true \
-      --create-namespace
-    kubectl -n ingress-nginx get svc ingress-nginx-controller
-    ```
+:::{admonition} 实验二：用 Helm 部署 ingress-nginx
+:class: example
 
-    预期 `EXTERNAL-IP` 是 MetalLB 池中的地址（如 `172.29.7.52`）。metrics 在控制器 10254 端口；需要 Prometheus 自动发现时，再加 `controller.podAnnotations."prometheus\.io/scrape"="true"`。
+```bash
+helm install ingress-nginx ingress-nginx \
+  --repo https://kubernetes.github.io/ingress-nginx \
+  --namespace ingress-nginx \
+  --set controller.metrics.enabled=true \
+  --create-namespace
+kubectl -n ingress-nginx get svc ingress-nginx-controller
+```
 
-!!! example "实验三：按权重与 Header 灰度"
+预期 `EXTERNAL-IP` 是 MetalLB 池中的地址（如 `172.29.7.52`）。metrics 在控制器 10254 端口；需要 Prometheus 自动发现时，再加 `controller.podAnnotations."prometheus\.io/scrape"="true"`。
+:::
 
-    **步骤 1 · 部署两个版本并建立主 Ingress 与权重 canary**
+:::{admonition} 实验三：按权重与 Header 灰度
+:class: example
 
-    ```bash
-    kubectl apply -f deploy-demoap-v1_0.yaml
-    kubectl apply -f deploy-demoap-v1_1.yaml
-    ```
+**步骤 1 · 部署两个版本并建立主 Ingress 与权重 canary**
 
-    ```yaml title="ingress-canary-weight.yaml"
-    apiVersion: networking.k8s.io/v1
-    kind: Ingress
-    metadata:
-      name: demoapp
-    spec:
-      ingressClassName: nginx
-      tls:
-      - hosts: ["demoapp.magedu.com"]
-        secretName: demoapp-tls
-      rules:
-      - host: demoapp.magedu.com
-        http:
-          paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: demoapp-v10
-                port:
-                  number: 80
-    ---
-    apiVersion: networking.k8s.io/v1
-    kind: Ingress
-    metadata:
-      name: demoapp-canary-by-weight
-      annotations:
-        nginx.ingress.kubernetes.io/canary: "true"
-        nginx.ingress.kubernetes.io/canary-weight: "10"
-    spec:
-      ingressClassName: nginx
-      rules:
-      - host: demoapp.magedu.com
-        http:
-          paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: demoapp-v11
-                port:
-                  number: 80
-    ```
+```bash
+kubectl apply -f deploy-demoap-v1_0.yaml
+kubectl apply -f deploy-demoap-v1_1.yaml
+```
 
-    ```bash
-    kubectl apply -f ingress-canary-weight.yaml
-    for i in $(seq 1 20); do curl -s -H 'Host: demoapp.magedu.com' http://172.29.7.52/; echo; done
-    ```
+```{code-block} yaml
+:caption: ingress-canary-weight.yaml
 
-    预期约 2 条来自 v1.1，其余来自 v1.0（正文以镜像实际返回为准）。也可以看控制器 access log，upstream 会在 `default-demoapp-v10-80` 与 `default-demoapp-v11-80` 之间切换。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: demoapp
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts: ["demoapp.magedu.com"]
+    secretName: demoapp-tls
+  rules:
+  - host: demoapp.magedu.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: demoapp-v10
+            port:
+              number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: demoapp-canary-by-weight
+  annotations:
+    nginx.ingress.kubernetes.io/canary: "true"
+    nginx.ingress.kubernetes.io/canary-weight: "10"
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: demoapp.magedu.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: demoapp-v11
+            port:
+              number: 80
+```
 
-    **步骤 2 · 把权重 canary 改成 Header canary**
+```bash
+kubectl apply -f ingress-canary-weight.yaml
+for i in $(seq 1 20); do curl -s -H 'Host: demoapp.magedu.com' http://172.29.7.52/; echo; done
+```
 
-    ```bash
-    kubectl annotate --overwrite ingress demoapp-canary-by-weight \
-      nginx.ingress.kubernetes.io/canary-weight- \
-      nginx.ingress.kubernetes.io/canary-by-header=X-Canary \
-      nginx.ingress.kubernetes.io/canary-by-header-value=always
-    curl -s -H 'Host: demoapp.magedu.com' -H 'X-Canary: always' http://172.29.7.52/
-    curl -s -H 'Host: demoapp.magedu.com' http://172.29.7.52/
-    ```
+预期约 2 条来自 v1.1，其余来自 v1.0（正文以镜像实际返回为准）。也可以看控制器 access log，upstream 会在 `default-demoapp-v10-80` 与 `default-demoapp-v11-80` 之间切换。
 
-    第一条固定返回 v1.1，第二条返回 v1.0。`canary-weight-` 末尾的减号表示删除该注解。把 `canary-by-header-value` 换成 `canary-by-header-pattern: "(vip|VIP)_.*"`，即可按正则匹配灰度用户。
+**步骤 2 · 把权重 canary 改成 Header canary**
+
+```bash
+kubectl annotate --overwrite ingress demoapp-canary-by-weight \
+  nginx.ingress.kubernetes.io/canary-weight- \
+  nginx.ingress.kubernetes.io/canary-by-header=X-Canary \
+  nginx.ingress.kubernetes.io/canary-by-header-value=always
+curl -s -H 'Host: demoapp.magedu.com' -H 'X-Canary: always' http://172.29.7.52/
+curl -s -H 'Host: demoapp.magedu.com' http://172.29.7.52/
+```
+
+第一条固定返回 v1.1，第二条返回 v1.0。`canary-weight-` 末尾的减号表示删除该注解。把 `canary-by-header-value` 换成 `canary-by-header-pattern: "(vip|VIP)_.*"`，即可按正则匹配灰度用户。
+:::
 
 ### 验证清单
 
@@ -257,4 +263,4 @@ Ingress v1 的后端结构也变了：`serviceName`/`servicePort` 被 `service.n
 
 - [MetalLB 官方文档](https://metallb.universe.tf/)
 - [原仓库 MetalLB 与 ingress-canary-demo](https://github.com/iKubernetes/learning-k8s/tree/master/ingress-canary-demo)
-- 证书怎么自动签发给 Ingress？继续读[证书管理与 cert-manager](cert-manager.md)。
+- 证书怎么自动签发给 Ingress？继续读[证书管理与 cert-manager](cert-manager.html)。

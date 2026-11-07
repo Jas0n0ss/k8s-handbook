@@ -1,17 +1,11 @@
----
-title: WordPress 综合实战
-description: 用 WordPress + MySQL 串起 Namespace、Secret、Service、StatefulSet、PVC、Deployment 与 Ingress，验证持久化、备份与滚动更新。
----
-
 # WordPress 综合实战
 
-<p class="chapter-deck">WordPress 是最好的「全对象练习」：它足够简单，却同时需要无状态前端、有状态数据库、共享存储、初始化密码和外部入口。本章把七个 YAML 按依赖顺序跑通，再故意删掉 Pod、备份数据库、滚动更新，看数据到底在谁手里。</p>
+> WordPress 是最好的「全对象练习」：它足够简单，却同时需要无状态前端、有状态数据库、共享存储、初始化密码和外部入口。本章把七个 YAML 按依赖顺序跑通，再故意删掉 Pod、备份数据库、滚动更新，看数据到底在谁手里。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 60 分钟</span>
-  <span>前置：StatefulSet、PVC、Service、Secret</span>
-</div>
+:层级: L4 · 实战
+:难度: 进阶
+:预计: 60 分钟
+:前置: StatefulSet、PVC、Service、Secret
 
 ## 你将学到
 
@@ -33,7 +27,7 @@ description: 用 WordPress + MySQL 串起 Namespace、Secret、Service、Statefu
 
 本章实验走 `examples/wordpress`，原理部分会把三层拆分的差异讲清楚。
 
-```mermaid
+```{mermaid}
 flowchart LR
   B[浏览器] --> I[Ingress 或 LoadBalancer]
   I --> W[Pod wordpress:apache]
@@ -74,155 +68,160 @@ StatefulSet 给 Pod 三样 Deployment 给不了的东西：稳定的名字（`my
 
 三层拆分的关键在 nginx 配置：ConfigMap 里 `fastcgi_pass wordpress:9000` 把 PHP 请求转给 fpm，静态文件由 nginx 直接返回；fpm 的 `WORDPRESS_DB_HOST` 则指向 `mysql` 这个 ClusterIP Service，而不是 headless 的 `mysql-0.mysql`。
 
-!!! warning "仓库里的存储类对不上"
+:::{warning} 仓库里的存储类对不上
 
-    `examples/wordpress/README.md` 说 MySQL 用 `openebs-hostpath`，但 `04-statefulset-mysql.yaml` 的 `volumeClaimTemplates` 写的是 `openebs-jiva-csi`。这是仓库的一处不一致，实验前用 `kubectl get sc` 核对，把清单里的名字改成你集群真实存在的那个。
+`examples/wordpress/README.md` 说 MySQL 用 `openebs-hostpath`，但 `04-statefulset-mysql.yaml` 的 `volumeClaimTemplates` 写的是 `openebs-jiva-csi`。这是仓库的一处不一致，实验前用 `kubectl get sc` 核对，把清单里的名字改成你集群真实存在的那个。
+:::
 
 顺带说 `07-deployment-wordpress.yaml` 的策略：`maxSurge: 1`、`maxUnavailable: 0`，先起新 Pod 再杀老的。这对可用性友好，但对存储有要求——RWO 卷的新 Pod 落到另一节点会卡在 `Multi-Attach`，更新永远不完成；RWX 没有这个问题。
 
 ## 动手实验
 
-!!! example "实验：按 01–07 部署，验证数据、备份与更新"
+:::{admonition} 实验：按 01–07 部署，验证数据、备份与更新
+:class: example
 
-    **目标**：把七个对象串起来，并用三次「破坏」验证持久化真的生效。
+**目标**：把七个对象串起来，并用三次「破坏」验证持久化真的生效。
 
-    **步骤 1 · 检查存储类**
+**步骤 1 · 检查存储类**
 
-    ```bash
-    kubectl get storageclass
-    ```
+```bash
+kubectl get storageclass
+```
 
-    ```console
-    openebs-hostpath   openebs.io/local   Delete   12d
-    openebs-rwx        openebs.io/nfsrwx  Delete   12d
-    ```
+```console
+openebs-hostpath   openebs.io/local   Delete   12d
+openebs-rwx        openebs.io/nfsrwx  Delete   12d
+```
 
-    没有 RWX 存储类时，把 `06-pvc-wordpress.yaml` 的 `storageClassName` 换成默认 SC，并把 `accessModes` 改成 `ReadWriteOnce`，单副本照样跑得通。
+没有 RWX 存储类时，把 `06-pvc-wordpress.yaml` 的 `storageClassName` 换成默认 SC，并把 `accessModes` 改成 `ReadWriteOnce`，单副本照样跑得通。
 
-    **步骤 2 · 按顺序应用 01–07**
+**步骤 2 · 按顺序应用 01–07**
 
-    文件名前缀就是依赖顺序：namespace 必须最先，Secret 必须在 StatefulSet 之前，PVC 必须在 Deployment 之前。
+文件名前缀就是依赖顺序：namespace 必须最先，Secret 必须在 StatefulSet 之前，PVC 必须在 Deployment 之前。
 
-    ```bash
-    for f in examples/wordpress/0*.yaml; do
-      echo "==> $f"
-      kubectl apply -f "$f"
-    done
-    ```
+```bash
+for f in examples/wordpress/0*.yaml; do
+  echo "==> $f"
+  kubectl apply -f "$f"
+done
+```
 
-    ```console
-    namespace/blog created
-    secret/mysql-secret created
-    statefulset.apps/mysql created
-    persistentvolumeclaim/wordpress-pvc created
-    deployment.apps/wordpress created
-    ```
+```console
+namespace/blog created
+secret/mysql-secret created
+statefulset.apps/mysql created
+persistentvolumeclaim/wordpress-pvc created
+deployment.apps/wordpress created
+```
 
-    **步骤 3 · 验证 Pod、PVC、Service**
+**步骤 3 · 验证 Pod、PVC、Service**
 
-    ```bash
-    kubectl get pods,pvc,svc -n blog
-    ```
+```bash
+kubectl get pods,pvc,svc -n blog
+```
 
-    ```console
-    NAME                             READY   STATUS    AGE
-    pod/mysql-0                      1/1     Running   2m
-    pod/wordpress-6c8f7d9b5f-7kx2p   1/1     Running   2m
+```console
+NAME                             READY   STATUS    AGE
+pod/mysql-0                      1/1     Running   2m
+pod/wordpress-6c8f7d9b5f-7kx2p   1/1     Running   2m
 
-    NAME                                  STATUS   CAPACITY   ACCESS MODES
-    persistentvolumeclaim/data-mysql-0                  Bound    5Gi        RWO
-    persistentvolumeclaim/wordpress-pvc                 Bound    5Gi        RWX
-    ```
+NAME                                  STATUS   CAPACITY   ACCESS MODES
+persistentvolumeclaim/data-mysql-0                  Bound    5Gi        RWO
+persistentvolumeclaim/wordpress-pvc                 Bound    5Gi        RWX
+```
 
-    **步骤 4 · 用 Ingress 打开安装页**
+**步骤 4 · 用 Ingress 打开安装页**
 
-    仓库没有提供 Ingress，下面这份可以直接用：
+仓库没有提供 Ingress，下面这份可以直接用：
 
-    ```yaml title="wordpress-ingress.yaml"
-    apiVersion: networking.k8s.io/v1
-    kind: Ingress
-    metadata:
-      name: wordpress
-      namespace: blog
-    spec:
-      ingressClassName: nginx
-      rules:
-        - host: blog.magedu.com
-          http:
-            paths:
-              - path: /
-                pathType: Prefix
-                backend:
-                  service:
-                    name: wordpress
-                    port:
-                      number: 80
-    ```
+```{code-block} yaml
+:caption: wordpress-ingress.yaml
 
-    ```bash
-    kubectl apply -f wordpress-ingress.yaml
-    echo "192.168.1.240 blog.magedu.com" | sudo tee -a /etc/hosts  # 换成 Ingress 入口 IP
-    curl -I http://blog.magedu.com/wp-admin/install.php
-    ```
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: wordpress
+  namespace: blog
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: blog.magedu.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: wordpress
+                port:
+                  number: 80
+```
 
-    ```console
-    HTTP/1.1 200 OK
-    ```
+```bash
+kubectl apply -f wordpress-ingress.yaml
+echo "192.168.1.240 blog.magedu.com" | sudo tee -a /etc/hosts  # 换成 Ingress 入口 IP
+curl -I http://blog.magedu.com/wp-admin/install.php
+```
 
-    看到语言选择页就说明整条链路通了；走完向导后数据写进 `wpdb`。
+```console
+HTTP/1.1 200 OK
+```
 
-    **步骤 5 · 删除 Pod，验证数据还在**
+看到语言选择页就说明整条链路通了；走完向导后数据写进 `wpdb`。
 
-    ```bash
-    kubectl delete pod -n blog -l app=wordpress
-    kubectl get pods -n blog -w
-    ```
+**步骤 5 · 删除 Pod，验证数据还在**
 
-    Deployment 立刻重建一个同名不同后缀的 Pod；因为 `/var/www/html` 挂在 `wordpress-pvc` 上，上传的图片和 `wp-config.php` 都还在。刷新页面仍是已安装状态。
+```bash
+kubectl delete pod -n blog -l app=wordpress
+kubectl get pods -n blog -w
+```
 
-    再狠一点，删数据库 Pod：
+Deployment 立刻重建一个同名不同后缀的 Pod；因为 `/var/www/html` 挂在 `wordpress-pvc` 上，上传的图片和 `wp-config.php` 都还在。刷新页面仍是已安装状态。
 
-    ```bash
-    kubectl delete pod mysql-0 -n blog
-    kubectl get pvc data-mysql-0 -n blog
-    ```
+再狠一点，删数据库 Pod：
 
-    StatefulSet 会用**同一个 PVC** 重建 `mysql-0`，文章、用户都还在；等它就绪后再刷新页面。PVC 被删，数据才真的没了。
+```bash
+kubectl delete pod mysql-0 -n blog
+kubectl get pvc data-mysql-0 -n blog
+```
 
-    **步骤 6 · 备份数据库**
+StatefulSet 会用**同一个 PVC** 重建 `mysql-0`，文章、用户都还在；等它就绪后再刷新页面。PVC 被删，数据才真的没了。
 
-    ```bash
-    kubectl exec -n blog mysql-0 -- sh -c \
-      'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --databases wpdb' \
-      > wordpress-$(date +%F).sql
+**步骤 6 · 备份数据库**
 
-    ls -lh wordpress-*.sql
-    head -5 wordpress-*.sql
-    ```
+```bash
+kubectl exec -n blog mysql-0 -- sh -c \
+  'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --databases wpdb' \
+  > wordpress-$(date +%F).sql
 
-    ```console
-    -rw-r--r-- 1 user user 1.2M Nov  7 16:20 wordpress-2026-11-07.sql
-    -- MySQL dump 10.13  Distrib 8.0.36, for Linux (x86_64)
-    ```
+ls -lh wordpress-*.sql
+head -5 wordpress-*.sql
+```
 
-    `--single-transaction` 让 InnoDB 表在不锁表的情况下导出一致快照。上传目录不在数据库里，必须另存：`kubectl exec -n blog deploy/wordpress -- tar czf - -C /var/www/html wp-content/uploads > uploads-$(date +%F).tar.gz`。
+```console
+-rw-r--r-- 1 user user 1.2M Nov  7 16:20 wordpress-2026-11-07.sql
+-- MySQL dump 10.13  Distrib 8.0.36, for Linux (x86_64)
+```
 
-    **步骤 7 · 滚动更新**
+`--single-transaction` 让 InnoDB 表在不锁表的情况下导出一致快照。上传目录不在数据库里，必须另存：`kubectl exec -n blog deploy/wordpress -- tar czf - -C /var/www/html wp-content/uploads > uploads-$(date +%F).tar.gz`。
 
-    ```bash
-    kubectl set image deployment/wordpress -n blog wordpress=wordpress:6.4-apache
-    kubectl rollout status deployment/wordpress -n blog
-    ```
+**步骤 7 · 滚动更新**
 
-    ```console
-    deployment "wordpress" successfully rolled out
-    ```
+```bash
+kubectl set image deployment/wordpress -n blog wordpress=wordpress:6.4-apache
+kubectl rollout status deployment/wordpress -n blog
+```
 
-    更新期间持续 `curl -I http://blog.magedu.com`，因为 `maxUnavailable: 0`，应该不会看到 5xx。出问题就回滚：
+```console
+deployment "wordpress" successfully rolled out
+```
 
-    ```bash
-    kubectl rollout undo deployment/wordpress -n blog
-    ```
+更新期间持续 `curl -I http://blog.magedu.com`，因为 `maxUnavailable: 0`，应该不会看到 5xx。出问题就回滚：
+
+```bash
+kubectl rollout undo deployment/wordpress -n blog
+```
+:::
 
 ### 验证清单
 
@@ -257,4 +256,4 @@ StatefulSet 给 Pod 三样 Deployment 给不了的东西：稳定的名字（`my
 - [MySQL 官方 Docker 镜像](https://hub.docker.com/_/mysql)
 - [StatefulSet 官方文档](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/)
 - [原仓库 examples/wordpress](https://github.com/iKubernetes/learning-k8s/tree/master/examples/wordpress)
-- 相关章节：[微服务商城实战](microservices.md)、[集群面板：Kuboard 与 Dashboard](dashboards.md)
+- 相关章节：[微服务商城实战](microservices.html)、[集群面板：Kuboard 与 Dashboard](dashboards.html)

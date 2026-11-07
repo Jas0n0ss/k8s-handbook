@@ -1,17 +1,11 @@
----
-title: Jenkins 流水线
-description: 在 Kubernetes 上部署 Jenkins，配置 Kubernetes Cloud 与 Pod Template，用声明式 Pipeline 跑 maven 构建，并通过 Ingress 与 CoreDNS rewrite 访问。
----
-
 # Jenkins 流水线
 
-<p class="chapter-deck">Jenkins 的老问题不是「不会写 Pipeline」，而是「构建环境不可复现」：一台机器上装三个 JDK、Maven 版本互冲突、并发一高就互相踩。把它搬到 Kubernetes 上，controller 只负责调度，每个构建都用一个全新的 agent Pod，环境由镜像定义。</p>
+> Jenkins 的老问题不是「不会写 Pipeline」，而是「构建环境不可复现」：一台机器上装三个 JDK、Maven 版本互冲突、并发一高就互相踩。把它搬到 Kubernetes 上，controller 只负责调度，每个构建都用一个全新的 agent Pod，环境由镜像定义。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 60 分钟</span>
-  <span>前置：Deployment、Service、Ingress、PVC</span>
-</div>
+:层级: L4 · 实战
+:难度: 进阶
+:预计: 60 分钟
+:前置: Deployment、Service、Ingress、PVC
 
 ## 你将学到
 
@@ -31,7 +25,7 @@ description: 在 Kubernetes 上部署 Jenkins，配置 Kubernetes Cloud 与 Pod 
 
 ### controller 与 agent
 
-```mermaid
+```{mermaid}
 flowchart LR
   U["浏览器"] -->|"Ingress jenkins.magedu.com"| S["Service jenkins:8080"]
   S --> C["controller Pod<br/>jenkins/jenkins:jdk17"]
@@ -90,15 +84,17 @@ Deployment 的 `JAVA_OPTS` 里那串 `NodeProvisioner` 参数是在调「扩容�
 
 ### 安全与备份
 
-三件事必须做：给 Jenkins 建管理员账号并关掉匿名读；RBAC 收到最小权限（`Role` 而非 `ClusterRole`，只给 `pods`、`pods/exec`、`pods/log`）；凭据走 Jenkins Credentials 或外部 Secret，不在 Pipeline 里明文写，配置用 JCasC 固化到 Git。`jenkins_home` 是 PVC，里面装着任务定义、插件和凭据加密密钥，备份它等价于备份整个 Jenkins——用 PVC 快照或用 [Velero](../platform/backup.md) 做命名空间级备份。
+三件事必须做：给 Jenkins 建管理员账号并关掉匿名读；RBAC 收到最小权限（`Role` 而非 `ClusterRole`，只给 `pods`、`pods/exec`、`pods/log`）；凭据走 Jenkins Credentials 或外部 Secret，不在 Pipeline 里明文写，配置用 JCasC 固化到 Git。`jenkins_home` 是 PVC，里面装着任务定义、插件和凭据加密密钥，备份它等价于备份整个 Jenkins——用 PVC 快照或用 [Velero](../platform/backup.html) 做命名空间级备份。
 
 ## 动手实验
 
-!!! example "实验：部署 Jenkins 并跑一个 kubernetes agent 的 maven 构建"
+:::{admonition} 实验：部署 Jenkins 并跑一个 kubernetes agent 的 maven 构建
+:class: example
 
-    **目标**：用仓库 `deploy/` 部署 Jenkins，取初始密码登录，配置 Kubernetes Cloud，跑通 `kubernetes` agent + `maven` 容器的 Pipeline，最后用 Ingress 访问。
+**目标**：用仓库 `deploy/` 部署 Jenkins，取初始密码登录，配置 Kubernetes Cloud，跑通 `kubernetes` agent + `maven` 容器的 Pipeline，最后用 Ingress 访问。
 
-    **前置**：集群有 `nfs-csi` StorageClass 与 ingress-nginx；能解析 `jenkins.magedu.com`（或改成本机 hosts）。
+**前置**：集群有 `nfs-csi` StorageClass 与 ingress-nginx；能解析 `jenkins.magedu.com`（或改成本机 hosts）。
+:::
 
 ### 步骤 1 · 应用 deploy/ 清单
 
@@ -151,7 +147,9 @@ Pod Template 里加两个容器：`jnlp` 用 `jenkins/inbound-agent:latest-jdk17
 
 新建 Pipeline 任务，把下面的脚本贴进去：
 
-```groovy title="Jenkinsfile"
+```{code-block} groovy
+:caption: Jenkinsfile
+
 pipeline {
   agent { kubernetes { inheritFrom 'maven-3.8' } }
   stages {
@@ -174,7 +172,9 @@ Finished: SUCCESS
 
 ### 步骤 5 · 用 Ingress 访问，并让集群内也能解析
 
-```yaml title="07-ingress-jenkins.yaml"
+```{code-block} yaml
+:caption: 07-ingress-jenkins.yaml
+
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata: {name: jenkins, namespace: jenkins}
@@ -200,7 +200,9 @@ HTTP/1.1 200 OK
 
 仓库 README 给的做法是改 CoreDNS 的 `rewrite`，把 `jenkins*.magedu.com` 在集群内直接改写成 Service 的 FQDN：
 
-```text title="Corefile 片段"
+```{code-block} text
+:caption: Corefile 片段
+
 # 片段，放进 Corefile 的 .:53 { } 块内，其余指令保持默认
 rewrite stop {
     name regex (jenkins.*)\.magedu\.com  {1}.jenkins.svc.cluster.local
@@ -253,4 +255,4 @@ deployment.apps/coredns restarted
 
 - [Jenkins 官方文档](https://www.jenkins.io/doc/)
 - [原仓库示例：jenkins](https://github.com/iKubernetes/learning-k8s/tree/master/jenkins)
-- 相关章节：[Helm 与包管理](helm.md)、[备份与恢复：Velero](../platform/backup.md)
+- 相关章节：[Helm 与包管理](helm.html)、[备份与恢复：Velero](../platform/backup.html)

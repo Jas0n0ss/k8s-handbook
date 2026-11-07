@@ -1,17 +1,11 @@
----
-title: 调度、资源与弹性
-description: 从 requests/limits 与 QoS 出发，掌握节点亲和、污点容忍、metrics-server、HPA 与 KEDA 事件驱动伸缩，并用 PDB 保护自愿中断。
----
-
 # 调度、资源与弹性
 
-<p class="chapter-deck">Pod 能不能跑起来，取决于调度器是否找得到合适的节点；跑起来稳不稳，取决于 requests/limits 与 QoS；流量上来扛不扛得住，取决于 HPA 与 KEDA。本章把这三件事串成一条可验证的链路。</p>
+> Pod 能不能跑起来，取决于调度器是否找得到合适的节点；跑起来稳不稳，取决于 requests/limits 与 QoS；流量上来扛不扛得住，取决于 HPA 与 KEDA。本章把这三件事串成一条可验证的链路。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 60 分钟</span>
-  <span>前置：Pod 与容器、工作负载</span>
-</div>
+:层级: L3 · 平台
+:难度: 进阶
+:预计: 60 分钟
+:前置: Pod 与容器、工作负载
 
 ## 你将学到
 
@@ -48,18 +42,20 @@ QoS 等级由 requests/limits 的组合自动推导，不能手工指定：
 
 ### HPA：把指标变成副本数
 
-HPA 的 CPU/内存指标不来自 Prometheus，而来自 metrics-server。它通过 Aggregation Layer 注册 `metrics.k8s.io/v1beta1`，定期从 kubelet 的 Summary API 读取数据，默认 15 秒一次（`--metric-resolution=15s`），只保留最近的数据点。长期存储、查询和告警交给 Prometheus，详见 [Prometheus 监控](prometheus.md)；日志侧见 [日志与 ELK / Loki](logging.md)。
+HPA 的 CPU/内存指标不来自 Prometheus，而来自 metrics-server。它通过 Aggregation Layer 注册 `metrics.k8s.io/v1beta1`，定期从 kubelet 的 Summary API 读取数据，默认 15 秒一次（`--metric-resolution=15s`），只保留最近的数据点。长期存储、查询和告警交给 Prometheus，详见 [Prometheus 监控](prometheus.html)；日志侧见 [日志与 ELK / Loki](logging.html)。
 
 HPA 默认每 15 秒读取一次指标，按 `desiredReplicas = ceil(currentReplicas × currentMetric / desiredMetric)` 计算期望副本数，再写入工作负载；把 metrics 的 `name` 换成 `memory` 即可按内存扩容，但内存不会随负载下降自动释放，缩容容易滞后。计算结果有 10% 容差：比值在 0.9 到 1.1 之间不触发扩缩容，避免阈值附近抖动。`autoscaling/v2` 的 `behavior` 用 `stabilizationWindowSeconds` 和 `policies` 控制速度；缩容窗口默认 300 秒，表示“过去 5 分钟出现过更高副本建议就先不缩”。
 
-!!! warning "v1.31 只使用 autoscaling/v2"
-    `autoscaling/v2beta2` 在 v1.26 已被移除。旧清单把 `apiVersion` 改成 `autoscaling/v2` 即可，字段结构基本一致。HPA 不能把副本缩到 0，这是它和 KEDA 最本质的区别。
+:::{warning} v1.31 只使用 autoscaling/v2
+
+`autoscaling/v2beta2` 在 v1.26 已被移除。旧清单把 `apiVersion` 改成 `autoscaling/v2` 即可，字段结构基本一致。HPA 不能把副本缩到 0，这是它和 KEDA 最本质的区别。
+:::
 
 ### KEDA：事件驱动与 scale-to-zero
 
 KEDA 是 CNCF 毕业项目，不替代 HPA，而是在它前面加一层事件感知。KEDA Operator 监听 ScaledObject，轮询 Kafka 积压、RabbitMQ 队列、Prometheus 查询或 cron 表达式，把结果通过自己的 metrics apiserver 暴露成 External Metrics，同时自动创建并管理一个 HPA。没有事件时，KEDA 绕过 HPA 直接把 Deployment 缩到 0；有新事件再拉起。代价是冷启动，因此适合间歇性任务，不适合对首包延迟极敏感的核心 API。
 
-```mermaid
+```{mermaid}
 flowchart LR
   SRC[事件源：cron / Kafka / Prometheus] --> OP[KEDA Operator]
   OP --> SO[ScaledObject]
@@ -77,151 +73,161 @@ PDB 只限制**自愿中断**，例如 `kubectl drain`、节点升级、集群�
 
 ## 动手实验
 
-!!! example "实验：从 metrics-server 到 KEDA 缩容到 0"
+:::{admonition} 实验：从 metrics-server 到 KEDA 缩容到 0
+:class: example
 
-    **目标**：打通指标链路，给 demoapp 配置 requests/limits，用 HPA 压测扩容，再用 KEDA 的 cron 触发器缩容到 0。
+**目标**：打通指标链路，给 demoapp 配置 requests/limits，用 HPA 压测扩容，再用 KEDA 的 cron 触发器缩容到 0。
 
-    **步骤 1 · 部署 metrics-server**
+**步骤 1 · 部署 metrics-server**
 
-    ```bash
-    kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/metrics-server/components.yaml
-    kubectl -n kube-system rollout status deploy/metrics-server
-    kubectl get apiservice v1beta1.metrics.k8s.io
-    kubectl top nodes
-    ```
+```bash
+kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/metrics-server/components.yaml
+kubectl -n kube-system rollout status deploy/metrics-server
+kubectl get apiservice v1beta1.metrics.k8s.io
+kubectl top nodes
+```
 
-    **步骤 2 · 给 demoapp 配置 requests/limits**
+**步骤 2 · 给 demoapp 配置 requests/limits**
 
-    ```yaml title="demoapp.yaml"
-    apiVersion: apps/v1
+```{code-block} yaml
+:caption: demoapp.yaml
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demoapp
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: demoapp}}
+  template:
+    metadata: {labels: {app: demoapp}}
+    spec:
+      containers:
+      - name: demoapp
+        image: registry.k8s.io/hpa-example
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {cpu: 500m, memory: 256Mi}
+```
+
+```bash
+kubectl apply -f demoapp.yaml
+kubectl expose deployment demoapp --port=80 --target-port=80
+kubectl get pod -l app=demoapp \
+  -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.qosClass}{"\n"}{end}'
+```
+
+requests 和 limits 不相等，所以 QoS 是 Burstable；把两者改成相同值就会变成 Guaranteed。仓库里的 `examples/pods/resource-limits-demo.yaml` 就是这种写法，它用 `ikubernetes/simmemleak` 持续泄漏内存，最终会看到 `OOMKilled` 和退出码 137。
+
+**步骤 3 · 创建 HPA 并压测**
+
+```{code-block} yaml
+:caption: demoapp-hpa.yaml
+
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: demoapp
+spec:
+  scaleTargetRef:
     kind: Deployment
+    name: demoapp
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 50
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60
+```
+
+```bash
+kubectl apply -f demoapp-hpa.yaml
+kubectl get hpa demoapp -w
+# 另开终端制造 CPU 负载
+kubectl run load --image=busybox:1.36 --restart=Never -- \
+  sh -c "while true; do wget -q -O- http://demoapp; done"
+```
+
+```console
+NAME      REFERENCE            TARGETS   MINPODS   MAXPODS   REPLICAS   AGE
+demoapp   Deployment/demoapp   2%/50%    2         8         2          40s
+demoapp   Deployment/demoapp   78%/50%   2         8         4          90s
+demoapp   Deployment/demoapp   41%/50%   2         8         8          2m
+```
+
+**步骤 4 · 安装 KEDA 并用 cron 缩容到 0**
+
+先删除手工 HPA，避免和 KEDA 托管的 HPA 争夺同一个 Deployment：
+
+```bash
+kubectl delete hpa demoapp
+helm repo add kedacore https://kedacore.github.io/charts && helm repo update
+helm install keda kedacore/keda --namespace keda --create-namespace
+kubectl -n keda get pods
+```
+
+```{code-block} yaml
+:caption: demoapp-cron-scaledobject.yaml
+
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: demoapp-cron
+spec:
+  scaleTargetRef:
+    name: demoapp
+  minReplicaCount: 0
+  maxReplicaCount: 6
+  cooldownPeriod: 60
+  triggers:
+  - type: cron
     metadata:
-      name: demoapp
-    spec:
-      replicas: 2
-      selector: {matchLabels: {app: demoapp}}
-      template:
-        metadata: {labels: {app: demoapp}}
-        spec:
-          containers:
-          - name: demoapp
-            image: registry.k8s.io/hpa-example
-            resources:
-              requests: {cpu: 100m, memory: 128Mi}
-              limits: {cpu: 500m, memory: 256Mi}
-    ```
+      timezone: Asia/Shanghai
+      start: "0 9 * * *"
+      end: "0 10 * * *"
+      desiredReplicas: "4"
+```
 
-    ```bash
-    kubectl apply -f demoapp.yaml
-    kubectl expose deployment demoapp --port=80 --target-port=80
-    kubectl get pod -l app=demoapp \
-      -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.qosClass}{"\n"}{end}'
-    ```
+这段 cron 表示每天 09:00 到 10:00 保持 4 个副本，其余时间回到 `minReplicaCount`。在窗口外执行时，KEDA 会直接把 Deployment 缩到 0：
 
-    requests 和 limits 不相等，所以 QoS 是 Burstable；把两者改成相同值就会变成 Guaranteed。仓库里的 `examples/pods/resource-limits-demo.yaml` 就是这种写法，它用 `ikubernetes/simmemleak` 持续泄漏内存，最终会看到 `OOMKilled` 和退出码 137。
+```bash
+kubectl apply -f demoapp-cron-scaledobject.yaml
+kubectl get scaledobject demoapp-cron
+kubectl get deploy demoapp
+```
 
-    **步骤 3 · 创建 HPA 并压测**
+把 `start`/`end` 改成当前时间前后各 5 分钟，KEDA 会把副本拉到 `desiredReplicas: 4`；改回窗口外并等待 `cooldownPeriod` 后再次归零。KEDA 托管的 HPA 名为 `keda-hpa-demoapp-cron`，它的 `MINPODS` 显示 1 是正常的，真正归零由 KEDA 控制器完成，此时 `kubectl get deploy demoapp` 显示 `0/0`。
 
-    ```yaml title="demoapp-hpa.yaml"
-    apiVersion: autoscaling/v2
-    kind: HorizontalPodAutoscaler
+**步骤 5 · 换成 CPU 触发器**
+
+CPU 触发器仍依赖 metrics-server，但不能缩到 0。删除 cron 对象后换成：
+
+```{code-block} yaml
+:caption: demoapp-cpu-scaledobject.yaml
+
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: demoapp-cpu
+spec:
+  scaleTargetRef:
+    name: demoapp
+  minReplicaCount: 1
+  triggers:
+  - type: cpu
+    metricType: Utilization
     metadata:
-      name: demoapp
-    spec:
-      scaleTargetRef:
-        kind: Deployment
-        name: demoapp
-      minReplicas: 2
-      maxReplicas: 8
-      metrics:
-      - type: Resource
-        resource:
-          name: cpu
-          target:
-            type: Utilization
-            averageUtilization: 50
-      behavior:
-        scaleDown:
-          stabilizationWindowSeconds: 60
-    ```
+      value: "50"
+```
 
-    ```bash
-    kubectl apply -f demoapp-hpa.yaml
-    kubectl get hpa demoapp -w
-    # 另开终端制造 CPU 负载
-    kubectl run load --image=busybox:1.36 --restart=Never -- \
-      sh -c "while true; do wget -q -O- http://demoapp; done"
-    ```
-
-    ```console
-    NAME      REFERENCE            TARGETS   MINPODS   MAXPODS   REPLICAS   AGE
-    demoapp   Deployment/demoapp   2%/50%    2         8         2          40s
-    demoapp   Deployment/demoapp   78%/50%   2         8         4          90s
-    demoapp   Deployment/demoapp   41%/50%   2         8         8          2m
-    ```
-
-    **步骤 4 · 安装 KEDA 并用 cron 缩容到 0**
-
-    先删除手工 HPA，避免和 KEDA 托管的 HPA 争夺同一个 Deployment：
-
-    ```bash
-    kubectl delete hpa demoapp
-    helm repo add kedacore https://kedacore.github.io/charts && helm repo update
-    helm install keda kedacore/keda --namespace keda --create-namespace
-    kubectl -n keda get pods
-    ```
-
-    ```yaml title="demoapp-cron-scaledobject.yaml"
-    apiVersion: keda.sh/v1alpha1
-    kind: ScaledObject
-    metadata:
-      name: demoapp-cron
-    spec:
-      scaleTargetRef:
-        name: demoapp
-      minReplicaCount: 0
-      maxReplicaCount: 6
-      cooldownPeriod: 60
-      triggers:
-      - type: cron
-        metadata:
-          timezone: Asia/Shanghai
-          start: "0 9 * * *"
-          end: "0 10 * * *"
-          desiredReplicas: "4"
-    ```
-
-    这段 cron 表示每天 09:00 到 10:00 保持 4 个副本，其余时间回到 `minReplicaCount`。在窗口外执行时，KEDA 会直接把 Deployment 缩到 0：
-
-    ```bash
-    kubectl apply -f demoapp-cron-scaledobject.yaml
-    kubectl get scaledobject demoapp-cron
-    kubectl get deploy demoapp
-    ```
-
-    把 `start`/`end` 改成当前时间前后各 5 分钟，KEDA 会把副本拉到 `desiredReplicas: 4`；改回窗口外并等待 `cooldownPeriod` 后再次归零。KEDA 托管的 HPA 名为 `keda-hpa-demoapp-cron`，它的 `MINPODS` 显示 1 是正常的，真正归零由 KEDA 控制器完成，此时 `kubectl get deploy demoapp` 显示 `0/0`。
-
-    **步骤 5 · 换成 CPU 触发器**
-
-    CPU 触发器仍依赖 metrics-server，但不能缩到 0。删除 cron 对象后换成：
-
-    ```yaml title="demoapp-cpu-scaledobject.yaml"
-    apiVersion: keda.sh/v1alpha1
-    kind: ScaledObject
-    metadata:
-      name: demoapp-cpu
-    spec:
-      scaleTargetRef:
-        name: demoapp
-      minReplicaCount: 1
-      triggers:
-      - type: cpu
-        metricType: Utilization
-        metadata:
-          value: "50"
-    ```
-
-    应用前先 `kubectl delete scaledobject demoapp-cron`，再 `kubectl apply -f demoapp-cpu-scaledobject.yaml`。
+应用前先 `kubectl delete scaledobject demoapp-cron`，再 `kubectl apply -f demoapp-cpu-scaledobject.yaml`。
+:::
 
 ### 验证清单
 

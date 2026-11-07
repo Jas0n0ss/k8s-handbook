@@ -1,17 +1,11 @@
----
-title: 多集群编排：Karmada
-description: 用 Karmada 把 Deployment 分发到多个成员集群，理解 PropagationPolicy 的 Duplicated 与 Divided、OverridePolicy 差异化、spread 约束与故障转移。
----
-
 # 多集群编排：Karmada
 
-<p class="chapter-deck">一个集群能承载的规模有上限，容灾、地域合规和数据隔离又常常要求「不把鸡蛋放在一个篮子里」。Karmada 让你继续用 Deployment、Service 这些原生 API 描述应用，由一份策略决定副本落在哪些集群、每个集群长什么样、某个集群挂掉之后怎么办。</p>
+> 一个集群能承载的规模有上限，容灾、地域合规和数据隔离又常常要求「不把鸡蛋放在一个篮子里」。Karmada 让你继续用 Deployment、Service 这些原生 API 描述应用，由一份策略决定副本落在哪些集群、每个集群长什么样、某个集群挂掉之后怎么办。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 55 分钟</span>
-  <span>前置：Deployment、Service、RBAC</span>
-</div>
+:层级: L3 · 平台
+:难度: 进阶
+:预计: 55 分钟
+:前置: Deployment、Service、RBAC
 
 ## 你将学到
 
@@ -36,7 +30,7 @@ description: 用 Karmada 把 Deployment 分发到多个成员集群，理解 Pro
 
 控制面是一套「迷你 apiserver + etcd + 控制器」，通常跑在某个 host cluster 上，自己不运行业务 Pod，只保存资源模板和策略。
 
-```mermaid
+```{mermaid}
 flowchart TB
   U["kubectl / GitOps"] --> A["karmada-apiserver + etcd"]
   A --> CM["controller-manager"] --> B["ResourceBinding / Work"]
@@ -54,7 +48,9 @@ flowchart TB
 
 提交到 karmada-apiserver 的 Deployment 只是模板，不会自动出现在任何成员集群。让它流动起来的是 `PropagationPolicy`：`resourceSelectors` 选中资源（支持 `apiVersion`、`kind`、`namespace`、`name`、`labelSelector`），`placement` 决定去哪，`propagateDeps` 决定是否连带分发 Service、ConfigMap 等依赖。
 
-```yaml title="02-demoapp-propergation-policy.yaml"
+```{code-block} yaml
+:caption: 02-demoapp-propergation-policy.yaml
+
 apiVersion: policy.karmada.io/v1alpha1
 kind: PropagationPolicy
 metadata: {name: propagationpolicy-demo}
@@ -99,11 +95,13 @@ Karmada 给不健康的成员集群打上 `cluster.karmada.io/not-ready` 与 `cl
 
 ## 动手实验
 
-!!! example "实验：把 demoapp 分发到两个成员集群并演练故障转移"
+:::{admonition} 实验：把 demoapp 分发到两个成员集群并演练故障转移
+:class: example
 
-    **目标**：用 Karmada 控制面创建 Deployment，分发到 kube02 / kube03，做差异化，最后模拟集群故障观察副本迁移。
+**目标**：用 Karmada 控制面创建 Deployment，分发到 kube02 / kube03，做差异化，最后模拟集群故障观察副本迁移。
 
-    **前置**：一个 host 集群 + 两个成员集群；`karmadactl` 已安装；能访问仓库 `karmada/` 下的 YAML。
+**前置**：一个 host 集群 + 两个成员集群；`karmadactl` 已安装；能访问仓库 `karmada/` 下的 YAML。
+:::
 
 ### 步骤 1 · 初始化控制面并接入成员集群
 
@@ -124,7 +122,9 @@ kube03   v1.31.0   Push   True    2m
 
 ### 步骤 2 · 创建模板并分发
 
-```yaml title="01-demoapp-deployment.yaml"
+```{code-block} yaml
+:caption: 01-demoapp-deployment.yaml
+
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: demoapp, namespace: default}
@@ -157,7 +157,9 @@ demoapp   kube03    4/4     4            4           45s
 
 ### 步骤 3 · 用 OverridePolicy 做差异化
 
-```yaml title="03-demoapp-override-policy.yaml"
+```{code-block} yaml
+:caption: 03-demoapp-override-policy.yaml
+
 apiVersion: policy.karmada.io/v1alpha1
 kind: OverridePolicy
 metadata: {name: overridepolicy-demo}
@@ -181,7 +183,9 @@ kube02 上镜像 tag 仍是 `v1.0`，kube03 上已经变成 `v1.1`——同一�
 
 ### 步骤 4 · Divided 拆分与故障转移
 
-```yaml title="06-propagationpolicy-failover.yaml"
+```{code-block} yaml
+:caption: 06-propagationpolicy-failover.yaml
+
 apiVersion: policy.karmada.io/v1alpha1
 kind: PropagationPolicy
 metadata: {name: propagationpolicy-failover-demo}
@@ -256,4 +260,4 @@ kube03 的 `READY` 变成 `False` 后并不会立刻驱逐：`tolerationSeconds:
 
 - [Karmada 官方文档](https://karmada.io/docs/)
 - [原仓库示例：Karmada](https://github.com/iKubernetes/learning-k8s/tree/master/Karmada)
-- 相关章节：[备份与恢复：Velero](backup.md)、[Helm 与包管理](../delivery/helm.md)
+- 相关章节：[备份与恢复：Velero](backup.html)、[Helm 与包管理](../delivery/helm.html)

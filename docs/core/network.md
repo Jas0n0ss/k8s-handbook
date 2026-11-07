@@ -1,17 +1,11 @@
----
-title: 服务与网络
-description: Pod 网络模型、Service 四种类型、CoreDNS、Ingress 与 NetworkPolicy 的原理和实验。
----
-
 # 服务与网络
 
-<p class="chapter-deck">Pod 的 IP 是临时的，Service 才是稳定的访问入口。再往上，Ingress 负责七层路由，NetworkPolicy 负责「谁能访问谁」。这一章把三层网络讲清楚。</p>
+> Pod 的 IP 是临时的，Service 才是稳定的访问入口。再往上，Ingress 负责七层路由，NetworkPolicy 负责「谁能访问谁」。这一章把三层网络讲清楚。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 60 分钟</span>
-  <span>前置：Pod、工作负载</span>
-</div>
+:层级: L2 · 核心
+:难度: 进阶
+:预计: 60 分钟
+:前置: Pod、工作负载
 
 ## 你将学到
 
@@ -37,7 +31,7 @@ Kubernetes 对网络有三条基本要求：
 - 实现跨节点通信（VXLAN / IPIP / BGP / 原生路由）；
 - 部分 CNI 还实现 NetworkPolicy。
 
-```mermaid
+```{mermaid}
 flowchart LR
   subgraph Node1
     P1[Pod A<br/>10.244.1.10] --> V1[veth]
@@ -62,7 +56,9 @@ Pod 会被重建，IP 会变化。Service 提供：
 - 基于标签选择器自动维护后端；
 - 负载均衡（iptables / IPVS / eBPF）。
 
-```yaml title="service-clusterip.yaml"
+```{code-block} yaml
+:caption: service-clusterip.yaml
+
 apiVersion: v1
 kind: Service
 metadata:
@@ -94,7 +90,9 @@ spec:
 | LoadBalancer | 集群外 | 云 LB 或 MetalLB | 生产入口 |
 | ExternalName | 集群内 | CNAME 到外部域名 | 访问外部服务 |
 
-```yaml title="service-nodeport.yaml"
+```{code-block} yaml
+:caption: service-nodeport.yaml
+
 apiVersion: v1
 kind: Service
 metadata:
@@ -109,7 +107,9 @@ spec:
       nodePort: 30080
 ```
 
-```yaml title="service-externalname.yaml"
+```{code-block} yaml
+:caption: service-externalname.yaml
+
 apiVersion: v1
 kind: Service
 metadata:
@@ -123,7 +123,9 @@ spec:
 
 `clusterIP: None` 不为 Service 分配虚拟 IP，DNS 直接返回所有 Pod IP。StatefulSet 依赖它提供稳定身份。
 
-```yaml title="service-headless.yaml"
+```{code-block} yaml
+:caption: service-headless.yaml
+
 apiVersion: v1
 kind: Service
 metadata:
@@ -204,7 +206,9 @@ cat /etc/resolv.conf
 
 Service 是四层（TCP/UDP），Ingress 是七层（HTTP/HTTPS），提供基于域名和路径的路由。
 
-```yaml title="ingress.yaml"
+```{code-block} yaml
+:caption: ingress.yaml
+
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -247,7 +251,9 @@ Ingress 本身只是规则，真正生效需要 Ingress Controller（如 ingress
 
 默认情况下，Pod 之间全部互通。NetworkPolicy 用来实现「默认拒绝 + 按需放行」。
 
-```yaml title="deny-all.yaml"
+```{code-block} yaml
+:caption: deny-all.yaml
+
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -262,7 +268,9 @@ spec:
 
 这条策略选中 namespace 内所有 Pod，拒绝所有入站和出站流量。然后按需放行：
 
-```yaml title="allow-web.yaml"
+```{code-block} yaml
+:caption: allow-web.yaml
+
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -287,9 +295,10 @@ spec:
           port: 80
 ```
 
-!!! warning "NetworkPolicy 需要 CNI 支持"
+:::{warning} NetworkPolicy 需要 CNI 支持
 
-    Flannel 默认不支持 NetworkPolicy；Calico、Cilium 支持。写了策略但没有生效，先确认 CNI 是否实现了 `networking.k8s.io/v1` 的 NetworkPolicy。
+Flannel 默认不支持 NetworkPolicy；Calico、Cilium 支持。写了策略但没有生效，先确认 CNI 是否实现了 `networking.k8s.io/v1` 的 NetworkPolicy。
+:::
 
 NetworkPolicy 是「允许列表」的叠加：一旦某个 Pod 被至少一条策略选中，未被允许的流量默认拒绝。
 
@@ -372,4 +381,4 @@ kubectl get endpointslice -n demo -w
 - [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/)
 - [NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 - 原仓库示例：[examples/services](https://github.com/iKubernetes/learning-k8s/tree/master/examples/services)
-- 下一章：[认证与安全](security.md)
+- 下一章：[认证与安全](security.html)

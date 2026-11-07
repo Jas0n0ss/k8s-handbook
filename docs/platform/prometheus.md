@@ -1,17 +1,11 @@
----
-title: Prometheus 监控体系
-description: 理解 Prometheus 的数据模型与拉取模型，用 Helm 部署 kube-prometheus-stack，掌握 ServiceMonitor、Probe、PrometheusRule、prometheus-adapter 与常用 PromQL。
----
-
 # Prometheus 监控体系
 
-<p class="chapter-deck">Prometheus 不只是一个抓指标的进程，而是一套从服务发现、抓取、存储、告警到自定义指标的完整体系。本章从拉取模型讲起，用 kube-prometheus-stack 把 Operator 的 CRD 跑通，再让 HPA 真正读到业务指标。</p>
+> Prometheus 不只是一个抓指标的进程，而是一套从服务发现、抓取、存储、告警到自定义指标的完整体系。本章从拉取模型讲起，用 kube-prometheus-stack 把 Operator 的 CRD 跑通，再让 HPA 真正读到业务指标。
 
-<div class="chapter-meta">
-  <span>难度 · 进阶</span>
-  <span>预计 55 分钟</span>
-  <span>前置：Pod 与 Service、HPA 基础</span>
-</div>
+:层级: L3 · 平台
+:难度: 进阶
+:预计: 55 分钟
+:前置: Pod 与 Service、HPA 基础
 
 ## 你将学到
 
@@ -25,7 +19,7 @@ description: 理解 Prometheus 的数据模型与拉取模型，用 Helm 部署 
 
 Kubernetes 的动态性让传统监控很难受：Pod 的 IP 和名字一直在变，手工维护抓取目标不现实；业务希望“请求量超过阈值就告警”，运维希望“节点磁盘四小时后写满就告警”，这些都需要一套能自动发现目标、长期保存样本、按规则求值的系统。
 
-Prometheus 用拉取模型解决了服务发现问题，用标签解决了多维查询问题，用 PromQL 把“指标”变成了可计算的信号。但它本身不负责日志，也不负责展示，所以生产上通常和 Grafana、Alertmanager、日志系统一起出现。本章只讲指标链路，日志见 [日志与 ELK / Loki](logging.md)，弹性伸缩如何消费这些指标见 [调度、资源与弹性](scheduling.md)。
+Prometheus 用拉取模型解决了服务发现问题，用标签解决了多维查询问题，用 PromQL 把“指标”变成了可计算的信号。但它本身不负责日志，也不负责展示，所以生产上通常和 Grafana、Alertmanager、日志系统一起出现。本章只讲指标链路，日志见 [日志与 ELK / Loki](logging.html)，弹性伸缩如何消费这些指标见 [调度、资源与弹性](scheduling.html)。
 
 ## 核心概念
 
@@ -71,7 +65,7 @@ PrometheusRule 里的 `alert` 规则在 `expr` 为真并持续 `for` 指定时�
 | 容器 CPU | `sum by (pod) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))` |
 | 实例存活 | `up{job="demoapp"} == 0` |
 
-```mermaid
+```{mermaid}
 flowchart LR
   APP[demoapp /metrics] --> SM[ServiceMonitor]
   KSM[kube-state-metrics] --> P[Prometheus]
@@ -87,134 +81,144 @@ flowchart LR
 
 ## 动手实验
 
-!!! example "实验：安装 kube-prometheus-stack 并接入 demoapp"
+:::{admonition} 实验：安装 kube-prometheus-stack 并接入 demoapp
+:class: example
 
-    **目标**：用 Helm 安装 Operator 体系，创建 ServiceMonitor 抓取 demoapp，验证 custom metrics API，安装 adapter 并创建一个 Probe。
+**目标**：用 Helm 安装 Operator 体系，创建 ServiceMonitor 抓取 demoapp，验证 custom metrics API，安装 adapter 并创建一个 Probe。
 
-    **步骤 1 · 安装 kube-prometheus-stack**
+**步骤 1 · 安装 kube-prometheus-stack**
 
-    ```yaml title="kube-prometheus-values.yaml"
-    grafana:
-      adminPassword: admin
-    prometheus:
-      prometheusSpec:
-        serviceMonitorSelectorNilUsesHelmValues: false
-        probeSelectorNilUsesHelmValues: false
-        ruleSelectorNilUsesHelmValues: false
-        # 实验环境用 emptyDir；生产用 storageSpec 挂 PVC
-    ```
+```{code-block} yaml
+:caption: kube-prometheus-values.yaml
 
-    ```bash
-    helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-    helm repo update
-    helm install prometheus prometheus-community/kube-prometheus-stack \
-      -n monitoring --create-namespace -f kube-prometheus-values.yaml
-    kubectl -n monitoring get pod -l app.kubernetes.io/name=prometheus
-    ```
+grafana:
+  adminPassword: admin
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    # 实验环境用 emptyDir；生产用 storageSpec 挂 PVC
+```
 
-    **步骤 2 · 创建 ServiceMonitor 抓取 demoapp**
+```bash
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+helm install prometheus prometheus-community/kube-prometheus-stack \
+  -n monitoring --create-namespace -f kube-prometheus-values.yaml
+kubectl -n monitoring get pod -l app.kubernetes.io/name=prometheus
+```
 
-    先用命令拉起 demoapp，再单独声明 ServiceMonitor：
+**步骤 2 · 创建 ServiceMonitor 抓取 demoapp**
 
-    ```bash
-    kubectl create deployment demoapp --image=ikubernetes/metrics-app --replicas=2
-    kubectl expose deployment demoapp --port=80 --target-port=80
-    kubectl label service demoapp app=demoapp
-    ```
+先用命令拉起 demoapp，再单独声明 ServiceMonitor：
 
-    ```yaml title="demoapp-servicemonitor.yaml"
-    apiVersion: monitoring.coreos.com/v1
-    kind: ServiceMonitor
-    metadata:
-      name: demoapp
-      labels: {release: prometheus}
-    spec:
-      jobLabel: app
-      selector:
-        matchLabels: {app: demoapp}
-      endpoints:
-      - targetPort: 80
-        path: /metrics
-    ```
+```bash
+kubectl create deployment demoapp --image=ikubernetes/metrics-app --replicas=2
+kubectl expose deployment demoapp --port=80 --target-port=80
+kubectl label service demoapp app=demoapp
+```
 
-    ```bash
-    kubectl apply -f demoapp-servicemonitor.yaml
-    kubectl -n monitoring get servicemonitor demoapp
-    kubectl -n monitoring port-forward svc/prometheus-kube-prometheus-prometheus 9090:9090 &
-    curl -s 'http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22demoapp%22%7D' \
-      | jq -r '.data.result[].value[1]'
-    ```
+```{code-block} yaml
+:caption: demoapp-servicemonitor.yaml
 
-    预期输出 `1`，表示两个 demoapp Pod 都在被成功抓取。打开 Prometheus UI 的 Status → Targets，能看到 `demoapp` 这个 job。
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: demoapp
+  labels: {release: prometheus}
+spec:
+  jobLabel: app
+  selector:
+    matchLabels: {app: demoapp}
+  endpoints:
+  - targetPort: 80
+    path: /metrics
+```
 
-    **步骤 3 · 安装并验证 prometheus-adapter**
+```bash
+kubectl apply -f demoapp-servicemonitor.yaml
+kubectl -n monitoring get servicemonitor demoapp
+kubectl -n monitoring port-forward svc/prometheus-kube-prometheus-prometheus 9090:9090 &
+curl -s 'http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22demoapp%22%7D' \
+  | jq -r '.data.result[].value[1]'
+```
 
-    ```yaml title="prometheus-adapter-values.yaml"
-    prometheus:
-      url: http://prometheus-kube-prometheus-prometheus.monitoring.svc
-      port: 9090
-    rules:
-      default: true
-      custom:
-      - seriesQuery: 'http_requests_total{namespace!="",pod!=""}'
-        resources:
-          overrides:
-            namespace: {resource: namespace}
-            pod: {resource: pod}
-        name: {matches: "^(.*)_total", as: "${1}_per_second"}
-        metricsQuery: rate(<<.Series>>{<<.LabelMatchers>>}[1m])
-    ```
+预期输出 `1`，表示两个 demoapp Pod 都在被成功抓取。打开 Prometheus UI 的 Status → Targets，能看到 `demoapp` 这个 job。
 
-    ```bash
-    helm install prometheus-adapter prometheus-community/prometheus-adapter \
-      -n monitoring -f prometheus-adapter-values.yaml
-    ```
+**步骤 3 · 安装并验证 prometheus-adapter**
 
-    adapter 启动后需要几十秒发现指标，确认 API 已注册：
+```{code-block} yaml
+:caption: prometheus-adapter-values.yaml
 
-    ```bash
-    kubectl get --raw /apis/custom.metrics.k8s.io/v1beta1 \
-      | jq -r '.resources[].name' | grep http_requests
-    ```
+prometheus:
+  url: http://prometheus-kube-prometheus-prometheus.monitoring.svc
+  port: 9090
+rules:
+  default: true
+  custom:
+  - seriesQuery: 'http_requests_total{namespace!="",pod!=""}'
+    resources:
+      overrides:
+        namespace: {resource: namespace}
+        pod: {resource: pod}
+    name: {matches: "^(.*)_total", as: "${1}_per_second"}
+    metricsQuery: rate(<<.Series>>{<<.LabelMatchers>>}[1m])
+```
 
-    ```console
-    pods/http_requests_per_second
-    ```
+```bash
+helm install prometheus-adapter prometheus-community/prometheus-adapter \
+  -n monitoring -f prometheus-adapter-values.yaml
+```
 
-    **步骤 4 · 创建 Probe 黑盒探测**
+adapter 启动后需要几十秒发现指标，确认 API 已注册：
 
-    ```bash
-    helm install blackbox prometheus-community/prometheus-blackbox-exporter \
-      -n monitoring --set fullnameOverride=blackbox-exporter
-    ```
+```bash
+kubectl get --raw /apis/custom.metrics.k8s.io/v1beta1 \
+  | jq -r '.resources[].name' | grep http_requests
+```
 
-    ```yaml title="demoapp-probe.yaml"
-    apiVersion: monitoring.coreos.com/v1
-    kind: Probe
-    metadata:
-      name: demoapp-http
-      namespace: monitoring
-    spec:
-      jobName: demoapp-http
-      module: http_2xx
-      prober:
-        url: blackbox-exporter.monitoring.svc:9115
-        scheme: http
-        path: /probe
-      targets:
-        staticConfig:
-          static:
-          - http://demoapp.default.svc.cluster.local
-    ```
+```console
+pods/http_requests_per_second
+```
 
-    ```bash
-    kubectl apply -f demoapp-probe.yaml
-    kubectl -n monitoring get probe demoapp-http
-    curl -s 'http://127.0.0.1:9090/api/v1/query?query=probe_success%7Bjob%3D%22demoapp-http%22%7D' \
-      | jq -r '.data.result[].value[1]'
-    ```
+**步骤 4 · 创建 Probe 黑盒探测**
 
-    预期输出 `1`。把 `targets` 改成一个不存在的域名，再查询会得到 `0`，这就是黑盒探测的价值：从集群外部视角验证“服务是否真的可访问”。Grafana 可用 `kubectl -n monitoring port-forward svc/prometheus-grafana 3000:80` 打开，`admin/admin`；告警规则用 PrometheusRule 声明，默认 Alertmanager 是 null 接收器，需要另配路由。
+```bash
+helm install blackbox prometheus-community/prometheus-blackbox-exporter \
+  -n monitoring --set fullnameOverride=blackbox-exporter
+```
+
+```{code-block} yaml
+:caption: demoapp-probe.yaml
+
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: demoapp-http
+  namespace: monitoring
+spec:
+  jobName: demoapp-http
+  module: http_2xx
+  prober:
+    url: blackbox-exporter.monitoring.svc:9115
+    scheme: http
+    path: /probe
+  targets:
+    staticConfig:
+      static:
+      - http://demoapp.default.svc.cluster.local
+```
+
+```bash
+kubectl apply -f demoapp-probe.yaml
+kubectl -n monitoring get probe demoapp-http
+curl -s 'http://127.0.0.1:9090/api/v1/query?query=probe_success%7Bjob%3D%22demoapp-http%22%7D' \
+  | jq -r '.data.result[].value[1]'
+```
+
+预期输出 `1`。把 `targets` 改成一个不存在的域名，再查询会得到 `0`，这就是黑盒探测的价值：从集群外部视角验证“服务是否真的可访问”。Grafana 可用 `kubectl -n monitoring port-forward svc/prometheus-grafana 3000:80` 打开，`admin/admin`；告警规则用 PrometheusRule 声明，默认 Alertmanager 是 null 接收器，需要另配路由。
+:::
 
 ### 验证清单
 

@@ -1,17 +1,11 @@
----
-title: 命令速查
-description: Kubernetes 日常运维与排错的高频命令，按场景分组，可直接复制。
----
-
 # 命令速查
 
-<p class="chapter-deck">这不是一份完整的 kubectl 手册，而是一张「遇到问题时先敲什么」的速查表。建议把常用命令做成 alias，但要知道 alias 背后发生了什么。</p>
+> 这不是一份完整的 kubectl 手册，而是一张「遇到问题时先敲什么」的速查表。建议把常用命令做成 alias，但要知道 alias 背后发生了什么。
 
-<div class="chapter-meta">
-  <span>难度 · 全阶段</span>
-  <span>用途 · 日常运维</span>
-  <span>前置：无</span>
-</div>
+:层级: L5 · 参考
+:难度: 全阶段
+:用途: 日常运维
+:前置: 无
 
 ## 上下文与命名空间
 
@@ -280,4 +274,4 @@ alias kns='kubectl config set-context --current --namespace'
 
 - [kubectl 速查](https://kubernetes.io/docs/reference/kubectl/quick-reference/)
 - [kubectl 命令参考](https://kubernetes.io/docs/reference/generated/kubectl/kubectl-commands)
-- [排错手册](troubleshooting.md)
+- [排错手册](troubleshooting.html)

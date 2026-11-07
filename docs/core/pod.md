@@ -1,17 +1,11 @@
----
-title: Pod 与容器
-description: 深入 Pod 生命周期、容器模式、探针、资源与安全上下文，并用仓库示例完成一组可复现实验。
----
-
 # Pod 与容器
 
-<p class="chapter-deck">Pod 是 Kubernetes 最小的调度单元，但它不是「一个容器」的同义词。共享网络、共享存储、共同生命周期——理解这三件事，才能写出正确的多容器应用和探针。</p>
+> Pod 是 Kubernetes 最小的调度单元，但它不是「一个容器」的同义词。共享网络、共享存储、共同生命周期——理解这三件事，才能写出正确的多容器应用和探针。
 
-<div class="chapter-meta">
-  <span>难度 · 基础到进阶</span>
-  <span>预计 60 分钟</span>
-  <span>前置：架构与对象模型</span>
-</div>
+:层级: L2 · 核心
+:难度: 基础到进阶
+:预计: 60 分钟
+:前置: 架构与对象模型
 
 ## 你将学到
 
@@ -30,7 +24,9 @@ Pod 是一个或多个容器的逻辑分组，组内容器共享：
 - **存储卷**：同一份 volume 可以挂到多个容器；
 - **生命周期**：Pod 被删除时，所有容器一起终止。
 
-```yaml title="pod-basic.yaml"
+```{code-block} yaml
+:caption: pod-basic.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -61,9 +57,10 @@ NAME       READY   STATUS    RESTARTS   AGE   IP            NODE
 pod-demo   1/1     Running   0          12s   10.244.1.15   k8s-node01
 ```
 
-!!! note "自主式 Pod 不会被重建"
+:::{note} 自主式 Pod 不会被重建
 
-    直接创建的 Pod 没有控制器管理。节点故障或 Pod 被删除后，它不会自动回来。生产环境应使用 Deployment / StatefulSet / DaemonSet 管理 Pod。
+直接创建的 Pod 没有控制器管理。节点故障或 Pod 被删除后，它不会自动回来。生产环境应使用 Deployment / StatefulSet / DaemonSet 管理 Pod。
+:::
 
 ## 生命周期
 
@@ -95,7 +92,7 @@ pod-demo   1/1     Running   0          12s   10.244.1.15   k8s-node01
 
 重启策略作用于 Pod 内的容器，不是 Pod 本身。Deployment 的 Pod 被删除后由 ReplicaSet 重建，这是另一层机制。
 
-```mermaid
+```{mermaid}
 stateDiagram-v2
   [*] --> Pending
   Pending --> Running: 调度成功 + 容器启动
@@ -114,7 +111,9 @@ stateDiagram-v2
 
 在主容器启动前运行，必须成功结束。适合做初始化：等依赖、拉配置、改权限、建目录。
 
-```yaml title="init-container.yaml"
+```{code-block} yaml
+:caption: init-container.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -147,7 +146,9 @@ Init Container 的特点：
 
 与主容器并行运行，扩展主容器的能力，例如日志收集、代理、证书刷新。Sidecar 共享网络和卷，所以常通过 `localhost` 与主容器通信。
 
-```yaml title="sidecar-demo.yaml"
+```{code-block} yaml
+:caption: sidecar-demo.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -175,9 +176,10 @@ spec:
         name: envoy-config
 ```
 
-!!! tip "原生 Sidecar"
+:::{tip} 原生 Sidecar
 
-    Kubernetes 1.29+ 支持把 Init Container 的 `restartPolicy` 设为 `Always`，让它以 Sidecar 方式运行，并在主容器退出时自动终止。比传统 Sidecar 更可控，但需要确认集群版本与特性门控。
+Kubernetes 1.29+ 支持把 Init Container 的 `restartPolicy` 设为 `Always`，让它以 Sidecar 方式运行，并在主容器退出时自动终止。比传统 Sidecar 更可控，但需要确认集群版本与特性门控。
+:::
 
 ### Ambassador 与 Adapter
 
@@ -197,7 +199,9 @@ spec:
 | `readinessProbe` | 从 Service Endpoints 摘除 | 启动未完成、依赖不可用 |
 | `startupProbe` | 重启容器（启动阶段） | 启动很慢的应用 |
 
-```yaml title="probes.yaml"
+```{code-block} yaml
+:caption: probes.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -229,9 +233,10 @@ spec:
         failureThreshold: 3
 ```
 
-!!! warning "最常见的探针错误"
+:::{warning} 最常见的探针错误
 
-    把 `livenessProbe` 指向一个依赖外部服务的接口。数据库一抖动，所有 Pod 一起被重启，反而放大故障。Liveness 只应判断「进程是否还能自愈」，依赖健康度交给 readiness。
+把 `livenessProbe` 指向一个依赖外部服务的接口。数据库一抖动，所有 Pod 一起被重启，反而放大故障。Liveness 只应判断「进程是否还能自愈」，依赖健康度交给 readiness。
+:::
 
 探针支持的三种方式：
 
@@ -248,7 +253,9 @@ kubectl exec probe-demo -- wget -qO- http://localhost/livez
 
 ## 资源与 QoS
 
-```yaml title="resources.yaml"
+```{code-block} yaml
+:caption: resources.yaml
+
 resources:
   requests:
     cpu: 100m
@@ -281,7 +288,9 @@ kubectl describe node k8s-node01 | sed -n '/Allocated resources/,/Events/p'
 
 最小权限的容器应默认满足：
 
-```yaml title="security-context.yaml"
+```{code-block} yaml
+:caption: security-context.yaml
+
 securityContext:
   runAsNonRoot: true
   runAsUser: 1000
@@ -333,7 +342,9 @@ containers:
 
 ### 1. 部署一个 readiness 永远失败的 Pod
 
-```yaml title="bad-readiness.yaml"
+```{code-block} yaml
+:caption: bad-readiness.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -373,7 +384,9 @@ kubectl get endpoints bad-svc
 
 ### 3. 制造 OOM
 
-```yaml title="oom-demo.yaml"
+```{code-block} yaml
+:caption: oom-demo.yaml
+
 apiVersion: v1
 kind: Pod
 metadata:
@@ -440,4 +453,4 @@ kubectl debug -it bad-readiness --image=busybox:1.36 --target=app -- sh
 - [配置探针](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)
 - [Pod 安全标准](https://kubernetes.io/docs/concepts/security/pod-security-standards/)
 - 原仓库示例：[examples/pods](https://github.com/iKubernetes/learning-k8s/tree/master/examples/pods)
-- 下一章：[工作负载](workloads.md)
+- 下一章：[工作负载](workloads.html)

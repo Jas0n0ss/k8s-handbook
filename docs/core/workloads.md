@@ -1,17 +1,11 @@
----
-title: 工作负载
-description: Deployment、StatefulSet、DaemonSet、Job 与 CronJob 的适用场景、控制器行为与滚动发布实验。
----
-
 # 工作负载
 
-<p class="chapter-deck">Pod 是最小单元，但你不应该直接管理 Pod。工作负载控制器负责副本数、发布策略、稳定身份和任务生命周期——选错控制器，后面的存储、网络、升级都会别扭。</p>
+> Pod 是最小单元，但你不应该直接管理 Pod。工作负载控制器负责副本数、发布策略、稳定身份和任务生命周期——选错控制器，后面的存储、网络、升级都会别扭。
 
-<div class="chapter-meta">
-  <span>难度 · 基础到进阶</span>
-  <span>预计 55 分钟</span>
-  <span>前置：Pod 与容器</span>
-</div>
+:层级: L2 · 核心
+:难度: 基础到进阶
+:预计: 55 分钟
+:前置: Pod 与容器
 
 ## 你将学到
 
@@ -32,7 +26,7 @@ description: Deployment、StatefulSet、DaemonSet、Job 与 CronJob 的适用场
 | Job | 运行到完成 | 随机 | 通常无 | 迁移、批处理 |
 | CronJob | 定时任务 | 随机 | 通常无 | 备份、报表 |
 
-```mermaid
+```{mermaid}
 flowchart TD
   A[需要长期运行?] -->|否| B[一次性任务?]
   B -->|是| C[Job]
@@ -50,7 +44,9 @@ flowchart TD
 
 Deployment 管理 ReplicaSet，ReplicaSet 管理 Pod。这种三层结构让「滚动发布」和「回滚」成为可能。
 
-```yaml title="deployment-demo.yaml"
+```{code-block} yaml
+:caption: deployment-demo.yaml
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -113,9 +109,10 @@ kubectl rollout status deploy/deployment-demo
 kubectl rollout undo deploy/deployment-demo
 ```
 
-!!! tip "发布失败自动停住"
+:::{tip} 发布失败自动停住
 
-    `progressDeadlineSeconds` 控制「多久没有进展就标记失败」。配合 `kubectl rollout status --timeout=120s`，可以让 CI 在发布卡住时及时失败，而不是一直等。
+`progressDeadlineSeconds` 控制「多久没有进展就标记失败」。配合 `kubectl rollout status --timeout=120s`，可以让 CI 在发布卡住时及时失败，而不是一直等。
+:::
 
 ### 常见的「发布卡住」
 
@@ -141,7 +138,9 @@ StatefulSet 为每个副本提供：
 - **稳定存储**：`volumeClaimTemplates` 为每个序号创建独立 PVC；
 - **有序生命周期**：默认按 0 → N-1 创建，按 N-1 → 0 删除。
 
-```yaml title="statefulset-demo.yaml"
+```{code-block} yaml
+:caption: statefulset-demo.yaml
+
 apiVersion: v1
 kind: Service
 metadata:
@@ -212,9 +211,10 @@ kubectl run -it --rm dns-test --image=busybox:1.36 --restart=Never -- \
 
 预期解析到 `sts-demo-0` 的 Pod IP。删除 `sts-demo-0` 后重建，名字和 PVC 都不变。
 
-!!! warning "Headless Service 不是可选的"
+:::{warning} Headless Service 不是可选的
 
-    `serviceName` 必须指向一个 `clusterIP: None` 的 Service。没有它，StatefulSet 的稳定 DNS 不成立，Pod 之间无法通过序号互相发现。
+`serviceName` 必须指向一个 `clusterIP: None` 的 Service。没有它，StatefulSet 的稳定 DNS 不成立，Pod 之间无法通过序号互相发现。
+:::
 
 ### 扩缩容与更新
 
@@ -230,7 +230,9 @@ StatefulSet 默认从最后一个序号开始缩容，并保留 PVC（`persisten
 
 DaemonSet 保证每个（符合条件的）节点运行一个 Pod。典型用途：日志采集、监控代理、CNI、kube-proxy。
 
-```yaml title="daemonset-demo.yaml"
+```{code-block} yaml
+:caption: daemonset-demo.yaml
+
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -276,7 +278,9 @@ kubectl get pod -l app=node-agent -o wide
 
 Job 保证指定数量的 Pod 成功完成。
 
-```yaml title="job-demo.yaml"
+```{code-block} yaml
+:caption: job-demo.yaml
+
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -306,7 +310,9 @@ spec:
 
 ### CronJob
 
-```yaml title="cronjob-demo.yaml"
+```{code-block} yaml
+:caption: cronjob-demo.yaml
+
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -331,9 +337,10 @@ spec:
               command: ["sh", "-c", "date; echo hello from cronjob"]
 ```
 
-!!! warning "仓库中的旧 API"
+:::{warning} 仓库中的旧 API
 
-    原仓库的 `examples/jobs_and_cronjobs/cronjob-demo.yaml` 使用 `batch/v1beta1`，该版本在 Kubernetes 1.25 已移除。请改用 `batch/v1`，字段结构基本一致。
+原仓库的 `examples/jobs_and_cronjobs/cronjob-demo.yaml` 使用 `batch/v1beta1`，该版本在 Kubernetes 1.25 已移除。请改用 `batch/v1`，字段结构基本一致。
+:::
 
 `concurrencyPolicy`：
 
@@ -347,7 +354,9 @@ spec:
 
 PDB 限制「自愿中断」时同时不可用的 Pod 数，例如节点维护、`kubectl drain`：
 
-```yaml title="pdb.yaml"
+```{code-block} yaml
+:caption: pdb.yaml
+
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -363,7 +372,9 @@ spec:
 
 ### HorizontalPodAutoscaler
 
-```yaml title="hpa.yaml"
+```{code-block} yaml
+:caption: hpa.yaml
+
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -384,7 +395,7 @@ spec:
           averageUtilization: 60
 ```
 
-HPA 需要 metrics-server 或自定义指标适配器，详见 [调度与弹性](../platform/scheduling.md)。
+HPA 需要 metrics-server 或自定义指标适配器，详见 [调度与弹性](../platform/scheduling.html)。
 
 ## 实验：一次失败的滚动发布
 
@@ -441,4 +452,4 @@ kubectl rollout status deploy/deployment-demo
 - [StatefulSet](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/)
 - [Job](https://kubernetes.io/docs/concepts/workloads/controllers/job/)
 - 原仓库示例：[examples/deployments](https://github.com/iKubernetes/learning-k8s/tree/master/examples/deployments)、[examples/statefulsets](https://github.com/iKubernetes/learning-k8s/tree/master/examples/statefulsets)
-- 下一章：[配置与密钥](config.md)
+- 下一章：[配置与密钥](config.html)

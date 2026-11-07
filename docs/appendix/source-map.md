@@ -1,17 +1,11 @@
----
-title: 原仓库索引
-description: learning-k8s 原始目录与新学习站章节的对应关系，说明结构改造与内容增补。
----
-
 # 原仓库索引
 
-<p class="chapter-deck">本站不是原仓库的镜像，而是一次「从代码仓库到学习手册」的重构。这张表保证每个原始目录都能找到去处，也说明我们新增了哪些内容。</p>
+> 本站不是原仓库的镜像，而是一次「从代码仓库到学习手册」的重构。这张表保证每个原始目录都能找到去处，也说明我们新增了哪些内容。
 
-<div class="chapter-meta">
-  <span>难度 · 全阶段</span>
-  <span>用途 · 溯源</span>
-  <span>前置：无</span>
-</div>
+:层级: L5 · 参考
+:难度: 全阶段
+:用途: 溯源
+:前置: 无
 
 ## 改造原则
 
@@ -35,48 +29,48 @@ description: learning-k8s 原始目录与新学习站章节的对应关系，说
 
 | 原目录 | 原内容 | 本站章节 | 处理方式 |
 | --- | --- | --- | --- |
-| `ansible-k8s-install/` | Ansible + kubeadm 集群部署 | [集群部署](../start/cluster-install.md)、[CNI 网络](../platform/cni.md) | 保留 playbook 流程，补充手工对照与验收 |
-| `tutorials/` | Pod、ConfigMap、存储卷实验 | [Pod 与容器](../core/pod.md)、[配置与密钥](../core/config.md)、[存储与持久化](../core/storage.md) | 修正 YAML 缩进错误，扩展为完整实验 |
+| `ansible-k8s-install/` | Ansible + kubeadm 集群部署 | [集群部署](../start/cluster-install.html)、[CNI 网络](../platform/cni.html) | 保留 playbook 流程，补充手工对照与验收 |
+| `tutorials/` | Pod、ConfigMap、存储卷实验 | [Pod 与容器](../core/pod.html)、[配置与密钥](../core/config.html)、[存储与持久化](../core/storage.html) | 修正 YAML 缩进错误，扩展为完整实验 |
 | `examples/` | 核心对象示例清单 | 核心部分全部章节 | 按对象类型拆分，补充原理与排错 |
-| `examples/pods/` | 探针、Init、Sidecar、资源 | [Pod 与容器](../core/pod.md) | 选取代表性清单，补充安全上下文 |
-| `examples/deployments/` | Deployment / ReplicaSet | [工作负载](../core/workloads.md) | 增加滚动更新与回滚实验 |
-| `examples/statefulsets/` | StatefulSet / MySQL | [工作负载](../core/workloads.md)、[WordPress](../delivery/wordpress.md) | 补充 Headless 与卷模板说明 |
-| `examples/jobs_and_cronjobs/` | Job / CronJob | [工作负载](../core/workloads.md) | 标注 `batch/v1beta1` 已移除 |
-| `examples/configmaps_and_secrets/` | ConfigMap / Secret | [配置与密钥](../core/config.md) | 增加热更新与 subPath 边界 |
-| `examples/volumes/` | emptyDir/hostPath/NFS/PVC | [存储与持久化](../core/storage.md) | 增加 PV/PVC 生命周期与扩容 |
-| `examples/services/` | Service / DNS / EndpointSlice | [服务与网络](../core/network.md) | 增加 Headless、NetworkPolicy |
-| `examples/network-policy-examples/` | NetworkPolicy 示例 | [服务与网络](../core/network.md) | 解释默认拒绝与 CNI 依赖 |
-| `examples/authn_and_authz/` | CSR、RBAC | [认证与安全](../core/security.md) | 补充 CSR API 完整流程 |
-| `examples/wordpress/` | WordPress 全对象示例 | [WordPress 实战](../delivery/wordpress.md) | 整理 01–07 部署顺序 |
-| `ansible-k8s-install/install-k8s-calico.yaml` | Calico 部署 | [CNI 网络](../platform/cni.md) | 补充 BGP RR 与模式选择 |
-| `ansible-k8s-install/install-k8s-cilium.yaml` | Cilium 部署 | [CNI 网络](../platform/cni.md) | 补充 kube-proxy replacement |
-| `ansible-k8s-install/install-k8s-flannel.yaml` | Flannel 部署 | [CNI 网络](../platform/cni.md) | 作为入门 CNI 对比 |
-| `ProjectCalico/` | BGP Route Reflector | [CNI 网络](../platform/cni.md) | 保留三步配置流程 |
-| `Cilium/` | Cilium 安装与 Hubble | [CNI 网络](../platform/cni.md) | 补充 eBPF 与 Hubble 实验 |
-| `MetalLB/` | 地址池与 L2 通告 | [负载均衡与 Ingress](../platform/loadbalancer.md) | 补充 StrictARP 与验证 |
-| `OpenELB/` | OpenELB 部署 | [负载均衡与 Ingress](../platform/loadbalancer.md) | 作为备选方案对比 |
-| `ingress-canary-demo/` | Ingress 灰度五种方式 | [负载均衡与 Ingress](../platform/loadbalancer.md) | 整理为对照实验 |
-| `OpenEBS/` | OpenEBS 4.x / 3.x | [存储扩展](../platform/storage-addons.md) | 强调版本差异 |
-| `csi-driver-nfs/` | NFS CSI | [存储扩展](../platform/storage-addons.md) | 补充 dnsPolicy 坑与 SC |
-| `MinIO/` | MinIO 部署 | [存储扩展](../platform/storage-addons.md)、[日志与 ELK](../platform/logging.md) | 作为 Loki 后端与对象存储 |
-| `Cert-Manager/` | 证书管理 | [证书管理](../platform/cert-manager.md) | 补充 Issuer/Certificate 实验 |
-| `Prometheus/` | Prometheus + Adapter + Blackbox | [Prometheus 监控](../platform/prometheus.md) | 补充 Helm 完整流程 |
-| `kube-prometheus/` | Prometheus Operator | [Prometheus 监控](../platform/prometheus.md) | 补充 CRD 与 ServiceMonitor |
-| `metrics-server/` | 资源指标 API | [调度与弹性](../platform/scheduling.md) | 补充 HPA 联动 |
-| `KEDA/` | 事件驱动伸缩 | [调度与弹性](../platform/scheduling.md) | 保留架构讲解，补充 ScaledObject |
-| `Loki-Stack/` | Loki / Promtail / Grafana | [日志与 ELK](../platform/logging.md) | 按部署顺序重组 |
-| `eck-operator/` | ECK / Filebeat / Kibana | [日志与 ELK](../platform/logging.md) | 补充索引与检索 |
-| `Velero/` | 备份恢复与 CSI 快照 | [备份与恢复](../platform/backup.md) | 补充安装、调度、演练 |
-| `Karmada/` | 多集群分发 | [多集群编排](../platform/karmada.md) | 补充架构与策略对比 |
-| `helm-examples/` | Helm values 示例 | [Helm 包管理](../delivery/helm.md) | 补充 Chart 结构与回滚 |
-| `jenkins/` | Jenkins on K8s | [Jenkins 流水线](../delivery/jenkins.md) | 补充 Kubernetes Plugin |
-| `gitlab/` | GitLab 部署 | [GitLab 平台](../delivery/gitlab.md) | 补充持久化与初始密码 |
-| `Kuboard/` | Kuboard v3 | [集群面板](../delivery/dashboards.md) | 补充 RBAC 与 Ingress |
-| `dashboard/` | Dashboard Ingress | [集群面板](../delivery/dashboards.md) | 补充 Token 与最小权限 |
-| `wordpress/` | WordPress 部署 | [WordPress 实战](../delivery/wordpress.md) | 与 `examples/wordpress` 合并 |
-| `Mall-MicroService/` | 微服务商城 | [微服务商城](../delivery/microservices.md) | 补充依赖顺序与验收 |
-| `MageEdu-Private-Cloud/` | 私有云综合案例 | [私有云案例](../delivery/private-cloud.md) | 补充 OpenStack 与部署顺序 |
-| `tutorials/volume-in-practise/` | 存储卷实验 | [存储与持久化](../core/storage.md) | 修正清单错误，补充动态供给 |
+| `examples/pods/` | 探针、Init、Sidecar、资源 | [Pod 与容器](../core/pod.html) | 选取代表性清单，补充安全上下文 |
+| `examples/deployments/` | Deployment / ReplicaSet | [工作负载](../core/workloads.html) | 增加滚动更新与回滚实验 |
+| `examples/statefulsets/` | StatefulSet / MySQL | [工作负载](../core/workloads.html)、[WordPress](../delivery/wordpress.html) | 补充 Headless 与卷模板说明 |
+| `examples/jobs_and_cronjobs/` | Job / CronJob | [工作负载](../core/workloads.html) | 标注 `batch/v1beta1` 已移除 |
+| `examples/configmaps_and_secrets/` | ConfigMap / Secret | [配置与密钥](../core/config.html) | 增加热更新与 subPath 边界 |
+| `examples/volumes/` | emptyDir/hostPath/NFS/PVC | [存储与持久化](../core/storage.html) | 增加 PV/PVC 生命周期与扩容 |
+| `examples/services/` | Service / DNS / EndpointSlice | [服务与网络](../core/network.html) | 增加 Headless、NetworkPolicy |
+| `examples/network-policy-examples/` | NetworkPolicy 示例 | [服务与网络](../core/network.html) | 解释默认拒绝与 CNI 依赖 |
+| `examples/authn_and_authz/` | CSR、RBAC | [认证与安全](../core/security.html) | 补充 CSR API 完整流程 |
+| `examples/wordpress/` | WordPress 全对象示例 | [WordPress 实战](../delivery/wordpress.html) | 整理 01–07 部署顺序 |
+| `ansible-k8s-install/install-k8s-calico.yaml` | Calico 部署 | [CNI 网络](../platform/cni.html) | 补充 BGP RR 与模式选择 |
+| `ansible-k8s-install/install-k8s-cilium.yaml` | Cilium 部署 | [CNI 网络](../platform/cni.html) | 补充 kube-proxy replacement |
+| `ansible-k8s-install/install-k8s-flannel.yaml` | Flannel 部署 | [CNI 网络](../platform/cni.html) | 作为入门 CNI 对比 |
+| `ProjectCalico/` | BGP Route Reflector | [CNI 网络](../platform/cni.html) | 保留三步配置流程 |
+| `Cilium/` | Cilium 安装与 Hubble | [CNI 网络](../platform/cni.html) | 补充 eBPF 与 Hubble 实验 |
+| `MetalLB/` | 地址池与 L2 通告 | [负载均衡与 Ingress](../platform/loadbalancer.html) | 补充 StrictARP 与验证 |
+| `OpenELB/` | OpenELB 部署 | [负载均衡与 Ingress](../platform/loadbalancer.html) | 作为备选方案对比 |
+| `ingress-canary-demo/` | Ingress 灰度五种方式 | [负载均衡与 Ingress](../platform/loadbalancer.html) | 整理为对照实验 |
+| `OpenEBS/` | OpenEBS 4.x / 3.x | [存储扩展](../platform/storage-addons.html) | 强调版本差异 |
+| `csi-driver-nfs/` | NFS CSI | [存储扩展](../platform/storage-addons.html) | 补充 dnsPolicy 坑与 SC |
+| `MinIO/` | MinIO 部署 | [存储扩展](../platform/storage-addons.html)、[日志与 ELK](../platform/logging.html) | 作为 Loki 后端与对象存储 |
+| `Cert-Manager/` | 证书管理 | [证书管理](../platform/cert-manager.html) | 补充 Issuer/Certificate 实验 |
+| `Prometheus/` | Prometheus + Adapter + Blackbox | [Prometheus 监控](../platform/prometheus.html) | 补充 Helm 完整流程 |
+| `kube-prometheus/` | Prometheus Operator | [Prometheus 监控](../platform/prometheus.html) | 补充 CRD 与 ServiceMonitor |
+| `metrics-server/` | 资源指标 API | [调度与弹性](../platform/scheduling.html) | 补充 HPA 联动 |
+| `KEDA/` | 事件驱动伸缩 | [调度与弹性](../platform/scheduling.html) | 保留架构讲解，补充 ScaledObject |
+| `Loki-Stack/` | Loki / Promtail / Grafana | [日志与 ELK](../platform/logging.html) | 按部署顺序重组 |
+| `eck-operator/` | ECK / Filebeat / Kibana | [日志与 ELK](../platform/logging.html) | 补充索引与检索 |
+| `Velero/` | 备份恢复与 CSI 快照 | [备份与恢复](../platform/backup.html) | 补充安装、调度、演练 |
+| `Karmada/` | 多集群分发 | [多集群编排](../platform/karmada.html) | 补充架构与策略对比 |
+| `helm-examples/` | Helm values 示例 | [Helm 包管理](../delivery/helm.html) | 补充 Chart 结构与回滚 |
+| `jenkins/` | Jenkins on K8s | [Jenkins 流水线](../delivery/jenkins.html) | 补充 Kubernetes Plugin |
+| `gitlab/` | GitLab 部署 | [GitLab 平台](../delivery/gitlab.html) | 补充持久化与初始密码 |
+| `Kuboard/` | Kuboard v3 | [集群面板](../delivery/dashboards.html) | 补充 RBAC 与 Ingress |
+| `dashboard/` | Dashboard Ingress | [集群面板](../delivery/dashboards.html) | 补充 Token 与最小权限 |
+| `wordpress/` | WordPress 部署 | [WordPress 实战](../delivery/wordpress.html) | 与 `examples/wordpress` 合并 |
+| `Mall-MicroService/` | 微服务商城 | [微服务商城](../delivery/microservices.html) | 补充依赖顺序与验收 |
+| `MageEdu-Private-Cloud/` | 私有云综合案例 | [私有云案例](../delivery/private-cloud.html) | 补充 OpenStack 与部署顺序 |
+| `tutorials/volume-in-practise/` | 存储卷实验 | [存储与持久化](../core/storage.html) | 修正清单错误，补充动态供给 |
 
 ## 新增内容
 
@@ -84,14 +78,14 @@ description: learning-k8s 原始目录与新学习站章节的对应关系，说
 
 | 新增章节 | 为什么需要 |
 | --- | --- |
-| [学习路线](../start/index.md) | 原仓库没有统一的学习顺序 |
-| [环境与工具](../start/environment.md) | 大量部署失败源于系统预检 |
-| [架构与对象模型](../core/index.md) | 不理解控制器，后面只能背命令 |
-| [第一个应用](../start/first-app.md) | 从零串起 Deployment/Service/Ingress |
-| [命令速查](cheatsheet.md) | 降低日常操作与排错的检索成本 |
-| [排错手册](troubleshooting.md) | 原仓库偏「成功路径」，缺少故障处理 |
-| [术语表](glossary.md) | 统一中英文概念 |
-| [平台能力总览](../platform/index.md) | 组件之间存在依赖顺序 |
+| [学习路线](../start/index.html) | 原仓库没有统一的学习顺序 |
+| [环境与工具](../start/environment.html) | 大量部署失败源于系统预检 |
+| [架构与对象模型](../core/index.html) | 不理解控制器，后面只能背命令 |
+| [第一个应用](../start/first-app.html) | 从零串起 Deployment/Service/Ingress |
+| [命令速查](cheatsheet.html) | 降低日常操作与排错的检索成本 |
+| [排错手册](troubleshooting.html) | 原仓库偏「成功路径」，缺少故障处理 |
+| [术语表](glossary.html) | 统一中英文概念 |
+| [平台能力总览](../platform/index.html) | 组件之间存在依赖顺序 |
 | 各章「进阶挑战」 | 从「照着做」到「真的理解」 |
 
 ## 内容核对
@@ -111,5 +105,5 @@ description: learning-k8s 原始目录与新学习站章节的对应关系，说
 ## 延伸阅读
 
 - [原始仓库](https://github.com/iKubernetes/learning-k8s)
-- [学习路线](../start/index.md)
-- [命令速查](cheatsheet.md)
+- [学习路线](../start/index.html)
+- [命令速查](cheatsheet.html)

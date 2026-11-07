@@ -1,13 +1,9 @@
----
-title: 架构与对象模型
-description: 理解 Kubernetes 的控制平面、节点组件、声明式 API 与控制器协调循环，建立后续所有章节的心智模型。
----
-
 # 架构与对象模型
 
 <p class="chapter-deck">Kubernetes 不是「一堆 Docker 容器」，而是一台把期望状态不断收敛为现实状态的机器。理解这句话，后面所有对象、控制器和排错都会变得有迹可循。</p>
 
 <div class="chapter-meta">
+  <span class="level">L2 · 核心</span>
   <span>难度 · 基础</span>
   <span>预计 45 分钟</span>
   <span>前置：集群部署、第一个应用</span>
@@ -32,7 +28,7 @@ spec:
 
 这句话的含义不是「帮我启动 3 个容器」，而是「无论发生什么，请让这个 Deployment 始终有 3 个可用的 Pod」。某个 Pod 挂了，控制器会补一个；节点宕机了，调度器会在别的节点重建。这个「不断比较期望状态与实际状态，并采取行动」的过程，叫 **协调循环（reconciliation loop）**。
 
-```mermaid
+```{mermaid}
 flowchart LR
   A[期望状态<br/>spec] --> C{控制器比较}
   B[实际状态<br/>status] --> C
@@ -57,7 +53,7 @@ flowchart LR
 | kube-controller-manager | 运行各类控制器 | Deployment、Node、Job、Endpoint 等控制循环 |
 | cloud-controller-manager | 对接云厂商 | 负载均衡、节点生命周期、路由 |
 
-```mermaid
+```{mermaid}
 flowchart TB
   U[kubectl / API 客户端] --> A[kube-apiserver]
   A <--> E[(etcd)]
@@ -87,7 +83,7 @@ flowchart TB
 - etcd 保存的是「集群状态」，不是容器日志或业务数据。
 - 默认数据目录 `/var/lib/etcd`，生产环境应使用独立 SSD。
 - etcd 挂掉时，已有 Pod 可能继续运行，但 API 不可用，控制器无法收敛。
-- 备份 etcd 是集群灾备的底线，参见 [备份与恢复](../platform/backup.md)。
+- 备份 etcd 是集群灾备的底线，参见 [备份与恢复](../platform/backup.html)。
 
 ## 工作节点
 
@@ -103,7 +99,7 @@ kubelet 不直接创建 Pod，它只是「让实际状态靠近 spec」：拉镜
 
 ## 一次 apply 的完整路径
 
-```mermaid
+```{mermaid}
 sequenceDiagram
   participant U as kubectl
   participant A as API Server
@@ -133,7 +129,9 @@ sequenceDiagram
 
 ### 通用结构
 
-```yaml title="object-anatomy.yaml"
+```{code-block} yaml
+:caption: object-anatomy.yaml
+
 apiVersion: apps/v1        # API 组 + 版本
 kind: Deployment           # 资源类型
 metadata:
@@ -291,4 +289,4 @@ kubectl get pods -n demo -w
 - [Kubernetes 组件](https://kubernetes.io/docs/concepts/overview/components/)
 - [Kubernetes API 概念](https://kubernetes.io/docs/reference/using-api/)
 - [控制器模式](https://kubernetes.io/docs/concepts/architecture/controller/)
-- 下一章：[Pod 与容器](pod.md)
+- 下一章：[Pod 与容器](pod.html)
