@@ -59,6 +59,8 @@ export CLOUDFLARE_ACCOUNT_ID=...
 
 未配置 Secrets 时，工作流仍会执行构建校验，只跳过部署步骤。
 
+> 当前仓库已配置 `CLOUDFLARE_ACCOUNT_ID`；添加 `CLOUDFLARE_API_TOKEN` 后，下一次推送到 `main` 即可自动发布。
+
 ## 内容结构
 
 站点按学习路径组织为 5 个部分、33 个章节：
