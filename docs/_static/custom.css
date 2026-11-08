@@ -476,3 +476,7 @@ input:focus-visible {
 .wy-docs-rail-footer a:hover {
   color: var(--docs-accent-dark);
 }
+
+.wy-nav-side .wy-menu-vertical a {
+  color: #e2e8f0 !important;
+}

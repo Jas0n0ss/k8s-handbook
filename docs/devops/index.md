@@ -71,6 +71,7 @@ release
 sre
 supply-chain
 platform
+golden-path
 ```
 
 ```{rubric} 关联章节

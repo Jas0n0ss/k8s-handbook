@@ -79,6 +79,7 @@ flowchart TB
 - **可靠性**：SLO/错误预算、值班、事件响应、复盘、混沌工程。
 - **供应链**：SBOM、Trivy/Grype、Cosign/Sigstore、SLSA、准入校验。
 - **平台产品**：Golden Path、Backstage、DORA 指标、团队拓扑。
+- **端到端实战**：[从提交到生产](../devops/golden-path)，把 CI、GitOps、Rollouts、SLO 串成一条链路。
 
 DevOps 不是某个工具链的名字，而是把 Plan → Code → Build → Test → Release → Deploy → Operate → Observe → Feedback 连成闭环。本域文章会把这条链路上的每个环节与本项目已有章节串起来。
 
