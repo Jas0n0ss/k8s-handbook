@@ -37,7 +37,7 @@ myst_fence_as_directive = ["mermaid"]
 
 html_theme = "sphinx_rtd_theme"
 html_theme_options = {
-    "collapse_navigation": False,
+    "collapse_navigation": True,
     "sticky_navigation": True,
     "navigation_depth": 4,
     "includehidden": True,
@@ -49,6 +49,7 @@ html_theme_options = {
 html_favicon = "_static/favicon.svg"
 html_static_path = ["_static"]
 html_css_files = ["custom.css"]
+html_js_files = ["theme-toggle-v2.js"]
 html_extra_path = ["_extra"]
 html_link_suffix = ""
 

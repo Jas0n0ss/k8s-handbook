@@ -1,5 +1,27 @@
 {% extends "!layout.html" %}
 
+{% block extrahead %}
+{{ super() }}
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('k8s-theme');
+      if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    } catch (e) {}
+  })();
+</script>
+{% endblock %}
+
+{% block sidebartitle %}
+{{ super() }}
+<button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换到深色模式" aria-pressed="false">
+  <svg class="theme-toggle-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+  </svg>
+  <span class="theme-toggle-label">深色</span>
+</button>
+{% endblock %}
+
 {% block content %}
 <div class="wy-docs-shell">
   <div class="wy-docs-grid">
