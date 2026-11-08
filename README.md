@@ -11,7 +11,7 @@
 
 ## 文档结构
 
-全书按学习深度分为 5 个层级，并增加 9 个技术栈专题；共 55 篇正文、14 个一级栏目，融合《Kubernetes 进阶实战（第 2 版）》的 16 章体系。
+全书按学习深度分为 5 个层级，并增加 10 个技术专题；共 61 篇正文、15 个一级栏目，融合《Kubernetes 进阶实战（第 2 版）》的 16 章体系。
 
 | 层级 | 篇 | 章节数 | 内容 |
 | --- | --- | --- | --- |
@@ -35,15 +35,16 @@ index
 ├── part3  3 平台能力
 ├── part4  4 交付与实战
 ├── tech/stack                 5 技术栈总览
-├── tech/runtime               6 集群与运行时
-├── tech/networking            7 网络与 Service Mesh
-├── tech/storage               8 存储与数据
-├── tech/delivery              9 交付与 GitOps
-├── tech/observability        10 可观测性
-├── tech/security             11 安全与策略
-├── tech/scaling-platform     12 伸缩与平台工程
-├── tech/serverless-ai        13 Serverless 与 AI
-└── part5                     14 附录与速查
+├── devops/index               6 DevOps 工程体系
+├── tech/runtime               7 集群与运行时
+├── tech/networking            8 网络与 Service Mesh
+├── tech/storage               9 存储与数据
+├── tech/delivery             10 交付与 GitOps
+├── tech/observability        11 可观测性
+├── tech/security             12 安全与策略
+├── tech/scaling-platform     13 伸缩与平台工程
+├── tech/serverless-ai        14 Serverless 与 AI
+└── part5                     15 附录与速查
 ```
 
 技术栈专题与对应深度文章：
@@ -51,6 +52,7 @@ index
 | 技术域 | 深度文章 | 入口 |
 | --- | --- | --- |
 | 技术栈总览 | 运行时、网络、存储、交付、观测、安全、伸缩、平台工程、AI 全景 | [tech/stack](docs/tech/stack.md) |
+| DevOps 工程体系 | CI/CD、IaC、发布、SRE、供应链、平台工程 | [devops](docs/devops/index.md) |
 | 集群与运行时 | 发行版、CRI、强隔离运行时、本地集群 | [tech/runtime](docs/tech/runtime.md) |
 | 网络与 Service Mesh | Gateway API、Istio/Linkerd/Cilium Mesh | [tech/networking](docs/tech/networking.md) |
 | 存储与数据 | CloudNativePG、Strimzi、Redis/ES Operator | [tech/storage](docs/tech/storage.md) |

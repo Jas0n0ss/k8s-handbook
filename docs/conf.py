@@ -12,6 +12,7 @@ release = "1.2.0"
 language = "zh_CN"
 root_doc = "index"
 source_suffix = {".md": "markdown"}
+templates_path = ["_templates"]
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
 extensions = [
@@ -47,6 +48,7 @@ html_theme_options = {
 
 html_favicon = "_static/favicon.svg"
 html_static_path = ["_static"]
+html_css_files = ["custom.css"]
 html_extra_path = ["_extra"]
 html_link_suffix = ""
 

@@ -90,7 +90,7 @@
 
 ## 技术栈专题
 
-除了按学习路径组织的正文，本站还按技术域提供了「技术栈专题」：从[技术栈总览](../tech/stack)进入，可分别查看[集群与运行时](../tech/runtime)、[网络与 Service Mesh](../tech/networking)、[存储与数据](../tech/storage)、[交付与 GitOps](../tech/delivery)、[可观测性](../tech/observability)、[安全与策略](../tech/security)、[伸缩与平台工程](../tech/scaling-platform)、[Serverless 与 AI](../tech/serverless-ai)。
+除了按学习路径组织的正文，本站还按技术域提供了「技术栈专题」：从[技术栈总览](../tech/stack)进入，可分别查看[DevOps 工程体系](../devops/index)、[集群与运行时](../tech/runtime)、[网络与 Service Mesh](../tech/networking)、[存储与数据](../tech/storage)、[交付与 GitOps](../tech/delivery)、[可观测性](../tech/observability)、[安全与策略](../tech/security)、[伸缩与平台工程](../tech/scaling-platform)、[Serverless 与 AI](../tech/serverless-ai)。
 
 这些页面主要解决「选什么、怎么组合、边界在哪」，具体安装步骤仍放在对应的学习路径章节与实战文章中。
 

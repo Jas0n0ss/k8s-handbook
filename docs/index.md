@@ -12,7 +12,7 @@
 - **L4 · 实战 — [交付与实战](part4)**：Helm、Kustomize、Jenkins、GitLab、WordPress、微服务、私有云。建议 3 周。
 - **L5 · 参考 — [附录与速查](part5)**：命令、排错、术语、原书章节映射、原仓库索引。随时查阅。
 
-五层之外，左侧还按技术域提供「技术栈专题」：**运行时、网络、存储、交付、可观测性、安全、伸缩、平台工程、Serverless/AI**，入口见[技术栈总览](tech/stack)。
+五层之外，左侧还按技术域提供「技术栈专题」：**DevOps、运行时、网络、存储、交付、可观测性、安全、伸缩、平台工程、Serverless/AI**，入口见[技术栈总览](tech/stack)。
 
 ## 如何使用本书
 
@@ -39,6 +39,7 @@ part2
 part3
 part4
 tech/stack
+devops/index
 tech/runtime
 tech/networking
 tech/storage

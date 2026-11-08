@@ -69,6 +69,19 @@ flowchart TB
 
 交付链路的边界要划清：CI 负责「构建与验证」，GitOps 负责「集群状态收敛」，Rollouts 负责「流量切换」，三者不要混成一个脚本。
 
+## DevOps 工程体系
+
+→ 选型与上手：[DevOps 工程体系](../devops/index)
+
+- **持续集成**：GitHub Actions、GitLab CI、Tekton、Argo Workflows。
+- **基础设施即代码**：Terraform/OpenTofu、Pulumi、Cluster API、Crossplane。
+- **发布**：Argo Rollouts、Flagger、特性开关、数据库迁移。
+- **可靠性**：SLO/错误预算、值班、事件响应、复盘、混沌工程。
+- **供应链**：SBOM、Trivy/Grype、Cosign/Sigstore、SLSA、准入校验。
+- **平台产品**：Golden Path、Backstage、DORA 指标、团队拓扑。
+
+DevOps 不是某个工具链的名字，而是把 Plan → Code → Build → Test → Release → Deploy → Operate → Observe → Feedback 连成闭环。本域文章会把这条链路上的每个环节与本项目已有章节串起来。
+
 ## 可观测性
 
 → 选型与上手：[可观测性](observability)、[Prometheus](../platform/prometheus)、[日志与 ELK / Loki](../platform/logging)
