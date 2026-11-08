@@ -686,3 +686,22 @@ html[data-theme="dark"] .wy-docs-rail {
 html[data-theme="dark"] .wy-docs-rail-inner {
   background: var(--docs-bg);
 }
+
+/* Selected/hover menu states: never put light text on a light block. */
+.wy-nav-side .wy-menu-vertical a:hover,
+.wy-nav-side .wy-menu-vertical a:focus,
+.wy-nav-side .wy-menu-vertical li.current > a:hover,
+.wy-nav-side .wy-menu-vertical li.current li > a:hover,
+.wy-nav-side .wy-menu-vertical li.on > a,
+.wy-nav-side .wy-menu-vertical li.on > a:hover {
+  background: #273449 !important;
+  color: #ffffff !important;
+}
+
+.wy-nav-side .wy-menu-vertical li.current > a,
+.wy-nav-side .wy-menu-vertical li.current li.current > a,
+.wy-nav-side .wy-menu-vertical li.current li.on > a {
+  background: #111827 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
