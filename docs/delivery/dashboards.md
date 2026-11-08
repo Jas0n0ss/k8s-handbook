@@ -54,7 +54,7 @@
 
 `30080` 映射容器 80，是 Web UI；`30081` 映射容器 10081 的 TCP 与 UDP，是 Kuboard Agent 与服务端的通信端口。Agent 模式用于「服务端不在这个集群」的场景：在被管集群里跑一个 Agent Pod，它主动连回 30081。只做单集群管理时用 kubeconfig 导入即可，不必暴露 30081。
 
-```{mermaid}
+```mermaid
 flowchart LR
   B[浏览器] --> I[Ingress kuboard.magedu.com]
   I --> S[Service kuboard-v3 :80]

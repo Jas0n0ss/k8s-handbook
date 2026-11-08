@@ -39,7 +39,7 @@ Velero 的定位就是这些局部场景：用 CRD 描述一次备份（Backup�
 
 ### 组件与数据流
 
-```{mermaid}
+```mermaid
 flowchart LR
   S["velero server"] -->|"监听 Backup CR"| API[kube-apiserver]
   S -->|"请求 CSI 快照"| VSC["VolumeSnapshotContent"]

@@ -26,7 +26,7 @@ Kubernetes 的 API 是一棵可发现的树：核心组在 `/api/v1`，其他组
 | `/apis/batch/v1` | Job、CronJob |
 | `/apis/networking.k8s.io/v1` | Ingress、NetworkPolicy |
 
-```{mermaid}
+```mermaid
 flowchart LR
   K[kubectl] --> A[kube-apiserver]
   A --> CORE["/api/v1<br/>核心组"]

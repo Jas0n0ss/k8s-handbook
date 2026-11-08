@@ -65,7 +65,7 @@ PrometheusRule 里的 `alert` 规则在 `expr` 为真并持续 `for` 指定时�
 | 容器 CPU | `sum by (pod) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))` |
 | 实例存活 | `up{job="demoapp"} == 0` |
 
-```{mermaid}
+```mermaid
 flowchart LR
   APP[demoapp /metrics] --> SM[ServiceMonitor]
   KSM[kube-state-metrics] --> P[Prometheus]

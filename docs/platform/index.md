@@ -33,7 +33,7 @@
 
 ## 依赖地图
 
-```{mermaid}
+```mermaid
 flowchart TB
   subgraph L0[集群底座]
     K[Kubernetes v1.31]

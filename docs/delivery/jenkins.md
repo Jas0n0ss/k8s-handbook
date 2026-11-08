@@ -25,7 +25,7 @@
 
 ### controller 与 agent
 
-```{mermaid}
+```mermaid
 flowchart LR
   U["浏览器"] -->|"Ingress jenkins.magedu.com"| S["Service jenkins:8080"]
   S --> C["controller Pod<br/>jenkins/jenkins:jdk17"]

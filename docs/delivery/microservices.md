@@ -28,7 +28,7 @@
 | SkyWalking | `tracing` | Deployment | 11800 / 12800 / 8080 | 无（存 ES） |
 | mall 应用 | `mall` | Deployment ×7 | 8201 等 | 无 |
 
-```{mermaid}
+```mermaid
 flowchart LR
   U[商家端浏览器] --> G[mall-gateway]
   G --> B[mall-auth portal admin search]

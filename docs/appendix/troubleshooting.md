@@ -9,7 +9,7 @@
 
 ## 五步排错法
 
-```{mermaid}
+```mermaid
 flowchart LR
   A[定义现象] --> B[确定边界]
   B --> C[收集证据]

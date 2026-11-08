@@ -7,7 +7,7 @@
 :预计: 25 分钟
 :前置: 无
 
-```{mermaid}
+```mermaid
 flowchart TB
   APP["应用与平台团队"] --> DEL["交付 / GitOps"]
   DEL --> K8S["Kubernetes API 与控制面"]

@@ -50,7 +50,7 @@ Contour 由两部分组成。控制平面是 `projectcontour/contour` Deployment
 
 两者之间还有一份证书：`contour-certgen` Job 生成 `contourcert` 与 `envoycert`，contour 在 xDS 服务端启用 mTLS，Envoy 作为客户端出示证书，避免任何人伪造配置。ConfigMap `contour` 里的 `contour.yaml` 控制访问日志格式、最低 TLS 版本、fallback 证书等全局行为。
 
-```{mermaid}
+```mermaid
 flowchart LR
   U["客户端"] --> E["Envoy DaemonSet :80/:443"]
   E -->|"HTTP / HTTPS"| S["Service demoapp"]

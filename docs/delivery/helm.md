@@ -81,7 +81,7 @@ helm upgrade app ./demo --set-string image.tag="1.10"         # 否则 1.10 会�
 
 ### install、upgrade、rollback 与 hooks
 
-```{mermaid}
+```mermaid
 flowchart LR
   C["Chart 模板"] --> R["helm template 渲染"]
   V["values.yaml / -f / --set"] --> R

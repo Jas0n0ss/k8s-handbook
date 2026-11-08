@@ -31,7 +31,7 @@ Kubernetes 对网络有三条基本要求：
 - 实现跨节点通信（VXLAN / IPIP / BGP / 原生路由）；
 - 部分 CNI 还实现 NetworkPolicy。
 
-```{mermaid}
+```mermaid
 flowchart LR
   subgraph Node1
     P1[Pod A<br/>10.244.1.10] --> V1[veth]

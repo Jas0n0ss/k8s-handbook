@@ -28,7 +28,7 @@
 | NFS | 独立于 Pod | 多 Pod 共享 |
 | PVC | 独立于 Pod，可动态供给 | 数据库、业务数据 |
 
-```{mermaid}
+```mermaid
 flowchart LR
   P[Pod] --> V[Volume]
   V --> E[emptyDir]

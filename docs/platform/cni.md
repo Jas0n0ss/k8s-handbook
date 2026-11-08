@@ -99,7 +99,7 @@ Calico 把 Pod 地址池建模成 `IPPool`，仓库里的 `default-ipv4-ippool.y
 
 默认情况下 Calico 在节点间建立 full-mesh：每个节点与其它所有节点建 iBGP 会话，ASN 默认 64512。N 个节点需要 N×(N-1)/2 条会话，100 节点就是 4950 条，会话震荡和收敛时间都不可接受。规模上去后标准做法是选几个节点做 Route Reflector（RR），普通节点只与 RR 建会话，RR 之间再互相同步。
 
-```{mermaid}
+```mermaid
 flowchart LR
   A["Pod A 发出报文"] --> B["veth 进入宿主机"]
   B --> C{"同节点?"}

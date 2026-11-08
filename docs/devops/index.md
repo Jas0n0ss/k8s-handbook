@@ -7,7 +7,7 @@
 :预计: 30 分钟
 :前置: Git、容器、Kubernetes 基础
 
-```{mermaid}
+```mermaid
 flowchart LR
   P["Plan<br/>需求与容量"] --> C["Code<br/>分支与评审"]
   C --> B["Build<br/>构建与制品"]

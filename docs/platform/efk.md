@@ -30,7 +30,7 @@
 
 三段职责：采集端是 Fluent Bit DaemonSet，负责 tail、解析、补元数据、输出；存储端是 Elasticsearch，按角色分为 master、coordinating、data、ingest；查询端是 Kibana，连 coordinating 节点的 9200 端口。
 
-```{mermaid}
+```mermaid
 flowchart LR
   subgraph N["每个节点"]
     P["Pod stdout/stderr"] --> L["/var/log/containers/*.log"]

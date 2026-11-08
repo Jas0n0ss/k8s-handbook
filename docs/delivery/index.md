@@ -17,7 +17,7 @@
 
 ## 交付的五个阶段
 
-```{mermaid}
+```mermaid
 flowchart LR
   A[代码提交] --> B[构建镜像]
   B --> C[推送仓库]

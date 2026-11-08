@@ -29,7 +29,7 @@
 | `infra-services-with-prometheus/` | 中间件 + Prometheus + exporter | 存储、CNI、Metrics |
 | `mall-and-skywalking/` | 商城应用与 Agent | 全部基础服务 |
 
-```{mermaid}
+```mermaid
 flowchart TB
   H[OpenStack Heat 模板] --> V[4 台虚拟机]
   V --> K[kubeadm 控制平面]

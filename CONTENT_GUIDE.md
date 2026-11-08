@@ -54,7 +54,7 @@ apiVersion: ...
 
 - 使用标准 MyST 语法，不引入自定义 CSS/JS。
 - 代码块带文件名时使用 `{code-block} <lang>` + `:caption:`。
-- Mermaid 使用 ` ```{mermaid} ` 指令，构建时由 `sphinxcontrib-mermaid` 渲染。
+- Mermaid 使用 ` ```mermaid ` 围栏；Sphinx 通过 `myst_fence_as_directive` 渲染，GitHub Markdown 也能识别。
 - 站内链接写相对 extensionless 路径，例如 `../core/pod`；`myst_all_links_external = True` 保证这些链接按普通链接渲染，Cloudflare Pages 会自动映射到 `.html` 文件。
 - 提示使用 `:::{note}` / `:::{warning}` / `:::{admonition}`，不写 MkDocs 的 `!!!`。
 - 每页 H1 唯一；标题层级不要跳跃（H2 后不要直接 H4）。

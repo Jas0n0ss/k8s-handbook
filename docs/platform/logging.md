@@ -34,7 +34,7 @@
 
 Loki 只索引标签，不索引正文。`{namespace="default", pod="demoapp-xxx"}` 能快速定位 chunk，但 `|= "OutOfMemory"` 是在 chunk 内逐行扫描。这让存储成本远低于 ELK，代价是全文检索和大范围模糊查询更慢。
 
-```{mermaid}
+```mermaid
 flowchart LR
   PT[Promtail DaemonSet] --> GW[loki-gateway]
   GW --> D[distributor]

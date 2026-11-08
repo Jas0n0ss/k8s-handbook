@@ -55,7 +55,7 @@ HPA 默认每 15 秒读取一次指标，按 `desiredReplicas = ceil(currentRepl
 
 KEDA 是 CNCF 毕业项目，不替代 HPA，而是在它前面加一层事件感知。KEDA Operator 监听 ScaledObject，轮询 Kafka 积压、RabbitMQ 队列、Prometheus 查询或 cron 表达式，把结果通过自己的 metrics apiserver 暴露成 External Metrics，同时自动创建并管理一个 HPA。没有事件时，KEDA 绕过 HPA 直接把 Deployment 缩到 0；有新事件再拉起。代价是冷启动，因此适合间歇性任务，不适合对首包延迟极敏感的核心 API。
 
-```{mermaid}
+```mermaid
 flowchart LR
   SRC[事件源：cron / Kafka / Prometheus] --> OP[KEDA Operator]
   OP --> SO[ScaledObject]

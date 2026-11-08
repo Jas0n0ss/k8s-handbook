@@ -50,7 +50,7 @@ Docker 依然是本地构建镜像的好工具，Kubernetes 也照样运行 Dock
 | CNI | 创建/删除 Pod 网络与 IP 的调用约定 | Calico、Cilium、Flannel |
 | CSI | 卷的创建、挂载、快照的调用约定 | csi-driver-nfs、Ceph CSI、EBS CSI |
 
-```{mermaid}
+```mermaid
 flowchart TB
   subgraph CP[控制平面]
     API[kube-apiserver]
@@ -103,7 +103,7 @@ Kubernetes 对网络只提出四条要求：
 3. 任意两个 Pod 之间可以直接通信，不需要 NAT；
 4. 节点上的进程（kubelet、监控 agent）能直接访问 Pod IP。
 
-```{mermaid}
+```mermaid
 flowchart LR
   A[Pod A<br/>10.244.1.5] -->|veth| B1[节点网桥 cni0]
   B1 --> R[节点路由 / overlay 隧道]

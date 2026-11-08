@@ -19,7 +19,7 @@
 
 ## 四层模型
 
-```{mermaid}
+```mermaid
 flowchart LR
   U[请求] --> A[认证<br/>你是谁]
   A --> B[授权<br/>你能做什么]

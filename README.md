@@ -6,7 +6,7 @@
 - **在线站点**：https://k8s-handbook.pages.dev/
 - **文档框架**：Sphinx + `sphinx-rtd-theme`（Read the Docs 默认主题）
 - **部署方式**：Cloudflare Pages，静态构建后上传 `_build/html`
-- **图表渲染**：Mermaid 资源本地化在 `docs/_static/mermaid/`，不依赖 CDN
+- **图表渲染**：Mermaid 资源本地化在 `docs/_static/mermaid/`，不依赖 CDN；文章使用 ` ```mermaid ` 围栏，GitHub 与 Sphinx 均可识别
 
 ![K8s 学习手册](docs/_static/screenshots/home.png)
 

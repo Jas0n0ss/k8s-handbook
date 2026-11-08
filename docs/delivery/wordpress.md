@@ -27,7 +27,7 @@
 
 本章实验走 `examples/wordpress`，原理部分会把三层拆分的差异讲清楚。
 
-```{mermaid}
+```mermaid
 flowchart LR
   B[浏览器] --> I[Ingress 或 LoadBalancer]
   I --> W[Pod wordpress:apache]

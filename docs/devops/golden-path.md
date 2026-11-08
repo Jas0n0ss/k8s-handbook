@@ -9,7 +9,7 @@
 
 ## 目标链路
 
-```{mermaid}
+```mermaid
 flowchart LR
   DEV["应用仓库<br/>commit"] --> CI["CI<br/>build/test/scan/sign"]
   CI --> REG["镜像仓库<br/>digest + SBOM"]

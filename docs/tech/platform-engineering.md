@@ -100,7 +100,7 @@ Composition 把 `Database` 映射成一组托管资源（`RDSInstance`、`DBSubn
 
 两者的分界线是**引导悖论**：用 Terraform 创建集群、安装 Crossplane、配置云凭据，再把集群内的云资源交给 Crossplane。不要让 Crossplane 管理它自己所在集群的引导资源，否则一次误删就无法自愈。
 
-```{mermaid}
+```mermaid
 flowchart LR
   DEV["应用团队"] --> P["Backstage 模板 / 门户"]
   P --> API["Golden Path API<br/>Claim / Application"]

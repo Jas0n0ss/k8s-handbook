@@ -26,7 +26,7 @@ spec:
 
 这句话的含义不是「帮我启动 3 个容器」，而是「无论发生什么，请让这个 Deployment 始终有 3 个可用的 Pod」。某个 Pod 挂了，控制器会补一个；节点宕机了，调度器会在别的节点重建。这个「不断比较期望状态与实际状态，并采取行动」的过程，叫 **协调循环（reconciliation loop）**。
 
-```{mermaid}
+```mermaid
 flowchart LR
   A[期望状态<br/>spec] --> C{控制器比较}
   B[实际状态<br/>status] --> C
@@ -51,7 +51,7 @@ flowchart LR
 | kube-controller-manager | 运行各类控制器 | Deployment、Node、Job、Endpoint 等控制循环 |
 | cloud-controller-manager | 对接云厂商 | 负载均衡、节点生命周期、路由 |
 
-```{mermaid}
+```mermaid
 flowchart TB
   U[kubectl / API 客户端] --> A[kube-apiserver]
   A <--> E[(etcd)]
@@ -97,7 +97,7 @@ kubelet 不直接创建 Pod，它只是「让实际状态靠近 spec」：拉镜
 
 ## 一次 apply 的完整路径
 
-```{mermaid}
+```mermaid
 sequenceDiagram
   participant U as kubectl
   participant A as API Server

@@ -25,7 +25,7 @@ Gateway API 把这些问题拆成 **GatewayClass → Gateway → HTTPRoute** 三
 | `Gateway` | 平台/网关管理员 | 定义监听端口、TLS、允许挂载的命名空间 |
 | `HTTPRoute` | 应用团队 | 定义域名、路径、头匹配、后端与权重 |
 
-```{mermaid}
+```mermaid
 flowchart LR
   GC["GatewayClass<br/>eg"] --> G["Gateway<br/>prod-gw"]
   G --> R1["HTTPRoute<br/>demoapp"]

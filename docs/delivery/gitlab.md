@@ -44,7 +44,7 @@
 
 `emptyDir` 的生命周期跟随 Pod：Pod 被删除、被驱逐、节点重启导致重建，数据全部消失。所以非持久化版本只适合验证「能不能启动」，一旦你建了仓库、推了代码，就不该再删 Pod。
 
-```{mermaid}
+```mermaid
 flowchart LR
   U[浏览器 / git 客户端] --> I[Ingress gitlab.magedu.com]
   I --> S[Service gitlab 80 与 22]

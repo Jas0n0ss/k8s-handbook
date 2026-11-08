@@ -93,7 +93,7 @@ pod-demo   1/1     Running   0          12s   10.244.1.15   k8s-node01
 
 重启策略作用于 Pod 内的容器，不是 Pod 本身。Deployment 的 Pod 被删除后由 ReplicaSet 重建，这是另一层机制。
 
-```{mermaid}
+```mermaid
 stateDiagram-v2
   [*] --> Pending
   Pending --> Running: 调度成功 + 容器启动

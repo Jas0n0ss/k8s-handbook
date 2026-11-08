@@ -30,7 +30,7 @@
 
 控制面是一套「迷你 apiserver + etcd + 控制器」，通常跑在某个 host cluster 上，自己不运行业务 Pod，只保存资源模板和策略。
 
-```{mermaid}
+```mermaid
 flowchart TB
   U["kubectl / GitOps"] --> A["karmada-apiserver + etcd"]
   A --> CM["controller-manager"] --> B["ResourceBinding / Work"]

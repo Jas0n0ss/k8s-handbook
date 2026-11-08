@@ -28,7 +28,7 @@
 
 最终拓扑：
 
-```{mermaid}
+```mermaid
 flowchart LR
   U[客户端] --> I[Ingress<br/>demo.lab]
   I --> S[Service<br/>demoapp]

@@ -24,7 +24,7 @@
 
 ## 核心概念
 
-```{mermaid}
+```mermaid
 flowchart LR
   APP["业务 Pod<br/>OTel SDK"] -->|"OTLP 4317/4318"| COL["OTel Collector"]
   COL -->|"batch / 采样 / 脱敏"| TEMPO["Tempo"]

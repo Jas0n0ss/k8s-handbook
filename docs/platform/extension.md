@@ -20,7 +20,7 @@ CRD 是最轻的扩展：向 kube-apiserver 注册新的 group/version/kind，�
 
 聚合 API 把请求代理给一个独立运行的 API Server。这个 server 自己实现 REST 语义、存储和业务逻辑，但通过 `APIService` 注册到主 apiserver，客户端仍然只面对一个 API 端点。它适合需要 protobuf、特殊存储或复杂生命周期的场景，代价是要自己处理 TLS、鉴权委托和高可用。
 
-```{mermaid}
+```mermaid
 flowchart LR
   U["kubectl / client-go"] --> A["kube-apiserver"]
   A -->|"内置资源"| E[("etcd")]
