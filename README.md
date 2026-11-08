@@ -42,7 +42,7 @@ index
 
 ## 本地构建
 
-需要 Python 3.10+。
+需要 Python 3.13+。
 
 ```bash
 python3 -m venv .venv
