@@ -255,4 +255,4 @@ Backup Volumes:
 - [Velero 官方文档](https://velero.io/docs/)
 - [csi-driver-nfs 项目](https://github.com/kubernetes-csi/csi-driver-nfs)
 - [原仓库示例：Velero](https://github.com/iKubernetes/learning-k8s/tree/master/Velero)
-- 相关章节：[存储扩展](storage-addons.html)、[多集群编排：Karmada](karmada.html)、[Helm 与包管理](../delivery/helm.html)
+- 相关章节：[存储扩展](storage-addons)、[多集群编排：Karmada](karmada)、[Helm 与包管理](../delivery/helm)

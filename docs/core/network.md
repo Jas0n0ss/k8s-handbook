@@ -381,4 +381,4 @@ kubectl get endpointslice -n demo -w
 - [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/)
 - [NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 - 原仓库示例：[examples/services](https://github.com/iKubernetes/learning-k8s/tree/master/examples/services)
-- 下一章：[认证与安全](security.html)
+- 下一章：[认证与安全](security)

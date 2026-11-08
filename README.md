@@ -3,9 +3,9 @@
 面向工程师的中文 Kubernetes 学习文档：把 [iKubernetes/learning-k8s](https://github.com/iKubernetes/learning-k8s) 的课程代码与清单，重构为按「篇 → 章 → 节」组织的 Read the Docs 文档。
 
 - **代码仓库**：https://github.com/Jas0n0ss/k8s-handbook
-- **在线阅读**：导入 Read the Docs 后为 https://k8s-handbook.readthedocs.io/
+- **在线站点**：https://k8s-handbook.pages.dev/
 - **文档框架**：Sphinx + `sphinx-rtd-theme`（Read the Docs 默认主题）
-- **部署方式**：Read the Docs 托管构建，仓库根目录的 [`.readthedocs.yaml`](.readthedocs.yaml) 提供构建配置
+- **部署方式**：Cloudflare Pages，静态构建后上传 `_build/html`
 
 ![K8s 学习手册](docs/_static/screenshots/home.png)
 
@@ -52,8 +52,8 @@ pip install -r requirements.txt
 # 构建到 _build/html
 sphinx-build -b html -W --keep-going docs _build/html
 
-# 本地预览
-python3 -m http.server 8000 --directory _build/html
+# 本地预览（Cloudflare 风格的 extensionless URL）
+./serve.sh
 ```
 
 也可以直接运行：
@@ -63,37 +63,38 @@ python3 -m http.server 8000 --directory _build/html
 ./serve.sh    # 构建后启动本地预览
 ```
 
-## 部署到 Read the Docs
+## 部署到 Cloudflare Pages
 
-1. 用 GitHub 登录 [Read the Docs](https://readthedocs.org/)。
-2. 打开 **Import a Project**，选择 `Jas0n0ss/k8s-handbook`。
-3. 项目名填写 `k8s-handbook`，默认分支选择 `main`。
-4. Read the Docs 会自动读取 [`.readthedocs.yaml`](.readthedocs.yaml)，安装依赖并执行 `sphinx-build`。
-5. 构建完成后访问 `https://k8s-handbook.readthedocs.io/`。
+站点使用 Sphinx 构建为静态 HTML，通过 Wrangler 上传到 Cloudflare Pages 项目 `k8s-handbook`。
 
-`.readthedocs.yaml` 的关键配置：
-
-```yaml
-version: 2
-build:
-  os: ubuntu-24.04
-  tools:
-    python: "3.12"
-sphinx:
-  configuration: docs/conf.py
-  fail_on_warning: true
-python:
-  install:
-    - requirements: requirements.txt
+```bash
+export CLOUDFLARE_API_TOKEN=...
+export CLOUDFLARE_ACCOUNT_ID=...
+./deploy.sh
 ```
+
+- 构建输出：`_build/html`
+- Cloudflare 配置：[`wrangler.toml`](wrangler.toml)
+- 自定义响应头：[`docs/_extra/_headers`](docs/_extra/_headers)
+- 旧 URL 重定向：[`docs/_extra/_redirects`](docs/_extra/_redirects)
+- 自动部署：[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)（需要 GitHub Secrets）
+
+GitHub 仓库 Secrets：
+
+| Secret | 内容 |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token，权限至少包含 `Account.Cloudflare Pages:Edit` |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID |
+
+未配置 Secrets 时，工作流仍会执行 Sphinx 构建校验，只跳过部署步骤。当前 `CLOUDFLARE_ACCOUNT_ID` 已配置，添加 `CLOUDFLARE_API_TOKEN` 后即可自动发布。
 
 ## 目录结构
 
 ```text
 k8s-handbook/
-├── .readthedocs.yaml      # Read the Docs 构建配置
+├── wrangler.toml          # Cloudflare Pages 配置
 ├── requirements.txt
-├── build.sh / serve.sh
+├── build.sh / serve.sh / deploy.sh
 ├── docs/
 │   ├── conf.py            # Sphinx 配置
 │   ├── index.md           # 首页 + 总 toctree
@@ -103,6 +104,7 @@ k8s-handbook/
 │   ├── platform/          # 第三篇章节
 │   ├── delivery/          # 第四篇章节
 │   ├── appendix/          # 第五篇章节
+│   ├── _extra/             # Cloudflare _headers / _redirects
 │   └── _static/           # favicon、截图
 └── LICENSE
 ```

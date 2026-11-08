@@ -441,4 +441,4 @@ The ConfigMap "immutable-config" is invalid: data: Forbidden: field is immutable
 - [Secret](https://kubernetes.io/docs/concepts/configuration/secret/)
 - [Projected Volume](https://kubernetes.io/docs/concepts/storage/projected-volumes/)
 - 原仓库示例：[examples/configmaps_and_secrets](https://github.com/iKubernetes/learning-k8s/tree/master/examples/configmaps_and_secrets)
-- 下一章：[存储与持久化](storage.html)
+- 下一章：[存储与持久化](storage)

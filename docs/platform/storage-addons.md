@@ -261,4 +261,4 @@ kubectl get pvc openebs-lvm-pvc
 - [csi-driver-nfs](https://github.com/kubernetes-csi/csi-driver-nfs)
 - [原仓库 OpenEBS 示例](https://github.com/iKubernetes/learning-k8s/tree/master/OpenEBS)
 - [原仓库 csi-driver-nfs](https://github.com/iKubernetes/learning-k8s/tree/master/csi-driver-nfs)
-- 需要给 MinIO Console 配 HTTPS？读[证书管理与 cert-manager](cert-manager.html)。
+- 需要给 MinIO Console 配 HTTPS？读[证书管理与 cert-manager](cert-manager)。

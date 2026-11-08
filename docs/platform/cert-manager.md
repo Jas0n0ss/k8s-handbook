@@ -263,4 +263,4 @@ Groups      [developers system:authenticated]
 - [cert-manager 官方文档](https://cert-manager.io/docs/)
 - [原仓库 Cert-Manager 示例](https://github.com/iKubernetes/learning-k8s/tree/master/Cert-Manager)
 - [原仓库 CSR 示例](https://github.com/iKubernetes/learning-k8s/tree/master/examples/authn_and_authz/certificate-sign-request-demo)
-- 回顾入口链路：[负载均衡与 Ingress 流量入口](loadbalancer.html)。
+- 回顾入口链路：[负载均衡与 Ingress 流量入口](loadbalancer)。

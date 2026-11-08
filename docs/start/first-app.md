@@ -323,4 +323,4 @@ kubectl delete namespace demo
 - [Service 官方文档](https://kubernetes.io/docs/concepts/services-networking/service/)
 - [Ingress 官方文档](https://kubernetes.io/docs/concepts/services-networking/ingress/)
 - 原仓库示例：[examples/deployments](https://github.com/iKubernetes/learning-k8s/tree/master/examples/deployments)
-- 下一步：[架构与对象模型](../core/index.html)
+- 下一步：[架构与对象模型](../core/index)

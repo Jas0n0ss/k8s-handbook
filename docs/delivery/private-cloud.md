@@ -256,4 +256,4 @@ curl -I -H "Host: mall-admin-web.magedu.com" http://192.168.10.11:$(kubectl get 
 
 - [kubeadm 配置 API 参考](https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/)
 - [原仓库 MageEdu-Private-Cloud](https://github.com/iKubernetes/learning-k8s/tree/master/MageEdu-Private-Cloud)
-- 相关章节：[微服务商城实战](microservices.html)、[集群面板：Kuboard 与 Dashboard](dashboards.html)
+- 相关章节：[微服务商城实战](microservices)、[集群面板：Kuboard 与 Dashboard](dashboards)

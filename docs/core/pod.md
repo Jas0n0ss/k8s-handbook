@@ -453,4 +453,4 @@ kubectl debug -it bad-readiness --image=busybox:1.36 --target=app -- sh
 - [配置探针](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)
 - [Pod 安全标准](https://kubernetes.io/docs/concepts/security/pod-security-standards/)
 - 原仓库示例：[examples/pods](https://github.com/iKubernetes/learning-k8s/tree/master/examples/pods)
-- 下一章：[工作负载](workloads.html)
+- 下一章：[工作负载](workloads)

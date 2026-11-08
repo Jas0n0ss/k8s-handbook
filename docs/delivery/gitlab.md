@@ -253,4 +253,4 @@ kubectl cp gitlab/gitlab-6b7c9f7d4b-2xk9p:/home/git/data/backups/1704067200_2024
 - [GitLab 官方安装文档](https://docs.gitlab.com/ee/install/)
 - [GitLab Helm Chart](https://docs.gitlab.com/charts/)
 - [原仓库 gitlab 目录](https://github.com/iKubernetes/learning-k8s/tree/master/gitlab)
-- 相关章节：[集群面板：Kuboard 与 Dashboard](dashboards.html)、[私有云环境综合案例](private-cloud.html)
+- 相关章节：[集群面板：Kuboard 与 Dashboard](dashboards)、[私有云环境综合案例](private-cloud)

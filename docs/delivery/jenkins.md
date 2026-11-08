@@ -84,7 +84,7 @@ Deployment 的 `JAVA_OPTS` 里那串 `NodeProvisioner` 参数是在调「扩容�
 
 ### 安全与备份
 
-三件事必须做：给 Jenkins 建管理员账号并关掉匿名读；RBAC 收到最小权限（`Role` 而非 `ClusterRole`，只给 `pods`、`pods/exec`、`pods/log`）；凭据走 Jenkins Credentials 或外部 Secret，不在 Pipeline 里明文写，配置用 JCasC 固化到 Git。`jenkins_home` 是 PVC，里面装着任务定义、插件和凭据加密密钥，备份它等价于备份整个 Jenkins——用 PVC 快照或用 [Velero](../platform/backup.html) 做命名空间级备份。
+三件事必须做：给 Jenkins 建管理员账号并关掉匿名读；RBAC 收到最小权限（`Role` 而非 `ClusterRole`，只给 `pods`、`pods/exec`、`pods/log`）；凭据走 Jenkins Credentials 或外部 Secret，不在 Pipeline 里明文写，配置用 JCasC 固化到 Git。`jenkins_home` 是 PVC，里面装着任务定义、插件和凭据加密密钥，备份它等价于备份整个 Jenkins——用 PVC 快照或用 [Velero](../platform/backup) 做命名空间级备份。
 
 ## 动手实验
 
@@ -255,4 +255,4 @@ deployment.apps/coredns restarted
 
 - [Jenkins 官方文档](https://www.jenkins.io/doc/)
 - [原仓库示例：jenkins](https://github.com/iKubernetes/learning-k8s/tree/master/jenkins)
-- 相关章节：[Helm 与包管理](helm.html)、[备份与恢复：Velero](../platform/backup.html)
+- 相关章节：[Helm 与包管理](helm)、[备份与恢复：Velero](../platform/backup)

@@ -83,7 +83,7 @@ flowchart TB
 - etcd 保存的是「集群状态」，不是容器日志或业务数据。
 - 默认数据目录 `/var/lib/etcd`，生产环境应使用独立 SSD。
 - etcd 挂掉时，已有 Pod 可能继续运行，但 API 不可用，控制器无法收敛。
-- 备份 etcd 是集群灾备的底线，参见 [备份与恢复](../platform/backup.html)。
+- 备份 etcd 是集群灾备的底线，参见 [备份与恢复](../platform/backup)。
 
 ## 工作节点
 
@@ -289,4 +289,4 @@ kubectl get pods -n demo -w
 - [Kubernetes 组件](https://kubernetes.io/docs/concepts/overview/components/)
 - [Kubernetes API 概念](https://kubernetes.io/docs/reference/using-api/)
 - [控制器模式](https://kubernetes.io/docs/concepts/architecture/controller/)
-- 下一章：[Pod 与容器](pod.html)
+- 下一章：[Pod 与容器](pod)

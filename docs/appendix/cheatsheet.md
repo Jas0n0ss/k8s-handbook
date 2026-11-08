@@ -274,4 +274,4 @@ alias kns='kubectl config set-context --current --namespace'
 
 - [kubectl 速查](https://kubernetes.io/docs/reference/kubectl/quick-reference/)
 - [kubectl 命令参考](https://kubernetes.io/docs/reference/generated/kubectl/kubectl-commands)
-- [排错手册](troubleshooting.html)
+- [排错手册](troubleshooting)

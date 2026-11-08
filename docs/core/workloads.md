@@ -395,7 +395,7 @@ spec:
           averageUtilization: 60
 ```
 
-HPA 需要 metrics-server 或自定义指标适配器，详见 [调度与弹性](../platform/scheduling.html)。
+HPA 需要 metrics-server 或自定义指标适配器，详见 [调度与弹性](../platform/scheduling)。
 
 ## 实验：一次失败的滚动发布
 
@@ -452,4 +452,4 @@ kubectl rollout status deploy/deployment-demo
 - [StatefulSet](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/)
 - [Job](https://kubernetes.io/docs/concepts/workloads/controllers/job/)
 - 原仓库示例：[examples/deployments](https://github.com/iKubernetes/learning-k8s/tree/master/examples/deployments)、[examples/statefulsets](https://github.com/iKubernetes/learning-k8s/tree/master/examples/statefulsets)
-- 下一章：[配置与密钥](config.html)
+- 下一章：[配置与密钥](config)

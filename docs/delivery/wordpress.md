@@ -256,4 +256,4 @@ kubectl rollout undo deployment/wordpress -n blog
 - [MySQL 官方 Docker 镜像](https://hub.docker.com/_/mysql)
 - [StatefulSet 官方文档](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/)
 - [原仓库 examples/wordpress](https://github.com/iKubernetes/learning-k8s/tree/master/examples/wordpress)
-- 相关章节：[微服务商城实战](microservices.html)、[集群面板：Kuboard 与 Dashboard](dashboards.html)
+- 相关章节：[微服务商城实战](microservices)、[集群面板：Kuboard 与 Dashboard](dashboards)

@@ -34,11 +34,11 @@ flowchart LR
 
 | 阶段 | 关键问题 | 本站对应章节 |
 | --- | --- | --- |
-| 构建 | 镜像是否可复现、是否最小化 | [Jenkins](jenkins.html)、[GitLab](gitlab.html) |
-| 打包 | 不同环境如何复用同一份清单 | [Helm](helm.html) |
-| 部署 | 用何种策略发布、失败如何回滚 | [工作负载](../core/workloads.html) |
-| 暴露 | 域名、TLS、灰度 | [负载均衡](../platform/loadbalancer.html) |
-| 观测 | 部署后如何确认真的健康 | [Prometheus](../platform/prometheus.html) |
+| 构建 | 镜像是否可复现、是否最小化 | [Jenkins](jenkins)、[GitLab](gitlab) |
+| 打包 | 不同环境如何复用同一份清单 | [Helm](helm) |
+| 部署 | 用何种策略发布、失败如何回滚 | [工作负载](../core/workloads) |
+| 暴露 | 域名、TLS、灰度 | [负载均衡](../platform/loadbalancer) |
+| 观测 | 部署后如何确认真的健康 | [Prometheus](../platform/prometheus) |
 
 ## 三条实战路线
 
@@ -52,7 +52,7 @@ flowchart LR
 - 为什么 MySQL 需要 headless Service？
 - 删除 WordPress Pod 后，为什么数据还在？
 
-进入：[WordPress 综合实战](wordpress.html)
+进入：[WordPress 综合实战](wordpress)
 
 ### 路线二：微服务商城（多组件、依赖顺序）
 
@@ -62,13 +62,13 @@ Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上
 - 注册中心 / 配置中心挂了，应用会表现成什么样；
 - 如何用 SkyWalking 把一次请求串起来。
 
-进入：[微服务商城](microservices.html)
+进入：[微服务商城](microservices)
 
 ### 路线三：私有云（基础设施 + 平台 + 应用）
 
 从 OpenStack Heat 模板创建虚拟机，到 kubeadm 集群、Flannel、ingress-nginx、Kuboard、基础服务、商城应用。这是最接近「从零交付一个私有云」的路径。
 
-进入：[私有云案例](private-cloud.html)
+进入：[私有云案例](private-cloud)
 
 ## 工具链定位
 
@@ -108,7 +108,7 @@ Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上
 - Helm 3.16+、`kubectl`、`git`；
 - 能访问镜像仓库（或已配置镜像加速）。
 
-如果缺其中一项，先回到 [平台能力总览](../platform/index.html) 补齐，不要在案例里临时修基础设施。
+如果缺其中一项，先回到 [平台能力总览](../platform/index) 补齐，不要在案例里临时修基础设施。
 
 ## 常见失败点
 

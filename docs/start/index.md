@@ -52,7 +52,7 @@ flowchart LR
 | CNI 安装 | Calico / Cilium / Flannel 三选一 | CoreDNS Running，Pod 跨节点互通 |
 | 第一个应用 | Deployment + Service | `curl` 能访问，滚动更新成功 |
 
-对应章节：[环境与工具](environment.html) → [集群部署](cluster-install.html) → [第一个应用](first-app.html)
+对应章节：[环境与工具](environment) → [集群部署](cluster-install) → [第一个应用](first-app)
 
 ### 阶段 02 · 掌握核心对象（2 周）
 
@@ -60,19 +60,19 @@ flowchart LR
 
 | 章节 | 必须完成的实验 | 验收问题 |
 | --- | --- | --- |
-| [架构与对象模型](../core/index.html) | 用 `kubectl -v=6` 观察一次 apply | 请求经过哪些组件？ |
-| [Pod 与容器](../core/pod.html) | 探针、Init、Sidecar、资源限制 | 探针失败时 Pod 会怎样？ |
-| [工作负载](../core/workloads.html) | 滚动更新、回滚、StatefulSet 扩容 | 为什么删 Pod 后 Deployment 会重建？ |
-| [配置与密钥](../core/config.html) | ConfigMap 热更新、Secret 挂载 | 改 ConfigMap 后进程会自动重载吗？ |
-| [存储与持久化](../core/storage.html) | 动态 PVC、StatefulSet 卷 | PVC 为什么一直 Pending？ |
-| [服务与网络](../core/network.html) | ClusterIP/NodePort/Headless、NetworkPolicy | Service 没有 Endpoint 说明什么？ |
-| [认证与安全](../core/security.html) | RBAC、ServiceAccount、SecurityContext | 为什么 `kubectl auth can-i` 说 no？ |
+| [架构与对象模型](../core/index) | 用 `kubectl -v=6` 观察一次 apply | 请求经过哪些组件？ |
+| [Pod 与容器](../core/pod) | 探针、Init、Sidecar、资源限制 | 探针失败时 Pod 会怎样？ |
+| [工作负载](../core/workloads) | 滚动更新、回滚、StatefulSet 扩容 | 为什么删 Pod 后 Deployment 会重建？ |
+| [配置与密钥](../core/config) | ConfigMap 热更新、Secret 挂载 | 改 ConfigMap 后进程会自动重载吗？ |
+| [存储与持久化](../core/storage) | 动态 PVC、StatefulSet 卷 | PVC 为什么一直 Pending？ |
+| [服务与网络](../core/network) | ClusterIP/NodePort/Headless、NetworkPolicy | Service 没有 Endpoint 说明什么？ |
+| [认证与安全](../core/security) | RBAC、ServiceAccount、SecurityContext | 为什么 `kubectl auth can-i` 说 no？ |
 
 ### 阶段 03 · 补齐平台能力（3 周）
 
 **目标**：让集群具备「可观测、可访问、可存储、可恢复」的能力。
 
-按 [平台能力总览](../platform/index.html) 的顺序推进，不要一次装完。每周选 2–3 个能力域：
+按 [平台能力总览](../platform/index) 的顺序推进，不要一次装完。每周选 2–3 个能力域：
 
 - 第 1 周：metrics-server、HPA、KEDA；Prometheus + Grafana
 - 第 2 周：CNI 深入、MetalLB、ingress-nginx、灰度发布
@@ -91,18 +91,18 @@ flowchart LR
 
 至少完整做完一个案例：
 
-- [WordPress](../delivery/wordpress.html)：单应用、全对象，适合第一次串联
-- [微服务商城](../delivery/microservices.html)：多组件、依赖顺序、可观测性
-- [私有云案例](../delivery/private-cloud.html)：基础设施 + 平台 + 应用
+- [WordPress](../delivery/wordpress)：单应用、全对象，适合第一次串联
+- [微服务商城](../delivery/microservices)：多组件、依赖顺序、可观测性
+- [私有云案例](../delivery/private-cloud)：基础设施 + 平台 + 应用
 
-然后补上 [Helm](../delivery/helm.html) 与 [Jenkins](../delivery/jenkins.html) / [GitLab](../delivery/gitlab.html)，把手工命令变成流水线。
+然后补上 [Helm](../delivery/helm) 与 [Jenkins](../delivery/jenkins) / [GitLab](../delivery/gitlab)，把手工命令变成流水线。
 
 ### 阶段 05 · 生产化（持续）
 
 **目标**：从「能跑」到「敢让它跑业务」。
 
-- 用 [排错手册](../appendix/troubleshooting.html) 建立自己的故障库
-- 用 [命令速查](../appendix/cheatsheet.html) 提升定位速度
+- 用 [排错手册](../appendix/troubleshooting) 建立自己的故障库
+- 用 [命令速查](../appendix/cheatsheet) 提升定位速度
 - 为集群建立备份、升级、容量、告警四份 Runbook
 - 做一次节点故障演练：关机、摘除、恢复、重新加入
 - 做一次控制平面故障演练：备份 etcd、恢复、验证
@@ -178,4 +178,4 @@ kind 的边界：
 - [Kubernetes 官方教程](https://kubernetes.io/docs/tutorials/)
 - [kubeadm 安装文档](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/)
 - [CNCF 云原生路线图](https://landscape.cncf.io/)
-- 下一步：[环境与工具](environment.html)
+- 下一步：[环境与工具](environment)

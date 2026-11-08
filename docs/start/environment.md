@@ -345,4 +345,4 @@ exit "$fail"
 - [kubeadm 安装准备](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/)
 - [containerd 配置文档](https://github.com/containerd/containerd/blob/main/docs/cri/config.md)
 - [Kubernetes 端口与协议](https://kubernetes.io/docs/reference/networking/ports-and-protocols/)
-- 下一步：[集群部署](cluster-install.html)
+- 下一步：[集群部署](cluster-install)

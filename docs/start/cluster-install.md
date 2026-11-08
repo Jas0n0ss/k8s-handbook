@@ -143,7 +143,7 @@ Cilium 默认使用 VXLAN，并可替换 kube-proxy。若使用 kube-proxy repla
 --skip-phases=addon/kube-proxy
 ```
 
-Cilium 的详细模式选择见 [CNI 网络](../platform/cni.html)。
+Cilium 的详细模式选择见 [CNI 网络](../platform/cni)。
 
 ### 5. 重启并验收
 
@@ -283,12 +283,12 @@ kubectl run client --image=busybox:1.36 --rm -it --restart=Never -- \
 
 集群可用后，按需安装：
 
-- [MetalLB](../platform/loadbalancer.html)：为 LoadBalancer Service 提供地址
-- [ingress-nginx](../platform/loadbalancer.html)：七层入口
-- [StorageClass](../platform/storage-addons.html)：OpenEBS 或 NFS CSI
-- [metrics-server](../platform/scheduling.html)：`kubectl top` 与 HPA
-- [Prometheus](../platform/prometheus.html)：监控
-- [Kuboard](../delivery/dashboards.html)：可视化面板
+- [MetalLB](../platform/loadbalancer)：为 LoadBalancer Service 提供地址
+- [ingress-nginx](../platform/loadbalancer)：七层入口
+- [StorageClass](../platform/storage-addons)：OpenEBS 或 NFS CSI
+- [metrics-server](../platform/scheduling)：`kubectl top` 与 HPA
+- [Prometheus](../platform/prometheus)：监控
+- [Kuboard](../delivery/dashboards)：可视化面板
 
 ## 重置集群
 
@@ -344,4 +344,4 @@ sudo reboot
 - [Calico 安装](https://docs.tigera.io/calico/latest/getting-started/kubernetes/)
 - [Cilium 安装](https://docs.cilium.io/en/stable/gettingstarted/k8s-install-default/)
 - [原仓库 ansible-k8s-install](https://github.com/iKubernetes/learning-k8s/tree/master/ansible-k8s-install)
-- 下一步：[第一个应用](first-app.html)
+- 下一步：[第一个应用](first-app)

@@ -1,4 +1,4 @@
-"""Sphinx configuration for K8s 学习手册 on Read the Docs."""
+"""Sphinx configuration for K8s 学习手册 (Read the Docs theme, Cloudflare Pages)."""
 
 from datetime import date
 
@@ -47,6 +47,8 @@ html_theme_options = {
 
 html_favicon = "_static/favicon.svg"
 html_static_path = ["_static"]
+html_extra_path = ["_extra"]
+html_link_suffix = ""
 
 html_search_language = "zh"
 html_search_options = {"type": "default"}

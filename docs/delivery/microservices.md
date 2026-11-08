@@ -256,4 +256,4 @@ Service 的 `EXTERNAL-IP` 为 `<none>` 不影响访问：Cilium 会用自管的 
 - [Nacos 官方文档](https://nacos.io/docs/latest/)
 - [SkyWalking 文档](https://skywalking.apache.org/docs/)
 - [原仓库 Mall-MicroService](https://github.com/iKubernetes/learning-k8s/tree/master/Mall-MicroService)
-- 相关章节：[私有云环境综合案例](private-cloud.html)、[集群面板：Kuboard 与 Dashboard](dashboards.html)
+- 相关章节：[私有云环境综合案例](private-cloud)、[集群面板：Kuboard 与 Dashboard](dashboards)

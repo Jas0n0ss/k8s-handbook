@@ -142,4 +142,4 @@
 
 - [Kubernetes 词汇表](https://kubernetes.io/docs/reference/glossary/)
 - [CNCF 全景图](https://landscape.cncf.io/)
-- [原仓库索引](source-map.html)
+- [原仓库索引](source-map)

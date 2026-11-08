@@ -298,7 +298,7 @@ kubectl auth can-i get secrets -n demo
 
 ## 网络与供应链
 
-- **NetworkPolicy**：默认拒绝 + 按需放行，参见 [服务与网络](network.html)。
+- **NetworkPolicy**：默认拒绝 + 按需放行，参见 [服务与网络](network)。
 - **镜像**：使用不可变 tag / digest，启用镜像签名与漏洞扫描。
 - **准入**：用 Kyverno / OPA Gatekeeper 强制「禁止 latest」「必须设置 resources」等策略。
 - **运行时**：启用 seccomp、AppArmor，限制 hostPath 与 hostNetwork。
@@ -373,4 +373,4 @@ kubectl run bad --image=nginx:1.27 -n demo
 - [Pod 安全标准](https://kubernetes.io/docs/concepts/security/pod-security-standards/)
 - [证书签发](https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/)
 - 原仓库示例：[examples/authn_and_authz](https://github.com/iKubernetes/learning-k8s/tree/master/examples/authn_and_authz)
-- 下一章：[平台能力总览](../platform/index.html)
+- 下一章：[平台能力总览](../platform/index)

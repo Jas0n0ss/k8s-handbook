@@ -42,7 +42,7 @@ QoS 等级由 requests/limits 的组合自动推导，不能手工指定：
 
 ### HPA：把指标变成副本数
 
-HPA 的 CPU/内存指标不来自 Prometheus，而来自 metrics-server。它通过 Aggregation Layer 注册 `metrics.k8s.io/v1beta1`，定期从 kubelet 的 Summary API 读取数据，默认 15 秒一次（`--metric-resolution=15s`），只保留最近的数据点。长期存储、查询和告警交给 Prometheus，详见 [Prometheus 监控](prometheus.html)；日志侧见 [日志与 ELK / Loki](logging.html)。
+HPA 的 CPU/内存指标不来自 Prometheus，而来自 metrics-server。它通过 Aggregation Layer 注册 `metrics.k8s.io/v1beta1`，定期从 kubelet 的 Summary API 读取数据，默认 15 秒一次（`--metric-resolution=15s`），只保留最近的数据点。长期存储、查询和告警交给 Prometheus，详见 [Prometheus 监控](prometheus)；日志侧见 [日志与 ELK / Loki](logging)。
 
 HPA 默认每 15 秒读取一次指标，按 `desiredReplicas = ceil(currentReplicas × currentMetric / desiredMetric)` 计算期望副本数，再写入工作负载；把 metrics 的 `name` 换成 `memory` 即可按内存扩容，但内存不会随负载下降自动释放，缩容容易滞后。计算结果有 10% 容差：比值在 0.9 到 1.1 之间不触发扩缩容，避免阈值附近抖动。`autoscaling/v2` 的 `behavior` 用 `stabilizationWindowSeconds` 和 `policies` 控制速度；缩容窗口默认 300 秒，表示“过去 5 分钟出现过更高副本建议就先不缩”。
 

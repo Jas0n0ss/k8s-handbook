@@ -263,4 +263,4 @@ calicoctl node status
 - [Cilium 官方文档](https://docs.cilium.io/en/stable/)
 - [原仓库 Calico 示例](https://github.com/iKubernetes/learning-k8s/tree/master/ProjectCalico)
 - [原仓库 Cilium 示例](https://github.com/iKubernetes/learning-k8s/tree/master/Cilium)
-- 下一步：阅读[负载均衡与 Ingress 流量入口](loadbalancer.html)，把集群南北向流量接进来。
+- 下一步：阅读[负载均衡与 Ingress 流量入口](loadbalancer)，把集群南北向流量接进来。

@@ -260,4 +260,4 @@ kube03 的 `READY` 变成 `False` 后并不会立刻驱逐：`tolerationSeconds:
 
 - [Karmada 官方文档](https://karmada.io/docs/)
 - [原仓库示例：Karmada](https://github.com/iKubernetes/learning-k8s/tree/master/Karmada)
-- 相关章节：[备份与恢复：Velero](backup.html)、[Helm 与包管理](../delivery/helm.html)
+- 相关章节：[备份与恢复：Velero](backup)、[Helm 与包管理](../delivery/helm)

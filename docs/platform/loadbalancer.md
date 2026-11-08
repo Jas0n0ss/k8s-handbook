@@ -263,4 +263,4 @@ curl -s -H 'Host: demoapp.magedu.com' http://172.29.7.52/
 
 - [MetalLB 官方文档](https://metallb.universe.tf/)
 - [原仓库 MetalLB 与 ingress-canary-demo](https://github.com/iKubernetes/learning-k8s/tree/master/ingress-canary-demo)
-- 证书怎么自动签发给 Ingress？继续读[证书管理与 cert-manager](cert-manager.html)。
+- 证书怎么自动签发给 Ingress？继续读[证书管理与 cert-manager](cert-manager)。

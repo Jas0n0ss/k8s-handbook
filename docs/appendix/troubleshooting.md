@@ -262,4 +262,4 @@ kubectl get --raw='/readyz?verbose'
 - [官方排错文档](https://kubernetes.io/docs/tasks/debug/)
 - [Pod 排错](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/)
 - [集群排错](https://kubernetes.io/docs/tasks/debug/debug-cluster/)
-- [命令速查](cheatsheet.html)
+- [命令速查](cheatsheet)

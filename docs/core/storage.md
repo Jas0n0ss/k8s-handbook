@@ -407,4 +407,4 @@ kubectl run reader --image=busybox:1.36 --restart=Never --overrides='
 - [Persistent Volume](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)
 - [CSI 规范](https://github.com/container-storage-interface/spec)
 - 原仓库示例：[examples/volumes](https://github.com/iKubernetes/learning-k8s/tree/master/examples/volumes)
-- 下一章：[服务与网络](network.html)
+- 下一章：[服务与网络](network)

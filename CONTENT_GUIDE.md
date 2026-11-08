@@ -1,6 +1,6 @@
 # 内容写作规范
 
-本站使用 **Sphinx + MyST Markdown + sphinx-rtd-theme**，由 Read the Docs 托管构建。
+本站使用 **Sphinx + MyST Markdown + sphinx-rtd-theme**，使用 Sphinx 构建为静态站点，部署到 Cloudflare Pages。
 
 ## 层级结构
 
@@ -55,7 +55,7 @@ apiVersion: ...
 - 使用标准 MyST 语法，不引入自定义 CSS/JS。
 - 代码块带文件名时使用 `{code-block} <lang>` + `:caption:`。
 - Mermaid 使用 ` ```{mermaid} ` 指令，构建时由 `sphinxcontrib-mermaid` 渲染。
-- 站内链接写相对 `.html`，例如 `../core/pod.html`；`myst_all_links_external = True` 保证这些链接按普通链接渲染。
+- 站内链接写相对 extensionless 路径，例如 `../core/pod`；`myst_all_links_external = True` 保证这些链接按普通链接渲染，Cloudflare Pages 会自动映射到 `.html` 文件。
 - 提示使用 `:::{note}` / `:::{warning}` / `:::{admonition}`，不写 MkDocs 的 `!!!`。
 - 每页 H1 唯一；标题层级不要跳跃（H2 后不要直接 H4）。
 - 不写版权声明、公众号二维码、广告。

@@ -257,4 +257,4 @@ Ingress 里没有写 `host`，任意域名都能命中这条规则。实验方�
 - [Kuboard 官方文档](https://kuboard.cn/install/v3/install-in-k8s.html)
 - [Kubernetes Dashboard 文档](https://kubernetes.io/docs/tasks/access-application-cluster/web-ui-dashboard/)
 - [ingress-nginx 注解说明](https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/)
-- 相关章节：[GitLab 平台部署](gitlab.html)、[私有云环境综合案例](private-cloud.html)
+- 相关章节：[GitLab 平台部署](gitlab)、[私有云环境综合案例](private-cloud)

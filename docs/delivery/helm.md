@@ -261,4 +261,4 @@ persistentvolumeclaim/harbor-registry   Bound   pvc-...   5Gi        nfs-csi
 - [Helm 官方文档](https://helm.sh/docs/)
 - [Chart 模板指南](https://helm.sh/docs/chart_template_guide/)
 - [原仓库示例：helm-examples](https://github.com/iKubernetes/learning-k8s/tree/master/helm-examples)
-- 相关章节：[Jenkins 流水线](jenkins.html)、[备份与恢复：Velero](../platform/backup.html)
+- 相关章节：[Jenkins 流水线](jenkins)、[备份与恢复：Velero](../platform/backup)

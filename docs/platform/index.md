@@ -77,16 +77,16 @@ flowchart TB
 
 | 步骤 | 安装内容 | 依赖 | 验证 | 对应章节 |
 | --- | --- | --- | --- | --- |
-| 1 | CNI 插件 | 集群初始化时指定 Pod CIDR | `kubectl get pods -n kube-system` | [CNI 网络](cni.html) |
-| 2 | metrics-server | CNI、kubelet 证书 | `kubectl top nodes` | [调度与弹性](scheduling.html) |
-| 3 | StorageClass | 磁盘 / NFS / LVM | PVC 变为 `Bound` | [存储扩展](storage-addons.html) |
-| 4 | MetalLB / OpenELB | CNI、可用 IP 段 | Service 获得 `EXTERNAL-IP` | [负载均衡](loadbalancer.html) |
-| 5 | ingress-nginx | MetalLB 或 NodePort | `curl` 命中后端 | [负载均衡](loadbalancer.html) |
-| 6 | Prometheus / Grafana | StorageClass | Target 全部 `UP` | [Prometheus](prometheus.html) |
-| 7 | Loki 或 ECK | StorageClass、对象存储 | Grafana 能查到日志 | [日志与 ELK](logging.html) |
-| 8 | cert-manager | ingress-nginx | Certificate 变为 `Ready` | [证书管理](cert-manager.html) |
-| 9 | Velero | 对象存储、快照能力 | Backup 状态 `Completed` | [备份与恢复](backup.html) |
-| 10 | Karmada | 多个可用集群 | 资源被分发到成员集群 | [多集群](karmada.html) |
+| 1 | CNI 插件 | 集群初始化时指定 Pod CIDR | `kubectl get pods -n kube-system` | [CNI 网络](cni) |
+| 2 | metrics-server | CNI、kubelet 证书 | `kubectl top nodes` | [调度与弹性](scheduling) |
+| 3 | StorageClass | 磁盘 / NFS / LVM | PVC 变为 `Bound` | [存储扩展](storage-addons) |
+| 4 | MetalLB / OpenELB | CNI、可用 IP 段 | Service 获得 `EXTERNAL-IP` | [负载均衡](loadbalancer) |
+| 5 | ingress-nginx | MetalLB 或 NodePort | `curl` 命中后端 | [负载均衡](loadbalancer) |
+| 6 | Prometheus / Grafana | StorageClass | Target 全部 `UP` | [Prometheus](prometheus) |
+| 7 | Loki 或 ECK | StorageClass、对象存储 | Grafana 能查到日志 | [日志与 ELK](logging) |
+| 8 | cert-manager | ingress-nginx | Certificate 变为 `Ready` | [证书管理](cert-manager) |
+| 9 | Velero | 对象存储、快照能力 | Backup 状态 `Completed` | [备份与恢复](backup) |
+| 10 | Karmada | 多个可用集群 | 资源被分发到成员集群 | [多集群](karmada) |
 
 :::{warning} 不要一次装完
 
@@ -208,4 +208,4 @@ kubectl get servicemonitors -A 2>/dev/null | head -10
 - [Kubernetes 官方文档：集群管理](https://kubernetes.io/docs/tasks/administer-cluster/)
 - [CNCF 云原生全景图](https://landscape.cncf.io/)
 - [原仓库目录](https://github.com/iKubernetes/learning-k8s)
-- 下一章：[调度、资源与弹性](scheduling.html)
+- 下一章：[调度、资源与弹性](scheduling)
