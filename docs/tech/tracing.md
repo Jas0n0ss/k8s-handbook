@@ -24,19 +24,7 @@
 
 ## 核心概念
 
-```mermaid
-flowchart LR
-  APP["业务 Pod<br/>OTel SDK"] -->|"OTLP 4317/4318"| COL["OTel Collector"]
-  COL -->|"batch / 采样 / 脱敏"| TEMPO["Tempo"]
-  COL --> JAEGER["Jaeger"]
-  APP -->|"/metrics"| PROM["Prometheus"]
-  APP -->|"stdout trace_id"| LOKI["Loki"]
-  TEMPO --> GRAF["Grafana"]
-  JAEGER --> GRAF
-  PROM --> GRAF
-  LOKI --> GRAF
-  GRAF --> AM["Alertmanager"]
-```
+![架构图](../_images/diagrams/tech-tracing-1.svg)
 
 > 图：应用同时产出三类信号，Collector 负责加工与分流，Grafana 用 trace_id 把三者拼回一次请求。
 

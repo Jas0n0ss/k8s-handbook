@@ -33,14 +33,7 @@ ServiceAccount 走另一条路。v1.24 起不再自动创建长期 token Secret�
 
 `Issuer` 是命名空间级签发者，`ClusterIssuer` 是集群级；`Certificate` 描述 DNS 名、用途、私钥算法、有效期与 renewBefore；`CertificateRequest` 是控制器生成的 CSR 对象，签发结果写入 `Secret`。ACME 场景还会多出 `Order` 与 `Challenge` 跟踪域名验证。
 
-```mermaid
-flowchart LR
-  I["Ingress 注解或 Certificate"] --> CR["CertificateRequest"]
-  CR --> IS["Issuer / ClusterIssuer"]
-  IS --> CA["自签名、私有 CA 或 ACME"]
-  CA --> S["Secret 含 tls.crt tls.key ca.crt"]
-  S --> W["Ingress 引用或 Pod 挂载"]
-```
+![架构图](../_images/diagrams/platform-cert-manager-1.svg)
 
 > 图：cert-manager 从请求到 Secret 的链路，Issuer 决定用哪种方式签名。
 

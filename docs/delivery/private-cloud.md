@@ -29,17 +29,7 @@
 | `infra-services-with-prometheus/` | 中间件 + Prometheus + exporter | 存储、CNI、Metrics |
 | `mall-and-skywalking/` | 商城应用与 Agent | 全部基础服务 |
 
-```mermaid
-flowchart TB
-  H[OpenStack Heat 模板] --> V[4 台虚拟机]
-  V --> K[kubeadm 控制平面]
-  K --> C[Flannel CNI]
-  C --> N[ingress-nginx 与 metrics-server]
-  N --> S[存储 OpenEBS 或 NFS CSI]
-  S --> B[基础服务 Nacos ES Redis MQ Mongo MinIO]
-  B --> M[mall 商城与 SkyWalking]
-  M --> O[Kuboard 观察与验收]
-```
+![架构图](../_images/diagrams/delivery-private-cloud-1.svg)
 
 > 图：私有云的分层交付顺序，下层未就绪时上层不要开始。
 

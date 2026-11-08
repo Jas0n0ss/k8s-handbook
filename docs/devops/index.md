@@ -7,18 +7,7 @@
 :预计: 30 分钟
 :前置: Git、容器、Kubernetes 基础
 
-```mermaid
-flowchart LR
-  P["Plan<br/>需求与容量"] --> C["Code<br/>分支与评审"]
-  C --> B["Build<br/>构建与制品"]
-  B --> T["Test<br/>测试与扫描"]
-  T --> R["Release<br/>版本与审批"]
-  R --> D["Deploy<br/>GitOps 与灰度"]
-  D --> O["Operate<br/>SRE 与值班"]
-  O --> M["Observe<br/>指标/日志/链路"]
-  M --> F["Feedback<br/>复盘与改进"]
-  F --> P
-```
+![架构图](../_images/diagrams/devops-index-1.svg)
 
 > 图：DevOps 是一个反馈闭环，而不是一条单向流水线。任何一段断开，交付都会退化成手工操作。
 

@@ -9,18 +9,7 @@
 
 ## 目标链路
 
-```mermaid
-flowchart LR
-  DEV["应用仓库<br/>commit"] --> CI["CI<br/>build/test/scan/sign"]
-  CI --> REG["镜像仓库<br/>digest + SBOM"]
-  CI --> GITOPS["GitOps 仓库<br/>更新 digest"]
-  GITOPS --> ARGO["Argo CD<br/>sync"]
-  ARGO --> ROLL["Argo Rollouts<br/>canary"]
-  ROLL --> PROM["Prometheus<br/>错误率/P95"]
-  PROM -->|达标| PROD["100% 流量"]
-  PROM -->|失败| ABORT["abort + 回滚"]
-  PROD --> SLO["SLO / 错误预算"]
-```
+![架构图](../_images/diagrams/devops-golden-path-1.svg)
 
 > 图：应用仓库负责「制品」，GitOps 仓库负责「期望状态」，Argo CD 负责「收敛」，Rollouts 负责「放量」。
 

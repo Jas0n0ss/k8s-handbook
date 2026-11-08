@@ -39,14 +39,7 @@ Velero 的定位就是这些局部场景：用 CRD 描述一次备份（Backup�
 
 ### 组件与数据流
 
-```mermaid
-flowchart LR
-  S["velero server"] -->|"监听 Backup CR"| API[kube-apiserver]
-  S -->|"请求 CSI 快照"| VSC["VolumeSnapshotContent"]
-  N["node-agent DaemonSet"] -->|"读取卷目录"| P["Pod 卷"]
-  N -->|"Kopia 写入"| O[("对象存储 MinIO")]
-  VSC -->|"dataSource 重建"| PVC["新 PVC"]
-```
+![架构图](../_images/diagrams/platform-backup-1.svg)
 
 > 图：server 只管对象与编排，真正搬数据的是每个节点上的 node-agent。
 

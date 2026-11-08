@@ -33,39 +33,7 @@
 
 ## 依赖地图
 
-```mermaid
-flowchart TB
-  subgraph L0[集群底座]
-    K[Kubernetes v1.31]
-    C[CNI: Calico / Cilium / Flannel]
-  end
-  subgraph L1[基础设施]
-    M[MetalLB / OpenELB]
-    S[StorageClass: OpenEBS / NFS CSI]
-    MS[metrics-server]
-  end
-  subgraph L2[平台服务]
-    I[ingress-nginx]
-    P[Prometheus + Grafana]
-    L[Loki / Elasticsearch]
-    CM[cert-manager]
-  end
-  subgraph L3[运营能力]
-    V[Velero]
-    KA[Karmada]
-  end
-  K --> C
-  C --> M
-  C --> S
-  C --> MS
-  M --> I
-  S --> P
-  S --> L
-  I --> CM
-  P --> V
-  S --> V
-  K --> KA
-```
+![架构图](../_images/diagrams/platform-index-1.svg)
 
 > 图：平台能力的依赖关系。箭头表示「前者是后者的前置条件」，不是数据流。
 

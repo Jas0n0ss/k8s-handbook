@@ -25,15 +25,7 @@
 
 ### controller 与 agent
 
-```mermaid
-flowchart LR
-  U["浏览器"] -->|"Ingress jenkins.magedu.com"| S["Service jenkins:8080"]
-  S --> C["controller Pod<br/>jenkins/jenkins:jdk17"]
-  C -->|"Kubernetes API 创建 Pod"| API[kube-apiserver]
-  API --> A1["agent Pod<br/>jnlp + maven"]
-  API --> A1["agent Pod<br/>jnlp + maven"]
-  A1 -->|"JNLP 50000 回连"| C
-```
+![架构图](../_images/diagrams/delivery-jenkins-1.svg)
 
 > 图：controller 不跑构建，它通过 API Server 创建 agent Pod，agent 用 JNLP 反向连回 controller。
 

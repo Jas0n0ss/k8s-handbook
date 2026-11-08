@@ -30,15 +30,7 @@
 
 控制面是一套「迷你 apiserver + etcd + 控制器」，通常跑在某个 host cluster 上，自己不运行业务 Pod，只保存资源模板和策略。
 
-```mermaid
-flowchart TB
-  U["kubectl / GitOps"] --> A["karmada-apiserver + etcd"]
-  A --> CM["controller-manager"] --> B["ResourceBinding / Work"]
-  B --> SCH["scheduler"]
-  SCH --> M1["成员集群 kube02"]
-  SCH --> M2["成员集群 kube03"]
-  M1 -->|"状态回流"| CM
-```
+![架构图](../_images/diagrams/platform-karmada-1.svg)
 
 > 图：模板与策略进 karmada-apiserver，scheduler 决定落到哪些集群，Work 才是真正下发到成员集群的对象。
 

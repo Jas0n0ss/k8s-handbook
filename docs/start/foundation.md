@@ -50,30 +50,7 @@ Docker 依然是本地构建镜像的好工具，Kubernetes 也照样运行 Dock
 | CNI | 创建/删除 Pod 网络与 IP 的调用约定 | Calico、Cilium、Flannel |
 | CSI | 卷的创建、挂载、快照的调用约定 | csi-driver-nfs、Ceph CSI、EBS CSI |
 
-```mermaid
-flowchart TB
-  subgraph CP[控制平面]
-    API[kube-apiserver]
-    ETCD[(etcd)]
-    SCH[kube-scheduler]
-    CM[kube-controller-manager]
-  end
-  subgraph NODE[工作节点]
-    KL[kubelet]
-    CR[containerd]
-    RC[runc]
-    KP[kube-proxy]
-  end
-  API <--> ETCD
-  SCH -->|绑定 Pod| API
-  CM -->|watch 并写 status| API
-  API -->|下发 PodSpec| KL
-  KL -->|CRI| CR
-  CR -->|OCI| RC
-  CNI[CNI 插件] -.->|分配 Pod IP| NODE
-  CSI[CSI 驱动] -.->|挂载卷| NODE
-  KP -.->|Service 转发规则| NODE
-```
+![架构图](../_images/diagrams/start-foundation-1.svg)
 
 > 图：组件只与 API Server 对话，kubelet 只认 CRI，运行时不认识 Kubernetes API。
 
@@ -103,16 +80,7 @@ Kubernetes 对网络只提出四条要求：
 3. 任意两个 Pod 之间可以直接通信，不需要 NAT；
 4. 节点上的进程（kubelet、监控 agent）能直接访问 Pod IP。
 
-```mermaid
-flowchart LR
-  A[Pod A<br/>10.244.1.5] -->|veth| B1[节点网桥 cni0]
-  B1 --> R[节点路由 / overlay 隧道]
-  R --> B2[节点网桥]
-  B2 --> P[Pod B<br/>10.244.2.7]
-  A -.->|访问 Service VIP| KP[kube-proxy / eBPF]
-  KP -.-> P
-  DNS[CoreDNS] -.->|解析 Service 名| A
-```
+![架构图](../_images/diagrams/start-foundation-2.svg)
 
 由此可以推出四条需要分别排查的路径：同 Pod 内容器之间、Pod 之间、Pod 到 Service、集群外到 Service。很多「网络不通」的问题，其实卡在第二条之外的 DNS 或 Service 选后端阶段。
 

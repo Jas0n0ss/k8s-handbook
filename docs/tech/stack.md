@@ -7,18 +7,7 @@
 :预计: 25 分钟
 :前置: 无
 
-```mermaid
-flowchart TB
-  APP["应用与平台团队"] --> DEL["交付 / GitOps"]
-  DEL --> K8S["Kubernetes API 与控制面"]
-  K8S --> CRI["CRI：容器运行时"]
-  K8S --> CNI["CNI：Pod 网络"]
-  K8S --> CSI["CSI：持久存储"]
-  K8S --> OBS["可观测性：指标 / 日志 / 链路"]
-  K8S --> SEC["安全与策略：认证 / 准入 / 供应链"]
-  PE["平台工程：基础设施 / 门户 / 多集群"] --> K8S
-  K8S --> EDGE["边缘 / Serverless / AI"]
-```
+![架构图](../_images/diagrams/tech-stack-1.svg)
 
 > 图：Kubernetes 是内核，插件接口是边界，平台工程与交付体系把边界组合成产品。
 

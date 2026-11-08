@@ -26,20 +26,7 @@ Kubernetes 的 API 是一棵可发现的树：核心组在 `/api/v1`，其他组
 | `/apis/batch/v1` | Job、CronJob |
 | `/apis/networking.k8s.io/v1` | Ingress、NetworkPolicy |
 
-```mermaid
-flowchart LR
-  K[kubectl] --> A[kube-apiserver]
-  A --> CORE["/api/v1<br/>核心组"]
-  A --> APPS["/apis/apps/v1"]
-  A --> BATCH["/apis/batch/v1"]
-  A --> NET["/apis/networking.k8s.io/v1"]
-  A --> CRD["/apis/shop.example.com/v1"]
-  CORE --> P[pods / services / namespaces / nodes]
-  APPS --> W[deployments / statefulsets / daemonsets]
-  BATCH --> J[jobs / cronjobs]
-  NET --> I[ingresses / networkpolicies]
-  CRD --> X[自定义对象]
-```
+![架构图](../_images/diagrams/core-resources-1.svg)
 
 版本号代表稳定性：`v1alpha1` 默认关闭、随时可能删除；`v1beta1` 默认开启但字段可能变化；`v1` 向后兼容。升级集群前先查废弃清单——`extensions/v1beta1` Ingress 在 1.22 移除，`batch/v1beta1` CronJob 与 `policy/v1beta1` PDB 在 1.25 移除。
 

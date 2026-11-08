@@ -38,21 +38,7 @@
 
 控制面只做三件事：把声明式配置翻译成数据面能懂的协议（Istio 用 xDS）、给每个工作负载签发身份证书、把配置推给正确的代理。数据面才是真正处理包的那一层。
 
-```mermaid
-flowchart LR
-  subgraph CP["控制面"]
-    I["istiod：证书签发 + xDS"]
-  end
-  subgraph PA["Pod A"]
-    A["app 容器"] --> SA["sidecar 代理"]
-  end
-  subgraph PB["Pod B"]
-    B["app 容器"] --> SB["sidecar 代理"]
-  end
-  I -->|"证书 + 配置"| SA
-  I -->|"证书 + 配置"| SB
-  SA <-->|"双向 TLS"| SB
-```
+![架构图](../_images/diagrams/tech-service-mesh-1.svg)
 
 > 图：业务流量不经过控制面，控制面只发证书与配置；控制面挂掉时既有连接继续工作，但新配置不再生效。
 

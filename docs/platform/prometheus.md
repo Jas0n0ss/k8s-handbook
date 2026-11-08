@@ -65,17 +65,7 @@ PrometheusRule 里的 `alert` 规则在 `expr` 为真并持续 `for` 指定时�
 | 容器 CPU | `sum by (pod) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))` |
 | 实例存活 | `up{job="demoapp"} == 0` |
 
-```mermaid
-flowchart LR
-  APP[demoapp /metrics] --> SM[ServiceMonitor]
-  KSM[kube-state-metrics] --> P[Prometheus]
-  NE[node-exporter] --> P
-  SM --> P
-  P --> AM[Alertmanager]
-  P --> G[Grafana]
-  P --> AD[prometheus-adapter]
-  AD --> HPA[HPA]
-```
+![架构图](../_images/diagrams/platform-prometheus-1.svg)
 
 > 图：Prometheus 从各类目标拉取指标，向上供 Grafana 展示、向 Alertmanager 告警、向 adapter 供给 HPA。
 

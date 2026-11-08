@@ -34,15 +34,7 @@
 
 Loki 只索引标签，不索引正文。`{namespace="default", pod="demoapp-xxx"}` 能快速定位 chunk，但 `|= "OutOfMemory"` 是在 chunk 内逐行扫描。这让存储成本远低于 ELK，代价是全文检索和大范围模糊查询更慢。
 
-```mermaid
-flowchart LR
-  PT[Promtail DaemonSet] --> GW[loki-gateway]
-  GW --> D[distributor]
-  D --> I[ingester]
-  I --> S[(MinIO S3)]
-  Q[querier] --> S
-  G[Grafana] --> GW
-```
+![架构图](../_images/diagrams/platform-logging-1.svg)
 
 > 图：Promtail 写入经 distributor 到 ingester，ingester flush 到 MinIO；querier 同时读 ingester 和 MinIO。
 

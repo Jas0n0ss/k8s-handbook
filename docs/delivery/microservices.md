@@ -28,19 +28,7 @@
 | SkyWalking | `tracing` | Deployment | 11800 / 12800 / 8080 | 无（存 ES） |
 | mall 应用 | `mall` | Deployment ×7 | 8201 等 | 无 |
 
-```mermaid
-flowchart LR
-  U[商家端浏览器] --> G[mall-gateway]
-  G --> B[mall-auth portal admin search]
-  B --> N[Nacos]
-  B --> M[(MySQL)]
-  B --> R[(Redis)]
-  B --> Q[RabbitMQ]
-  B --> E[(Elasticsearch)]
-  B --> O[(MinIO)]
-  B -.agent.-> OAP[SkyWalking OAP]
-  OAP --> E
-```
+![架构图](../_images/diagrams/delivery-microservices-1.svg)
 
 > 图：请求从网关进入业务服务，横切依赖是 Nacos、MySQL、Redis、MQ、ES、MinIO，链路数据汇入 OAP。
 

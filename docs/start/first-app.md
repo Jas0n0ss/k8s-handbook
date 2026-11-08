@@ -28,15 +28,7 @@
 
 最终拓扑：
 
-```mermaid
-flowchart LR
-  U[客户端] --> I[Ingress<br/>demo.lab]
-  I --> S[Service<br/>demoapp]
-  S --> P1[Pod v1]
-  S --> P2[Pod v1]
-  P1 --> D[Deployment]
-  P2 --> D
-```
+![架构图](../_images/diagrams/start-first-app-1.svg)
 
 > 图：外部请求经 Ingress → Service → Pod 的路径。
 

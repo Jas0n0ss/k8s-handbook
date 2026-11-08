@@ -70,6 +70,7 @@ html_context = {
 
 mermaid_output_format = "raw"
 mermaid_use_local = "mermaid/mermaid.esm.min.mjs"
+mermaid_init_config = {"startOnLoad": False, "htmlLabels": False, "flowchart": {"htmlLabels": False}}
 mermaid_dark_theme = "default"
 mermaid_width = "100%"
 mermaid_height = "auto"

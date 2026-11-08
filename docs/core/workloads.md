@@ -27,17 +27,7 @@
 | Job | 运行到完成 | 随机 | 通常无 | 迁移、批处理 |
 | CronJob | 定时任务 | 随机 | 通常无 | 备份、报表 |
 
-```mermaid
-flowchart TD
-  A[需要长期运行?] -->|否| B[一次性任务?]
-  B -->|是| C[Job]
-  B -->|定时| D[CronJob]
-  A -->|是| E[每个节点都要?]
-  E -->|是| F[DaemonSet]
-  E -->|否| G[需要稳定身份/独立存储?]
-  G -->|是| H[StatefulSet]
-  G -->|否| I[Deployment]
-```
+![架构图](../_images/diagrams/core-workloads-1.svg)
 
 > 图：工作负载选型的最简决策树。
 

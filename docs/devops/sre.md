@@ -31,15 +31,7 @@ SLO 不是越高越好。99.99% 意味着更贵的冗余与更慢的发布；先
 
 ## 事件响应
 
-```mermaid
-flowchart LR
-  A["检测"] --> B["分级"]
-  B --> C["召集 IC"]
-  C --> D["止血"]
-  D --> E["恢复验证"]
-  E --> F["复盘"]
-  F --> G["改进项"]
-```
+![架构图](../_images/diagrams/devops-sre-1.svg)
 
 - **Incident Commander（IC）**：负责决策与协调，不亲自修。
 - **Ops Lead**：执行技术操作。

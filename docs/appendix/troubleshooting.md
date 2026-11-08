@@ -9,14 +9,7 @@
 
 ## 五步排错法
 
-```mermaid
-flowchart LR
-  A[定义现象] --> B[确定边界]
-  B --> C[收集证据]
-  C --> D[提出假设]
-  D --> E[验证并修复]
-  E -->|未解决| C
-```
+![架构图](../_images/diagrams/appendix-troubleshooting-1.svg)
 
 > 图：不要跳过「确定边界」。同一个 502，可能是 Pod、Service、Ingress、CNI 或外部 LB 的问题。
 

@@ -38,14 +38,7 @@ Kubernetes 只承诺有限范围内的版本偏差，超出范围的行为没有
 
 ### 顺序不能变
 
-```mermaid
-flowchart TD
-  A["备份 etcd 与集群清单"] --> B["升级 kubeadm 并 apply 控制平面"]
-  B --> C["升级控制平面 kubelet"]
-  C --> D["逐台 drain worker"]
-  D --> E["升级 worker 的 kubeadm 与 kubelet"]
-  E --> F["uncordon 并跑验证清单"]
-```
+![架构图](../_images/diagrams/start-upgrade-1.svg)
 
 > 图：一次 minor 升级的固定顺序。每个 worker 内部又是 drain → 升包 → `kubeadm upgrade node` → uncordon 的循环。
 

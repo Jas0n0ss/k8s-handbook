@@ -20,18 +20,7 @@ kube-scheduler 只处理 `spec.nodeName` 为空的 Pod。它从 watch 流里拿�
 
 调度框架把每个阶段做成可插拔扩展点。Filter 插件只回答“这个节点行不行”，例如 `NodeAffinity`、`TaintToleration`、`NodeResourcesFit`、`PodTopologySpread`；Score 插件给可行节点打 0–100 分并按权重汇总，例如 `NodeResourcesBalancedAllocation`、`ImageLocality`、`InterPodAffinity`。所有节点都被过滤掉时，PostFilter 才运行，默认实现就是抢占。
 
-```mermaid
-flowchart TD
-  A["Pod 入队并排序"] --> B["PreFilter"]
-  B --> C["Filter 过滤硬约束"]
-  C -->|"有可行节点"| D["Score 打分"]
-  C -->|"全部不可行"| E["PostFilter 抢占"]
-  E -->|"找到受害者"| C
-  E -->|"失败"| F["Pending，写入 FailedScheduling 事件"]
-  D --> G["Reserve / Permit"]
-  G --> H["Bind 写入 nodeName"]
-  H --> I["kubelet 接管"]
-```
+![架构图](../_images/diagrams/platform-scheduling-policy-1.svg)
 
 > 图：Filter 与 Score 是默认路径，抢占只在没有可行节点时触发。
 

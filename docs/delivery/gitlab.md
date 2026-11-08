@@ -44,17 +44,7 @@
 
 `emptyDir` 的生命周期跟随 Pod：Pod 被删除、被驱逐、节点重启导致重建，数据全部消失。所以非持久化版本只适合验证「能不能启动」，一旦你建了仓库、推了代码，就不该再删 Pod。
 
-```mermaid
-flowchart LR
-  U[浏览器 / git 客户端] --> I[Ingress gitlab.magedu.com]
-  I --> S[Service gitlab 80 与 22]
-  S --> G[Pod gitlab all-in-one]
-  G --> P[postgresql]
-  G --> R[redis]
-  G --- D[PVC gitlab-pvc]
-  P --- PD[PVC postgresql-pvc]
-  R --- RD[PVC redis-pvc]
-```
+![架构图](../_images/diagrams/delivery-gitlab-1.svg)
 
 > 图：请求从 Ingress 进入唯一的 gitlab Pod，三份状态分别落在三个 PVC 上；任何一份 PVC 丢失都意味着平台不可恢复。
 

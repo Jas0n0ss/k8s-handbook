@@ -45,17 +45,7 @@ PV 里的关键字段对应关系是：`monitors` 指向 monitor 地址，`pool`
 
 Longhorn 把每个节点的本地磁盘切成副本，卷由「一个 engine + N 个 replica」组成，engine 通过 iSCSI 把块设备暴露给节点，kubelet 再把它挂进 Pod。
 
-```mermaid
-flowchart LR
-  PVC[PVC] --> P["CSI provisioner"]
-  P --> M["longhorn-manager DaemonSet"]
-  M --> V["Volume CR"]
-  V --> E["Engine"]
-  E --> R1[("Replica A")]
-  E --> R2[("Replica B")]
-  E --> R3[("Replica C")]
-  R1 -.->|"iSCSI 暴露"| POD[Pod]
-```
+![架构图](../_images/diagrams/platform-storage-ceph-longhorn-1.svg)
 
 > 图：PVC 触发 provisioner 建 Volume CR，manager 在节点上调度 engine 与 replica，engine 把块设备暴露给 Pod 所在节点。
 

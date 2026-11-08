@@ -81,14 +81,7 @@ helm upgrade app ./demo --set-string image.tag="1.10"         # 否则 1.10 会�
 
 ### install、upgrade、rollback 与 hooks
 
-```mermaid
-flowchart LR
-  C["Chart 模板"] --> R["helm template 渲染"]
-  V["values.yaml / -f / --set"] --> R
-  R --> K["kube-apiserver"]
-  K --> S["Release Secret v1..vN"]
-  S -->|"helm rollback"| K
-```
+![架构图](../_images/diagrams/delivery-helm-1.svg)
 
 > 图：每次 install/upgrade 生成一个新 revision 的 Release Secret，rollback 就是拿旧 revision 重新 apply。
 

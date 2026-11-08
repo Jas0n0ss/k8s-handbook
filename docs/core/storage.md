@@ -28,18 +28,7 @@
 | NFS | 独立于 Pod | 多 Pod 共享 |
 | PVC | 独立于 Pod，可动态供给 | 数据库、业务数据 |
 
-```mermaid
-flowchart LR
-  P[Pod] --> V[Volume]
-  V --> E[emptyDir]
-  V --> H[hostPath]
-  V --> N[NFS]
-  V --> PVC[PVC]
-  PVC -->|绑定| PV[PV]
-  PV --> SC[StorageClass]
-  SC -->|动态创建| CSI[CSI Driver]
-  CSI --> D[(云盘 / 本地盘 / NFS)]
-```
+![架构图](../_images/diagrams/core-storage-1.svg)
 
 > 图：Pod 通过 volume 使用存储；PVC 是「存储申请」，PV 是「存储资源」。
 

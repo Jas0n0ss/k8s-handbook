@@ -25,15 +25,7 @@ Gateway API 把这些问题拆成 **GatewayClass → Gateway → HTTPRoute** 三
 | `Gateway` | 平台/网关管理员 | 定义监听端口、TLS、允许挂载的命名空间 |
 | `HTTPRoute` | 应用团队 | 定义域名、路径、头匹配、后端与权重 |
 
-```mermaid
-flowchart LR
-  GC["GatewayClass<br/>eg"] --> G["Gateway<br/>prod-gw"]
-  G --> R1["HTTPRoute<br/>demoapp"]
-  G --> R2["HTTPRoute<br/>api"]
-  R1 --> S1["Service demoapp-v1"]
-  R1 --> S2["Service demoapp-v2"]
-  R2 --> S3["Service api"]
-```
+![架构图](../_images/diagrams/tech-gateway-api-1.svg)
 
 > 图：GatewayClass 选择实现，Gateway 管监听与 TLS，HTTPRoute 管应用路由。
 

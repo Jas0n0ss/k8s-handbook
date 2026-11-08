@@ -19,14 +19,7 @@
 
 ## 四层模型
 
-```mermaid
-flowchart LR
-  U[请求] --> A[认证<br/>你是谁]
-  A --> B[授权<br/>你能做什么]
-  B --> C[准入<br/>请求是否合规]
-  C --> D[持久化 / 执行]
-  D --> E[审计日志]
-```
+![架构图](../_images/diagrams/core-security-1.svg)
 
 > 图：API Server 的请求处理链。任何一层拒绝，请求都不会落库。
 

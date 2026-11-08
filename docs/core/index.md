@@ -26,14 +26,7 @@ spec:
 
 这句话的含义不是「帮我启动 3 个容器」，而是「无论发生什么，请让这个 Deployment 始终有 3 个可用的 Pod」。某个 Pod 挂了，控制器会补一个；节点宕机了，调度器会在别的节点重建。这个「不断比较期望状态与实际状态，并采取行动」的过程，叫 **协调循环（reconciliation loop）**。
 
-```mermaid
-flowchart LR
-  A[期望状态<br/>spec] --> C{控制器比较}
-  B[实际状态<br/>status] --> C
-  C -->|一致| D[什么都不做]
-  C -->|不一致| E[采取行动]
-  E --> B
-```
+![架构图](../_images/diagrams/core-index-1.svg)
 
 > 图：控制器是「水平触发」的：它不关心事件本身，只关心当前状态与期望状态的差异。
 
@@ -51,17 +44,7 @@ flowchart LR
 | kube-controller-manager | 运行各类控制器 | Deployment、Node、Job、Endpoint 等控制循环 |
 | cloud-controller-manager | 对接云厂商 | 负载均衡、节点生命周期、路由 |
 
-```mermaid
-flowchart TB
-  U[kubectl / API 客户端] --> A[kube-apiserver]
-  A <--> E[(etcd)]
-  A --> S[kube-scheduler]
-  A --> C[kube-controller-manager]
-  S -->|绑定 Pod 到节点| A
-  C -->|watch / 更新 status| A
-  A --> K1[kubelet node-01]
-  A --> K2[kubelet node-02]
-```
+![架构图](../_images/diagrams/core-index-2.svg)
 
 > 图：所有组件都通过 API Server 通信，组件之间不直接对话。
 
@@ -97,29 +80,7 @@ kubelet 不直接创建 Pod，它只是「让实际状态靠近 spec」：拉镜
 
 ## 一次 apply 的完整路径
 
-```mermaid
-sequenceDiagram
-  participant U as kubectl
-  participant A as API Server
-  participant E as etcd
-  participant C as Deployment Controller
-  participant S as Scheduler
-  participant K as kubelet
-  participant R as containerd
-
-  U->>A: POST /apis/apps/v1/namespaces/demo/deployments
-  A->>A: 认证 → 授权 → 准入
-  A->>E: 写入 Deployment
-  A-->>U: 201 Created
-  C->>A: watch 到新 Deployment
-  C->>A: 创建 ReplicaSet
-  C->>A: 创建 Pod（pending）
-  S->>A: watch 到未绑定 Pod
-  S->>A: 绑定 Pod 到 node-01
-  K->>A: watch 到绑定到本节点的 Pod
-  K->>R: 创建 sandbox / 拉镜像 / 启动容器
-  K->>A: 更新 Pod status
-```
+![架构图](../_images/diagrams/core-index-3.svg)
 
 > 图：一次部署的简化时序。真实链路还包括 CNI 分配 IP、CSI 挂载卷、探针上报等。
 

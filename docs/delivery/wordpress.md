@@ -27,14 +27,7 @@
 
 本章实验走 `examples/wordpress`，原理部分会把三层拆分的差异讲清楚。
 
-```mermaid
-flowchart LR
-  B[浏览器] --> I[Ingress 或 LoadBalancer]
-  I --> W[Pod wordpress:apache]
-  W -->|WORDPRESS_DB_HOST| M[mysql-0.mysql]
-  M --> P[(PVC data 5Gi RWO)]
-  W --> U[(PVC wordpress-pvc 5Gi RWX)]
-```
+![架构图](../_images/diagrams/delivery-wordpress-1.svg)
 
 > 图：单容器路径的请求与存储关系。应用 Pod 无状态，状态分别落在 MySQL 数据卷和 WordPress 上传目录。
 
