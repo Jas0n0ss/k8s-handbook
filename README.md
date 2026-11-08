@@ -1,6 +1,6 @@
 # K8s 学习手册
 
-面向工程师的中文 Kubernetes 学习文档：把 [iKubernetes/learning-k8s](https://github.com/iKubernetes/learning-k8s) 的课程代码与清单，重构为「学习路径 + 技术栈专题」双导航的 Read the Docs 文档。
+面向工程师的中文 Kubernetes 学习文档：按「学习路径 + 技术栈专题」组织的 Read the Docs 文档。
 
 - **代码仓库**：https://github.com/Jas0n0ss/k8s-handbook
 - **在线站点**：https://k8s-handbook.pages.dev/
@@ -135,10 +135,6 @@ k8s-handbook/
 └── LICENSE
 ```
 
-## 内容来源与许可
+## 版权与源码
 
-- 原始代码与课程材料：[iKubernetes/learning-k8s](https://github.com/iKubernetes/learning-k8s)，由马哥教育开发。
-- 进阶章节参考：[iKubernetes/Kubernetes_Advanced_Practical_2rd](https://github.com/iKubernetes/Kubernetes_Advanced_Practical_2rd)（《Kubernetes 进阶实战》第 2 版随书代码）。
-- 本站对原内容进行了结构重组、改写与补充，并修正了部分过时 API（如 `batch/v1beta1`、`extensions/v1beta1`）与清单错误。
-- 原仓库采用 AGPL-3.0，详见 [LICENSE](LICENSE)。转载或商用请遵循原仓库的版权要求。
-- 本站内容仅用于学习与实验，生产使用前请自行验证。
+- 源码：[https://github.com/Jas0n0ss/k8s-handbook](https://github.com/Jas0n0ss/k8s-handbook)
