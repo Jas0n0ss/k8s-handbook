@@ -1,13 +1,11 @@
 # 应用交付与实战
 
-<p class="chapter-deck">会部署一个 Pod，和能交付一套系统，是两件事。这一部分把 Helm、CI/CD、Ingress、存储、可观测性串成一条完整链路，再用三个真实案例检验你是否能把它们组合起来。</p>
+> 会部署一个 Pod，和能交付一套系统，是两件事。这一部分把 Helm、CI/CD、Ingress、存储、可观测性串成一条完整链路，再用三个真实案例检验你是否能把它们组合起来。
 
-<div class="chapter-meta">
-  <span class="level">L4 · 实战</span>
-  <span>难度 · 实战</span>
-  <span>预计 60 分钟</span>
-  <span>前置：核心对象、平台能力</span>
-</div>
+:层级: L4 · 实战
+:难度: 实战
+:预计: 60 分钟
+:前置: 核心对象、平台能力
 
 ## 你将学到
 

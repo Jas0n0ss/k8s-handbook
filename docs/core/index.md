@@ -1,13 +1,11 @@
 # 架构与对象模型
 
-<p class="chapter-deck">Kubernetes 不是「一堆 Docker 容器」，而是一台把期望状态不断收敛为现实状态的机器。理解这句话，后面所有对象、控制器和排错都会变得有迹可循。</p>
+> Kubernetes 不是「一堆 Docker 容器」，而是一台把期望状态不断收敛为现实状态的机器。理解这句话，后面所有对象、控制器和排错都会变得有迹可循。
 
-<div class="chapter-meta">
-  <span class="level">L2 · 核心</span>
-  <span>难度 · 基础</span>
-  <span>预计 45 分钟</span>
-  <span>前置：集群部署、第一个应用</span>
-</div>
+:层级: L2 · 核心
+:难度: 基础
+:预计: 45 分钟
+:前置: 集群部署、第一个应用
 
 ## 你将学到
 
