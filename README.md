@@ -11,15 +11,15 @@
 
 ## 文档结构
 
-全书按学习深度分为 5 篇、33 章，每篇有明确的前置条件和学习产出：
+全书按学习深度分为 5 篇、43 章，融合《Kubernetes 进阶实战（第 2 版）》的 16 章体系，每篇有明确的前置条件和学习产出：
 
 | 层级 | 篇 | 章节数 | 内容 |
 | --- | --- | --- | --- |
-| L1 · 入门 | 第一部分 · 基础与集群 | 4 | 学习路线、环境、kubeadm 集群、第一个应用 |
-| L2 · 核心 | 第二部分 · 核心对象 | 7 | 架构、Pod、工作负载、配置、存储、网络、安全 |
-| L3 · 平台 | 第三部分 · 平台能力 | 10 | 调度、监控、日志、CNI、负载均衡、存储、证书、备份、多集群 |
-| L4 · 实战 | 第四部分 · 交付与实战 | 8 | Helm、Jenkins、GitLab、WordPress、微服务、私有云 |
-| L5 · 参考 | 第五部分 · 附录与速查 | 4 | 命令、排错、术语、原仓库索引 |
+| L1 · 入门 | 第一部分 · 基础与集群 | 5 | 系统基础、学习路线、环境、kubeadm 集群、第一个应用 |
+| L2 · 核心 | 第二部分 · 核心对象 | 9 | 架构、资源模型、Pod、工作负载、StatefulSet、配置、存储、网络、安全 |
+| L3 · 平台 | 第三部分 · 平台能力 | 15 | 调度与策略、监控、日志/EFK、CNI、Ingress/Contour、存储/Ceph/Longhorn、证书、备份、扩展、多集群 |
+| L4 · 实战 | 第四部分 · 交付与实战 | 9 | Helm、Kustomize、Jenkins、GitLab、WordPress、微服务、私有云 |
+| L5 · 参考 | 第五部分 · 附录与速查 | 5 | 命令、排错、术语、原书映射、原仓库索引 |
 
 层级关系由 Sphinx `toctree` 强制约束：
 
@@ -39,6 +39,8 @@ index
 ```
 
 章节内的 `##` / `###` 会自动编号为 `1.1.1`、`1.1.1.1`，左侧导航与面包屑同步显示层级。
+
+《Kubernetes 进阶实战（第 2 版）》16 章与本站的逐章对应见 [原书章节映射](docs/appendix/book-map.md)。
 
 ## 本地构建
 
@@ -112,6 +114,7 @@ k8s-handbook/
 ## 内容来源与许可
 
 - 原始代码与课程材料：[iKubernetes/learning-k8s](https://github.com/iKubernetes/learning-k8s)，由马哥教育开发。
+- 进阶章节参考：[iKubernetes/Kubernetes_Advanced_Practical_2rd](https://github.com/iKubernetes/Kubernetes_Advanced_Practical_2rd)（《Kubernetes 进阶实战》第 2 版随书代码）。
 - 本站对原内容进行了结构重组、改写与补充，并修正了部分过时 API（如 `batch/v1beta1`、`extensions/v1beta1`）与清单错误。
 - 原仓库采用 AGPL-3.0，详见 [LICENSE](LICENSE)。转载或商用请遵循原仓库的版权要求。
 - 本站内容仅用于学习与实验，生产使用前请自行验证。

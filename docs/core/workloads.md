@@ -11,6 +11,7 @@
 
 - 五种工作负载的适用边界，以及如何选
 - Deployment 的滚动更新参数与回滚机制
+- ReplicaSet 的所有权与蓝绿发布切换
 - StatefulSet 的稳定身份、有序启停与卷模板
 - DaemonSet 的节点覆盖与更新策略
 - Job / CronJob 的完成语义与并发控制
@@ -129,6 +130,82 @@ kubectl get rs -l app=demoapp
 kubectl describe pod <新 Pod>
 kubectl logs <新 Pod>
 ```
+
+## ReplicaSet 与蓝绿发布
+
+Deployment 管理 ReplicaSet，ReplicaSet 管理 Pod。日常不需要直接操作 ReplicaSet，但理解它可以解释两件事：为什么改镜像会出现新的 ReplicaSet，以及如何用两个 ReplicaSet 做蓝绿发布。
+
+```{code-block} yaml
+:caption: replicaset-blue-green.yaml
+
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: demoapp-stable
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: demoapp
+      track: stable
+  template:
+    metadata:
+      labels:
+        app: demoapp
+        track: stable
+        version: v1.0
+    spec:
+      containers:
+        - name: demoapp
+          image: ikubernetes/demoapp:v1.0
+          ports:
+            - containerPort: 80
+---
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: demoapp-canary
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: demoapp
+      track: canary
+  template:
+    metadata:
+      labels:
+        app: demoapp
+        track: canary
+        version: v2.0
+    spec:
+      containers:
+        - name: demoapp
+          image: ikubernetes/demoapp:v2.0
+          ports:
+            - containerPort: 80
+```
+
+蓝绿的关键在 Service 的 selector：先让 Service 只选 `track: stable`，验证新版本 ReplicaSet 就绪后，再 patch selector 切到 `track: canary`。
+
+```bash
+kubectl apply -f replicaset-blue-green.yaml
+kubectl expose rs demoapp-stable --name=demoapp-svc --port=80
+kubectl get pods -l app=demoapp --show-labels
+kubectl patch svc demoapp-svc -p '{"spec":{"selector":{"app":"demoapp","track":"canary"}}}'
+```
+
+切流前确认：
+
+- 新 ReplicaSet 的 `READY` 等于期望副本数；
+- 新旧版本使用兼容的数据库 schema 与 API；
+- 观察错误率与延迟，再决定保留或回滚；
+- 回滚只需把 selector 切回 `track: stable`。
+
+:::{note} ReplicaSet 的 selector 不可变
+`spec.selector` 创建后不可修改；标签不匹配时，ReplicaSet 可能“收养”已有 Pod。直接使用 ReplicaSet 时务必确保 selector 足够精确，生产环境优先用 Deployment。
+:::
+
+对应原书第 8 章的 `replicaset-blue-green.yaml`、`service-blue-green.yaml`、`replicaset-demo.yaml`。
 
 ## StatefulSet
 
@@ -445,6 +522,7 @@ kubectl rollout status deploy/deployment-demo
 - 无状态用 Deployment，有状态用 StatefulSet，节点级用 DaemonSet，任务用 Job/CronJob。
 - Deployment 的核心是 ReplicaSet 历史与滚动策略；StatefulSet 的核心是稳定身份与独立存储。
 - 发布不是 `apply` 完就结束，必须用 `rollout status` 验证，并准备好回滚。
+- 蓝绿发布用两个 ReplicaSet + Service selector 切换；回滚是切回，不是重建。
 
 ## 延伸阅读
 

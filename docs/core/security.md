@@ -14,6 +14,7 @@
 - RBAC 的 Role / ClusterRole / Binding 与最小权限
 - SecurityContext 与 Pod Security Standards
 - 用 CSR API 手工签发客户端证书
+- 用 ResourceQuota、LimitRange 与准入 Webhook 做命名空间级策略
 - Secret、NetworkPolicy、镜像安全的基本边界
 
 ## 四层模型
@@ -227,6 +228,86 @@ kubectl label namespace demo \
 
 `enforce` 拒绝不合规 Pod，`audit` 记录，`warn` 返回警告。已有 Pod 不会因为打标签而被删除，但重建时会受限。
 
+## 准入控制与 Dashboard
+
+认证回答“你是谁”，授权回答“你能做什么”，准入控制则回答“这个请求是否允许落库”。它位于授权之后、持久化之前，是集群策略的最后一道闸门。
+
+### 准入链
+
+一个写请求通常经过：
+
+1. **Mutating Admission**：修改请求，例如注入 sidecar、补默认资源、加标签；
+2. **Object Schema Validation**：字段类型、必填项、枚举值；
+3. **Validating Admission**：只读校验，例如配额、安全标准、镜像白名单；
+4. **持久化到 etcd**。
+
+内置准入控制器包括 `ServiceAccount`、`LimitRanger`、`ResourceQuota`、`PodSecurity`、`DefaultStorageClass` 等。外部策略通常通过 `MutatingWebhookConfiguration` / `ValidatingWebhookConfiguration` 接入，例如 Kyverno、OPA Gatekeeper、cert-manager。
+
+Kubernetes 1.30+ 还提供 **ValidatingAdmissionPolicy**（CEL），不依赖外部 Webhook 就能表达“禁止 latest 标签”“必须设置 resources”等策略。
+
+### 实验：ResourceQuota 与 LimitRange
+
+```{code-block} yaml
+:caption: quota-and-limitrange.yaml
+
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: demo-quota
+  namespace: demo
+spec:
+  hard:
+    pods: "2"
+    requests.cpu: "1"
+    requests.memory: 1Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: demo-limits
+  namespace: demo
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 200m
+        memory: 128Mi
+      defaultRequest:
+        cpu: 100m
+        memory: 64Mi
+```
+
+```bash
+kubectl create namespace demo
+kubectl apply -f quota-and-limitrange.yaml
+kubectl run p1 --image=nginx:1.27 -n demo
+kubectl run p2 --image=nginx:1.27 -n demo
+kubectl run p3 --image=nginx:1.27 -n demo   # 预期被 ResourceQuota 拒绝
+kubectl describe resourcequota demo-quota -n demo
+```
+
+`LimitRange` 负责给未写 requests/limits 的容器补默认值，`ResourceQuota` 负责限制命名空间总量。两者经常一起使用：没有 LimitRange 时，未设置 requests 的 Pod 可能绕过配额计算。
+
+### Dashboard 的认证与最小权限
+
+Kubernetes Dashboard 不是“装了就能用”的匿名面板。推荐流程：
+
+```bash
+kubectl create serviceaccount dashboard-readonly -n kubernetes-dashboard
+kubectl create clusterrolebinding dashboard-readonly \
+  --clusterrole=view \
+  --serviceaccount=kubernetes-dashboard:dashboard-readonly
+TOKEN=$(kubectl create token dashboard-readonly -n kubernetes-dashboard)
+```
+
+把 Token 粘贴到 Dashboard 登录页。只给 `view` 权限，避免使用 `cluster-admin` 的长期 Token。Dashboard 的部署与 Ingress 示例见 [集群面板](../delivery/dashboards)。
+
+:::{warning} 准入控制器不是“可选插件”
+Pod Security、ResourceQuota、LimitRange 都是内置准入能力；关闭它们会让命名空间隔离形同虚设。外部 Webhook 故障时，要评估 `failurePolicy: Fail` 是否会导致整个集群无法创建 Pod。
+:::
+
+对应原书第 9 章的 `limitrange-*.yaml`、`resourcequota-demo.yaml`、`dashboard.yaml` 与 RBAC 示例。
+
 ## CSR API：手工签发证书
 
 仓库中的 `examples/authn_and_authz/certificate-sign-request-demo` 演示了这条链路。核心步骤：
@@ -366,6 +447,7 @@ kubectl run bad --image=nginx:1.27 -n demo
 - RBAC 要最小权限，避免给应用 `cluster-admin`。
 - SecurityContext + PSA 是 Pod 层的基线，Secret 要配合加密与外部密钥管理。
 - 认证与授权分离：证书只证明身份，权限来自 Binding。
+- 准入控制是策略落地的最后一道闸门，Dashboard 也必须使用最小权限 Token。
 
 ## 延伸阅读
 

@@ -1,8 +1,8 @@
 # 第四部分 · 交付与实战
 
-> 会装组件，不等于能交付系统。这一篇把 Helm、CI/CD、入口、存储与可观测性组合成一条可重复的交付链路，再用三个真实案例检验你能否把前面的能力串起来。
+> 会装组件，不等于能交付系统。这一篇把 Helm、Kustomize、CI/CD、入口、存储与可观测性组合成一条可重复的交付链路，再用三个真实案例检验你能否把前面的能力串起来。
 
-**LEVEL 04 · 实战 · 建议 2 周**
+**LEVEL 04 · 实战 · 建议 3 周**
 
 ```{rubric} 本篇定位
 ```
@@ -15,6 +15,7 @@
 ```
 
 - 用 Helm 把一组 YAML 变成可版本化、可回滚的 Chart
+- 用 Kustomize 的 base/overlay 管理多环境差异
 - 在 Kubernetes 上部署 Jenkins 或 GitLab，并跑通一条流水线
 - 按依赖顺序部署 WordPress 与微服务商城
 - 用 SkyWalking、Prometheus 与日志系统定位跨服务问题
@@ -30,7 +31,7 @@
 ```{rubric} 学习顺序
 ```
 
-1. **Helm**：先把清单模板化，后面所有部署都会用到。
+1. **Helm 与 Kustomize**：先把清单模板化、可复用，后面所有部署都会用到。
 2. **Jenkins / GitLab**：选一个 CI 工具跑通构建与部署。
 3. **WordPress**：最小的全对象案例，验证存储与入口。
 4. **微服务商城**：多组件依赖与链路追踪。
@@ -44,6 +45,7 @@
 
 delivery/index
 delivery/helm
+delivery/kustomize
 delivery/jenkins
 delivery/gitlab
 delivery/wordpress

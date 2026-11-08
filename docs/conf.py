@@ -4,10 +4,10 @@ from datetime import date
 
 project = "K8s 学习手册"
 author = "Jas0n0ss"
-copyright = f"{date.today().year}, Jas0n0ss · 内容基于 iKubernetes / 马哥教育 learning-k8s"
+copyright = f"{date.today().year}, Jas0n0ss · 内容基于 iKubernetes / 马哥教育 learning-k8s 与 Kubernetes_Advanced_Practical_2rd"
 
-version = "1.0"
-release = "1.0.0"
+version = "1.1"
+release = "1.1.0"
 
 language = "zh_CN"
 root_doc = "index"

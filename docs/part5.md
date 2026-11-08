@@ -16,6 +16,7 @@
 - **排错手册**：五步排错法 + 按 Pod 状态 / 故障域索引的检查表。
 - **术语表**：中英对照与一句话解释，避免概念混淆。
 - **原仓库索引**：每个原始目录对应的新章节，便于溯源。
+- **原书章节映射**：《Kubernetes 进阶实战（第 2 版）》16 章到本站的逐章对应。
 
 ```{rubric} 本篇章节
 ```
@@ -26,5 +27,6 @@
 appendix/cheatsheet
 appendix/troubleshooting
 appendix/glossary
+appendix/book-map
 appendix/source-map
 ```

@@ -14,6 +14,7 @@
 - liveness / readiness / startup 探针的区别与常见误用
 - requests / limits 与 QoS 等级的关系
 - securityContext 的最小权限写法
+- 用生命周期钩子、hostNetwork/hostPort 与 sysctls 处理特殊场景
 - 用 `describe`、`logs`、`debug` 定位 Pod 故障
 
 ## Pod 到底是什么
@@ -338,6 +339,90 @@ containers:
 
 用 `command` 时记得 `exec`，否则 PID 1 是 shell，信号无法正确传递给应用，优雅终止会失败。
 
+## 生命周期钩子与节点级网络
+
+### postStart 与 preStop
+
+容器除了探针，还有两个生命周期钩子：
+
+| 钩子 | 执行时机 | 常见用途 |
+| --- | --- | --- |
+| `postStart` | 容器创建后、主进程启动前并行触发 | 初始化文件、注册到外部系统 |
+| `preStop` | 容器收到 TERM 之前同步执行 | 摘流量、等待连接排空、保存状态 |
+
+```{code-block} yaml
+:caption: lifecycle-demo.yaml
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lifecycle-demo
+spec:
+  terminationGracePeriodSeconds: 30
+  containers:
+    - name: demo
+      image: ikubernetes/demoapp:v1.0
+      lifecycle:
+        postStart:
+          exec:
+            command: ["/bin/sh", "-c", "echo started > /tmp/started"]
+        preStop:
+          exec:
+            command: ["/bin/sh", "-c", "sleep 5"]
+```
+
+`preStop` 在容器收到 `SIGTERM` 之前执行，但总时长受 `terminationGracePeriodSeconds` 限制。超时后 kubelet 发送 `SIGKILL`。如果应用不能快速优雅退出，`preStop` 里不要 sleep 太久，否则会拖慢滚动发布。
+
+### hostNetwork、hostPort 与 DNS
+
+- `hostNetwork: true`：Pod 直接使用节点网络命名空间，Pod IP 就是节点 IP。适合网络代理、监控采集等系统组件，不适合普通业务。
+- `hostPort`：把容器端口映射到节点端口，依赖 CNI 的 portmap 能力；同一节点上端口不能冲突。它与 `hostNetwork` 不要同时使用，否则端口语义会重叠。
+- `dnsPolicy`：`hostNetwork` Pod 默认可能使用 `Default`，需要访问集群 Service 时显式设置 `ClusterFirstWithHostNet`。
+
+```{code-block} yaml
+:caption: host-network-demo.yaml
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-network-demo
+spec:
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+  containers:
+    - name: demo
+      image: ikubernetes/demoapp:v1.0
+      ports:
+        - containerPort: 80
+```
+
+### sysctls：安全与不安全参数
+
+`securityContext.sysctls` 可以设置内核参数，但只有部分参数被视为 safe，例如 `net.ipv4.ip_unprivileged_port_start`；修改 `net.core.somaxconn` 等参数需要 kubelet 显式允许，且通常要求 privileged。
+
+```{code-block} yaml
+:caption: sysctls-demo.yaml
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sysctls-demo
+spec:
+  securityContext:
+    sysctls:
+      - name: net.ipv4.ip_unprivileged_port_start
+        value: "0"
+  containers:
+    - name: demo
+      image: ikubernetes/demoapp:v1.0
+```
+
+:::{warning} 不要用 hostNetwork 绕过网络策略
+`hostNetwork` Pod 不经过 Pod 网络，NetworkPolicy 对它的约束方式与普通 Pod 不同。生产环境只在 CNI、日志、监控等基础组件中使用，并单独做节点级隔离。
+:::
+
+对应原书第 4 章的 `lifecycle-demo.yaml`、`pod-using-hostnetwork.yaml`、`pod-using-hostport.yaml` 与 `securitycontext-sysctls-demo.yaml`。
+
 ## 实验：制造一次探针故障
 
 ### 1. 部署一个 readiness 永远失败的 Pod
@@ -446,6 +531,7 @@ kubectl debug -it bad-readiness --image=busybox:1.36 --target=app -- sh
 - Init 负责「启动前」，Sidecar 负责「运行中」，探针负责「是否健康」。
 - requests 决定调度，limits 决定运行边界；QoS 影响驱逐顺序。
 - 排错从 `describe` 的 Events 开始，再看 `logs`，最后才进容器。
+- 生命周期钩子要配合优雅终止窗口；hostNetwork 只用于基础组件。
 
 ## 延伸阅读
 

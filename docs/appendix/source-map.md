@@ -88,6 +88,26 @@
 | [平台能力总览](../platform/index) | 组件之间存在依赖顺序 |
 | 各章「进阶挑战」 | 从「照着做」到「真的理解」 |
 
+## 《Kubernetes 进阶实战》第 2 版
+
+除 `learning-k8s` 外，本站还整合了《Kubernetes 进阶实战（第 2 版）》的 16 章体系与随书代码。16 章到本站的逐章映射、已有/新增/合并关系见 [原书章节映射](book-map)。
+
+本次新增的章节包括：
+
+| 新增页面 | 对应原书 |
+| --- | --- |
+| [Kubernetes 系统基础](../start/foundation) | 第 1 章 |
+| [资源管理与 API 群组](../core/resources) | 第 3 章 |
+| [StatefulSet 与有状态集群](../core/statefulset) | 第 8 章 |
+| [调度策略：亲和、污点与优先级](../platform/scheduling-policy) | 第 11 章 |
+| [Kubernetes 系统扩展](../platform/extension) | 第 12 章 |
+| [Ingress 进阶：Contour 与 HTTPProxy](../platform/ingress-contour) | 第 13 章 |
+| [Kustomize 声明式应用管理](../delivery/kustomize) | 第 14 章 |
+| [集群日志系统：EFK 与 Fluent Bit](../platform/efk) | 第 16 章 |
+| [Ceph 与 Longhorn 存储实践](../platform/storage-ceph-longhorn) | 第 5 章 |
+
+其余章节以「并入既有页面」的方式补充，例如准入控制并入[认证与安全](../core/security)，资源指标/HPA 并入[调度、资源与弹性](../platform/scheduling)与[Prometheus 监控](../platform/prometheus)，Flannel 并入[CNI 网络](../platform/cni)。
+
 ## 内容核对
 
 | 检查项 | 状态 |
@@ -100,7 +120,7 @@
 
 ## 版权与使用
 
-原始代码与文档来自 [iKubernetes/learning-k8s](https://github.com/iKubernetes/learning-k8s)，由马哥教育开发，允许自由转载但需保留标识。本站对其内容进行了结构化重写与补充，仅用于学习与实验；生产使用前请自行验证。
+原始代码与文档来自 [iKubernetes/learning-k8s](https://github.com/iKubernetes/learning-k8s) 与 [Kubernetes_Advanced_Practical_2rd](https://github.com/iKubernetes/Kubernetes_Advanced_Practical_2rd)，由马哥教育开发，允许自由转载但需保留标识。本站对其内容进行了结构化重写与补充，仅用于学习与实验；生产使用前请自行验证。
 
 ## 延伸阅读
 

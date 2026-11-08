@@ -10,6 +10,7 @@
 ## 你将学到
 
 - CNI 规范的调用时机与 `/etc/cni/net.d` 的作用，Flannel、Calico、Cilium 的数据平面差异与选型指标。
+- Flannel 的 VXLAN/host-gw 后端与最小可用验证。
 - Calico 的 IPIP、VXLAN、BGP 三种转发模式，full-mesh 为什么会在大规模集群失效。
 - 用 BGPConfiguration 与 BGPPeer 把 master 改造成 Route Reflector，并关闭 node-to-node mesh。
 - Cilium 的 eBPF、kube-proxy replacement、tunnel/native 路由、Hubble，以及两种插件下 NetworkPolicy 的实现差异。
@@ -39,6 +40,54 @@ CNI 是一个很薄的契约：容器运行时创建 network namespace 之后，
 
 v1.24 起 dockershim 已移除，kubelet 通过 CRI 调用 containerd 或 CRI-O，CNI 配置由运行时读取。仓库 README 的 kubeadm 示例写的是 `v1.29.2`，而 `ansible-k8s-install/install-k8s-*.yaml` 里的变量已经到 `v1.32.8`；本书统一按 v1.31 讲，CNI 接口与这些版本完全兼容，差异只在镜像 tag。
 :::
+
+### Flannel：最简单的 VXLAN 数据平面
+
+Flannel 的目标很单一：给每个节点分配一个 Pod 子网，并让跨节点的 Pod 网段互通。它不实现 NetworkPolicy，也不替代 kube-proxy，因此常被用作教学或小集群的最小 CNI。
+
+```{code-block} yaml
+:caption: kube-flannel.yml（核心片段）
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kube-flannel-cfg
+  namespace: kube-flannel
+data:
+  net-conf.json: |
+    {
+      "Network": "10.244.0.0/16",
+      "Backend": {
+        "Type": "vxlan"
+      }
+    }
+```
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/flannel-io/flannel/master/Documentation/kube-flannel.yml
+kubectl -n kube-flannel get pods -o wide
+kubectl get nodes -o wide
+```
+
+验证跨节点 Pod 网络：
+
+```bash
+kubectl create deploy nettest --image=nginx:1.27 --replicas=2
+kubectl get pods -l app=nettest -o wide
+# 在一个 Pod 中访问另一个节点上的 Pod IP
+kubectl exec -it <pod-a> -- curl -s http://<pod-b-ip>
+```
+
+Flannel 的两种常用后端：
+
+| 后端 | 行为 | 适用 |
+| --- | --- | --- |
+| `vxlan` | UDP 4789 封装，跨子网可通 | 通用、云主机 |
+| `host-gw` | 直接写对端节点路由，无封装 | 同二层网络、性能优先 |
+
+`host-gw` 要求所有节点在同一二层网络，否则下一跳不可达。生产环境选择 Flannel 时，要接受它没有 NetworkPolicy 的事实；需要策略时改用 Calico 或 Cilium。
+
+对应原书第 10 章的 Flannel 部分，以及 `book-repo/chapter2/kube-flannel.yml`。
 
 ### Calico 的三条数据路径
 

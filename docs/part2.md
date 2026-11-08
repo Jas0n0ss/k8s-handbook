@@ -1,6 +1,6 @@
 # 第二部分 · 核心对象
 
-> 集群能启动，不等于你会用 Kubernetes。这一篇拆开 API Server、控制器与 kubelet 的协作方式，再逐个掌握 Pod、工作负载、配置、存储、网络与安全这六类核心对象。
+> 集群能启动，不等于你会用 Kubernetes。这一篇从 API 群组与资源模型开始，拆开控制器与 kubelet 的协作方式，再逐个掌握 Pod、工作负载、StatefulSet、配置、存储、网络与安全。
 
 **LEVEL 02 · 核心 · 建议 2 周**
 
@@ -14,9 +14,10 @@
 ```{rubric} 学完你能
 ```
 
+- 用 API 群组、命名空间、标签与注解组织资源
 - 画出一次 `kubectl apply` 从 API Server 到 kubelet 的完整路径
 - 解释 Pod 生命周期、探针、QoS 与安全上下文
-- 选择正确的 Deployment / StatefulSet / DaemonSet / Job
+- 选择正确的 Deployment / StatefulSet / DaemonSet / Job，并用 StatefulSet 运行 etcd 集群
 - 设计 ConfigMap、Secret 与 PVC 的挂载方式
 - 解释 Service、Endpoints、CoreDNS 与 NetworkPolicy 的关系
 - 用 RBAC 与 Pod Security Standards 做最小权限控制
@@ -31,10 +32,10 @@
 ```{rubric} 学习顺序
 ```
 
-1. **架构与对象模型**：先建立控制器与声明式 API 的整体视角。
-2. **Pod 与工作负载**：从最小单元到控制器，理解副本与发布。
+1. **架构与资源模型**：先建立控制器、API 群组与声明式 API 的整体视角。
+2. **Pod 与工作负载**：从最小单元到控制器，理解副本、发布与有状态集群。
 3. **配置、存储、网络**：按「应用需要什么」的顺序展开。
-4. **认证与安全**：最后收口权限与隔离，避免前面实验留下过宽权限。
+4. **认证与安全**：最后收口权限、准入与隔离，避免前面实验留下过宽权限。
 
 ```{rubric} 本篇章节
 ```
@@ -43,8 +44,10 @@
 :maxdepth: 1
 
 core/index
+core/resources
 core/pod
 core/workloads
+core/statefulset
 core/config
 core/storage
 core/network
