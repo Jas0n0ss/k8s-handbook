@@ -6,8 +6,8 @@ project = "K8s 学习手册"
 author = "Jas0n0ss"
 copyright = f"{date.today().year}, Jas0n0ss · 内容基于 iKubernetes / 马哥教育 learning-k8s 与 Kubernetes_Advanced_Practical_2rd"
 
-version = "1.1"
-release = "1.1.0"
+version = "1.2"
+release = "1.2.0"
 
 language = "zh_CN"
 root_doc = "index"
@@ -36,7 +36,7 @@ myst_fence_as_directive = ["mermaid"]
 
 html_theme = "sphinx_rtd_theme"
 html_theme_options = {
-    "collapse_navigation": True,
+    "collapse_navigation": False,
     "sticky_navigation": True,
     "navigation_depth": 4,
     "includehidden": True,

@@ -88,6 +88,12 @@
 | [平台能力总览](../platform/index) | 组件之间存在依赖顺序 |
 | 各章「进阶挑战」 | 从「照着做」到「真的理解」 |
 
+## 技术栈专题
+
+除了按学习路径组织的正文，本站还按技术域提供了「技术栈专题」：从[技术栈总览](../tech/stack)进入，可分别查看[集群与运行时](../tech/runtime)、[网络与 Service Mesh](../tech/networking)、[存储与数据](../tech/storage)、[交付与 GitOps](../tech/delivery)、[可观测性](../tech/observability)、[安全与策略](../tech/security)、[伸缩与平台工程](../tech/scaling-platform)、[Serverless 与 AI](../tech/serverless-ai)。
+
+这些页面主要解决「选什么、怎么组合、边界在哪」，具体安装步骤仍放在对应的学习路径章节与实战文章中。
+
 ## 《Kubernetes 进阶实战》第 2 版
 
 除 `learning-k8s` 外，本站还整合了《Kubernetes 进阶实战（第 2 版）》的 16 章体系与随书代码。16 章到本站的逐章映射、已有/新增/合并关系见 [原书章节映射](book-map)。

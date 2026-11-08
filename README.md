@@ -1,6 +1,6 @@
 # K8s 学习手册
 
-面向工程师的中文 Kubernetes 学习文档：把 [iKubernetes/learning-k8s](https://github.com/iKubernetes/learning-k8s) 的课程代码与清单，重构为按「篇 → 章 → 节」组织的 Read the Docs 文档。
+面向工程师的中文 Kubernetes 学习文档：把 [iKubernetes/learning-k8s](https://github.com/iKubernetes/learning-k8s) 的课程代码与清单，重构为「学习路径 + 技术栈专题」双导航的 Read the Docs 文档。
 
 - **代码仓库**：https://github.com/Jas0n0ss/k8s-handbook
 - **在线站点**：https://k8s-handbook.pages.dev/
@@ -11,32 +11,54 @@
 
 ## 文档结构
 
-全书按学习深度分为 5 篇、43 章，融合《Kubernetes 进阶实战（第 2 版）》的 16 章体系，每篇有明确的前置条件和学习产出：
+全书按学习深度分为 5 个层级，并增加 9 个技术栈专题；共 55 篇正文、14 个一级栏目，融合《Kubernetes 进阶实战（第 2 版）》的 16 章体系。
 
 | 层级 | 篇 | 章节数 | 内容 |
 | --- | --- | --- | --- |
-| L1 · 入门 | 第一部分 · 基础与集群 | 5 | 系统基础、学习路线、环境、kubeadm 集群、第一个应用 |
+| L1 · 入门 | 第一部分 · 基础与集群 | 6 | 系统基础、学习路线、环境、kubeadm 集群、升级维护、第一个应用 |
 | L2 · 核心 | 第二部分 · 核心对象 | 9 | 架构、资源模型、Pod、工作负载、StatefulSet、配置、存储、网络、安全 |
 | L3 · 平台 | 第三部分 · 平台能力 | 15 | 调度与策略、监控、日志/EFK、CNI、Ingress/Contour、存储/Ceph/Longhorn、证书、备份、扩展、多集群 |
 | L4 · 实战 | 第四部分 · 交付与实战 | 9 | Helm、Kustomize、Jenkins、GitLab、WordPress、微服务、私有云 |
-| L5 · 参考 | 第五部分 · 附录与速查 | 5 | 命令、排错、术语、原书映射、原仓库索引 |
+| L5 · 参考 | 附录与速查 | 5 | 命令、排错、术语、原书映射、原仓库索引 |
 
 层级关系由 Sphinx `toctree` 强制约束：
 
 ```text
 index
-├── part1  第一部分 · 基础与集群
-│   ├── start/index            1.1 学习路线
-│   ├── start/environment      1.2 环境与工具
-│   ├── start/cluster-install  1.3 集群部署
-│   └── start/first-app        1.4 第一个应用
-├── part2  第二部分 · 核心对象
-│   ├── core/index             2.1 架构与对象模型
-│   └── ...
-├── part3  第三部分 · 平台能力
-├── part4  第四部分 · 交付与实战
-└── part5  第五部分 · 附录与速查
+├── part1  1 基础与集群
+│   ├── start/foundation       1.1 系统基础
+│   ├── start/index            1.2 学习路线
+│   ├── start/cluster-install  1.4 集群部署
+│   ├── start/upgrade          1.5 升级与维护
+│   └── start/first-app        1.6 第一个应用
+├── part2  2 核心对象
+├── part3  3 平台能力
+├── part4  4 交付与实战
+├── tech/stack                 5 技术栈总览
+├── tech/runtime               6 集群与运行时
+├── tech/networking            7 网络与 Service Mesh
+├── tech/storage               8 存储与数据
+├── tech/delivery              9 交付与 GitOps
+├── tech/observability        10 可观测性
+├── tech/security             11 安全与策略
+├── tech/scaling-platform     12 伸缩与平台工程
+├── tech/serverless-ai        13 Serverless 与 AI
+└── part5                     14 附录与速查
 ```
+
+技术栈专题与对应深度文章：
+
+| 技术域 | 深度文章 | 入口 |
+| --- | --- | --- |
+| 技术栈总览 | 运行时、网络、存储、交付、观测、安全、伸缩、平台工程、AI 全景 | [tech/stack](docs/tech/stack.md) |
+| 集群与运行时 | 发行版、CRI、强隔离运行时、本地集群 | [tech/runtime](docs/tech/runtime.md) |
+| 网络与 Service Mesh | Gateway API、Istio/Linkerd/Cilium Mesh | [tech/networking](docs/tech/networking.md) |
+| 存储与数据 | CloudNativePG、Strimzi、Redis/ES Operator | [tech/storage](docs/tech/storage.md) |
+| 交付与 GitOps | Argo CD、Flux、Argo Rollouts/Flagger | [tech/delivery](docs/tech/delivery.md) |
+| 可观测性 | OpenTelemetry、Tempo/Jaeger、SLO 告警 | [tech/observability](docs/tech/observability.md) |
+| 安全与策略 | Kyverno、ESO/Vault、Cosign、Falco | [tech/security](docs/tech/security.md) |
+| 伸缩与平台工程 | VPA/KEDA/Karpenter、Crossplane、vCluster | [tech/scaling-platform](docs/tech/scaling-platform.md) |
+| Serverless 与 AI | Knative、KServe、Ray、vLLM | [tech/serverless-ai](docs/tech/serverless-ai.md) |
 
 章节内的 `##` / `###` 会自动编号为 `1.1.1`、`1.1.1.1`，左侧导航与面包屑同步显示层级。
 
