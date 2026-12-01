@@ -13,21 +13,7 @@ kubeadm 是 Kubernetes 官方的集群引导工具，Kubespray、KubeKey 等工�
 
 目标拓扑：3 个控制面（堆叠 etcd）+ N 个工作节点，API Server 前用 kube-vip 提供 VIP `192.168.2.100`。
 
-```mermaid
-flowchart TB
-    VIP[VIP 192.168.2.100:6443<br/>kube-vip] --> CP1 & CP2 & CP3
-    subgraph CP1[cp-1 192.168.2.11]
-        A1[apiserver] --- E1[(etcd)]
-    end
-    subgraph CP2[cp-2 192.168.2.12]
-        A2[apiserver] --- E2[(etcd)]
-    end
-    subgraph CP3[cp-3 192.168.2.13]
-        A3[apiserver] --- E3[(etcd)]
-    end
-    W1[worker-1] --> VIP
-    W2[worker-2] --> VIP
-```
+<ArchifyDiagram name="start-install-kubeadm-m1" title="kubeadm 高可用拓扑：堆叠 etcd + kube-vip" />
 
 ## 1. 准备节点（所有节点）
 

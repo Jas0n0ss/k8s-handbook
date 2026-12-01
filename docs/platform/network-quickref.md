@@ -27,13 +27,7 @@
 
 > Pod 之间通过 Flannel 提供的 Overlay 网络直接通信。Flannel 只负责连通，不实现 NetworkPolicy。
 
-```mermaid
-flowchart LR
-    subgraph Cluster_Network["Cluster Network"]
-        direction LR
-        A[Pod A] --> B[Pod B] --> C[Pod C]
-    end
-```
+<ArchifyDiagram name="platform-network-quickref-m1" title="默认网络：Pod 之间全通" />
 
 - 官方文档: https://github.com/flannel-io/flannel
 - 使用场景: 轻量级集群，简单网络通信，适合学习和小型环境
@@ -45,15 +39,7 @@ kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/
 
 ## 2. Calico
 
-```mermaid
-flowchart TD
-    subgraph Cluster_Network["Cluster Network"]
-        direction LR
-        FE[Pod frontend] -->|Allowed| BE[Pod backend] --> DB[Database Pod]
-        Rogue[Pod rogue] -.->|Blocked| BE
-    end
-    style Rogue fill:#f4cccc,stroke:#333,stroke-width:2px
-```
+<ArchifyDiagram name="platform-network-quickref-m2" title="NetworkPolicy：只放行指定来源" />
 
 > Calico 可以阻止不符合策略的 Pod 访问后端。
 
@@ -116,14 +102,7 @@ spec:
 
 > Cilium 用 eBPF 在内核里完成转发和策略，不需要 Sidecar；L7 策略由每个节点上共享的 Envoy 处理。
 
-```mermaid
-flowchart TD
-    subgraph Node["Node（eBPF 数据面）"]
-        direction LR
-        FE[frontend Pod] -->|eBPF 转发 + 策略| BE[backend Pod] --> DB[Database Pod]
-    end
-    Hubble[Hubble 可观测性] -.-> Node
-```
+<ArchifyDiagram name="platform-network-quickref-m3" title="Cilium：eBPF 数据面" />
 
 - 官方文档: https://docs.cilium.io/
 - 使用场景: 高性能网络、替代 kube-proxy、L3–L7 安全策略、Hubble 流量观测
@@ -170,14 +149,7 @@ Weaveworks 公司已于 2024 年关闭，Weave Net 仓库已归档，不再有�
 
 > Kube-router 一个组件同时提供三件事：BGP 路由打通 Pod 网络、基于 iptables/ipset 的 NetworkPolicy、基于 IPVS 的 Service 代理（可替代 kube-proxy）。
 
-```mermaid
-flowchart TD
-    subgraph Cluster_Network["Cluster Network"]
-        direction LR
-        FE[frontend Pod] --> SVC[Service<br/>IPVS 代理] --> BE[backend Pod] --> DB[Database Pod]
-    end
-    BGP[BGP 路由<br/>节点间 Pod 网段互通] -.-> Cluster_Network
-```
+<ArchifyDiagram name="platform-network-quickref-m4" title="Calico：BGP 路由 + Service" />
 
 - 官方文档: https://www.kube-router.io/
 - 使用场景: 不想要 overlay、希望 Pod 网段直接通过 BGP 路由，同时需要网络策略
@@ -193,13 +165,7 @@ kubectl apply -f https://raw.githubusercontent.com/cloudnativelabs/kube-router/m
 
 > Istio 通过 Ingress Gateway 和代理控制流量。经典模式每个 Pod 注入 Sidecar；Ambient 模式改为节点级 ztunnel，无需 Sidecar。
 
-```mermaid
-flowchart TD
-    subgraph Cluster_Network["Cluster Network（Sidecar 模式）"]
-        direction LR
-        Ingress[Istio Ingress Gateway] --> FE[frontend Pod] --> Envoy1[Sidecar Proxy] --> BE[backend Pod] --> Envoy2[Sidecar Proxy] --> DB[Database Pod]
-    end
-```
+<ArchifyDiagram name="platform-network-quickref-m5" title="Istio Sidecar 模式" />
 
 - 官方文档: https://istio.io/
 - 使用场景: 微服务流量管理、mTLS、可观测性、服务治理
@@ -232,13 +198,7 @@ spec:
 
 > 外部客户端通过入口控制器访问后端 Pod 服务。
 
-```mermaid
-flowchart TD
-    subgraph Cluster_Network["Cluster Network"]
-        direction LR
-        User[External Client] --> Ingress[Traefik / Gateway] --> Service[ClusterIP Service] --> Pod[Backend Pod]
-    end
-```
+<ArchifyDiagram name="platform-network-quickref-m6" title="Ingress / Gateway 七层入口" />
 
 | 方案 | 状态 | 本仓库 |
 | --- | --- | --- |
@@ -272,13 +232,7 @@ spec:
 
 > 外部客户端通过 MetalLB 分配的 LoadBalancer IP 访问集群内服务。
 
-```mermaid
-flowchart TD
-    subgraph Cluster_Network["Cluster Network"]
-        direction LR
-        User[External Client] --> LB[MetalLB LoadBalancer IP] --> Service[LoadBalancer Service] --> Pod[Backend Pod]
-    end
-```
+<ArchifyDiagram name="platform-network-quickref-m7" title="LoadBalancer 四层入口" />
 
 - 官方文档: https://metallb.io/
 - 使用场景: 为裸金属 Kubernetes 提供 LoadBalancer 类型服务，支持 L2 或 BGP

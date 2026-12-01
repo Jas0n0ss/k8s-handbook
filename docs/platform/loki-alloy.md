@@ -6,13 +6,7 @@
 
 与 [apps/prometheus](/platform/prometheus-stack) 的指标监控配套，在同一个 Grafana 里查日志。
 
-```mermaid
-flowchart LR
-    P[Pods 日志] --> A[Grafana Alloy]
-    E[Kubernetes Events] --> A
-    A -->|push| L[Loki 单体模式]
-    L --> G[Grafana]
-```
+<ArchifyDiagram name="platform-loki-alloy-m1" title="Loki + Alloy：集群日志" />
 
 | 文件 | 说明 |
 | --- | --- |

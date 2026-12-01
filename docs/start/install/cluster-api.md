@@ -6,17 +6,7 @@
 
 Cluster API（CAPI）把「集群」本身变成 Kubernetes 资源：在一个**管理集群**里写 `Cluster`、`KubeadmControlPlane`、`MachineDeployment` 等对象，控制器负责在云平台、虚拟化平台或裸金属上创建机器并组成**工作负载集群**。扩容就是改副本数，升级就是改版本号。
 
-```mermaid
-flowchart LR
-    subgraph MGMT[管理集群]
-        CAPI[CAPI 核心控制器]
-        CP[KubeadmControlPlane 控制器]
-        INFRA[Infrastructure Provider<br/>Docker / vSphere / AWS / Proxmox ...]
-    end
-    YAML[Cluster / MachineDeployment YAML] --> MGMT
-    MGMT -->|创建机器并引导| W1[工作负载集群 A]
-    MGMT -->|创建机器并引导| W2[工作负载集群 B]
-```
+<ArchifyDiagram name="start-install-cluster-api-m1" title="Cluster API：用一个管理集群创建多个集群" />
 
 | 文件 | 说明 |
 | --- | --- |

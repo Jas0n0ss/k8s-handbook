@@ -47,20 +47,7 @@ prereq: "链路追踪原理、cert-manager、准入控制"
 
 ### 注入是怎么发生的
 
-```mermaid
-sequenceDiagram
-  participant U as kubectl / Deployment 控制器
-  participant API as API Server
-  participant W as Operator webhook
-  participant K as kubelet
-  U->>API: 创建 Pod（带注解 inject-python）
-  API->>W: AdmissionReview（mutating）
-  W->>W: 查找同 namespace 的 Instrumentation
-  W-->>API: JSONPatch：加 init 容器、emptyDir、环境变量
-  API->>K: 调度修改后的 Pod
-  K->>K: init 容器把埋点库拷到共享卷
-  K->>K: 应用容器启动，PYTHONPATH 指向共享卷
-```
+<ArchifyDiagram name="platform-otel-operator-m1" title="Operator 自动注入的过程" />
 
 对 Python 来说，注入后 Pod 多了这些东西：
 

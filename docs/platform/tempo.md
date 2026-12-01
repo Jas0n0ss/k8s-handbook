@@ -34,17 +34,7 @@ Tempo 的思路是：**trace 主要靠 trace_id 查，而 trace_id 从别处来*
 
 ### 数据流
 
-```mermaid
-flowchart LR
-  APP[frontend / backend<br/>自动埋点] -->|OTLP| COL[otel-collector]
-  COL -->|traces/all 全量| TEMPO[(Tempo)]
-  COL -->|traces/sampled 尾部采样| JAEGER[(Jaeger)]
-  TEMPO -->|metrics-generator<br/>remote write| PROM[(Prometheus)]
-  APP -->|stdout 日志| ALLOY[Alloy] --> LOKI[(Loki)]
-  G[Grafana] --> TEMPO
-  G --> PROM
-  G --> LOKI
-```
+<ArchifyDiagram name="platform-tempo-m1" title="trace、指标、日志三者联动" />
 
 为什么给 Tempo 全量、给 Jaeger 采样？因为 metrics-generator 基于收到的 span 计算请求数、错误数、耗时分布。如果只给它采样后的数据，错误被 100% 保留而正常请求只留 20%，算出来的错误率会虚高好几倍。
 

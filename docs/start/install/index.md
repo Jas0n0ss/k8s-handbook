@@ -19,17 +19,7 @@
 
 ## 怎么选
 
-```mermaid
-flowchart TD
-    Q1{目的?} -->|学习原理| KA[kubeadm]
-    Q1 -->|长期运行| Q2{机器类型?}
-    Q2 -->|树莓派/边缘/资源很少| K3[k3s]
-    Q2 -->|普通服务器/虚拟机| Q3{运维偏好?}
-    Q3 -->|Ansible、可定制| KS[Kubespray]
-    Q3 -->|开箱加固、配合 Rancher| R2[RKE2]
-    Q3 -->|不想管操作系统| TA[Talos]
-    Q1 -->|批量交付很多集群| CA[Cluster API]
-```
+<ArchifyDiagram name="start-install-index-m1" title="选择部署工具" />
 
 建议的学习顺序：先用 kubeadm 手动搭一次（理解证书、etcd、静态 Pod、kubelet 的关系），再用 Kubespray 或 RKE2 做日常环境。
 
