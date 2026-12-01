@@ -16,18 +16,9 @@ kubeadm 是 Kubernetes 官方的集群引导工具，Kubespray、KubeKey 等工�
 ```mermaid
 %% title: kubeadm 高可用拓扑：堆叠 etcd + kube-vip
 flowchart TB
-  w1("worker-1<br/>192.168.2.21"):::external --> vip
-  w2("worker-2<br/>192.168.2.22"):::external --> vip
-  vip("VIP 192.168.2.100:6443<br/>kube-vip"):::messagebus
-  subgraph cps["控制面（每台：apiserver + etcd）"]
-    cp1("cp-1<br/>192.168.2.11"):::security
-    cp2("cp-2<br/>192.168.2.12"):::security
-    cp3("cp-3<br/>192.168.2.13"):::security
-  end
-  vip --> cp1
-  vip --> cp2
-  vip --> cp3
-  cps -. etcd 3 成员 Raft .-> e[("etcd 集群")]:::database
+  w("worker-1 · worker-2"):::external --> vip("VIP 192.168.2.100:6443<br/>kube-vip"):::messagebus
+  vip --> cps("cp-1 · cp-2 · cp-3<br/>192.168.2.11–13<br/>每台 apiserver + etcd"):::security
+  cps -. 3 成员 Raft .-> e[("etcd 集群")]:::database
 ```
 
 部署顺序：

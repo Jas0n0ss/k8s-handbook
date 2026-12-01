@@ -33,12 +33,11 @@ prereq: "Pod、工作负载"
 ```mermaid
 %% title: 卷、PVC、PV 与 StorageClass
 flowchart TB
-  pod("Pod"):::frontend --> vol("volumes"):::backend
-  vol --> tmp("emptyDir · hostPath · nfs<br/>直接声明的卷"):::external
-  vol --> pvc("PVC<br/>存储申请"):::messagebus
+  pod("Pod 的 volumes"):::frontend
+  pod --> tmp("直接卷<br/>emptyDir · hostPath · nfs"):::external
+  pod --> pvc("PVC<br/>存储申请"):::messagebus
   pvc -- 绑定 --> pv[("PV<br/>存储资源")]:::database
-  sc("StorageClass"):::cloud -- 动态创建 --> pv
-  sc --> csi("CSI Driver"):::backend --> disk[("云盘 / 本地盘 / NFS")]:::database
+  sc("StorageClass<br/>经 CSI 按需创建"):::cloud -. 动态创建 .-> pv
 ```
 
 > 图：Pod 通过 volume 使用存储；PVC 是「存储申请」，PV 是「存储资源」。

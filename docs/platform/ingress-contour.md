@@ -53,10 +53,9 @@ Contour 由两部分组成。控制平面是 `projectcontour/contour` Deployment
 ```mermaid
 %% title: Contour：控制面与 Envoy 数据面
 flowchart TB
-  u("客户端"):::external --> e("Envoy<br/>DaemonSet :80 / :443"):::frontend -- HTTP / HTTPS --> s("Service demoapp"):::backend
-  c("contour 控制器"):::security -- "xDS :8001" --> e
-  c -- watch Ingress / HTTPProxy --> a("kube-apiserver"):::security
-  c -- 读取证书 --> k[("Secret")]:::database
+  u("客户端"):::external --> e("Envoy<br/>:80 / :443"):::frontend
+  c("contour 控制器<br/>watch Ingress · 读证书"):::security -- "xDS :8001" --> e
+  e --> s("Service demoapp"):::backend
 ```
 
 仓库里的 `contour.yaml` 是 v1.6.1 的整包清单，CRD 仍是 `apiextensions.k8s.io/v1beta1`，在 v1.31 上 apply 会失败。它适合阅读架构，不要直接用于新集群；安装时用官方 quickstart 或对应版本的 release manifest。

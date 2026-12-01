@@ -50,10 +50,8 @@ Longhorn 把每个节点的本地磁盘切成副本，卷由「一个 engine + N
 ```mermaid
 %% title: Longhorn 卷的组成
 flowchart TB
-  pvc("PVC"):::frontend --> p("CSI provisioner"):::backend --> m("longhorn-manager<br/>DaemonSet"):::backend --> v("Volume CR"):::messagebus --> e("Engine<br/>每卷一个"):::security
-  e -- 同步写 --> r1[("Replica A")]:::database
-  e -- 同步写 --> r2[("Replica B")]:::database
-  e -- 同步写 --> r3[("Replica C")]:::database
+  pvc("PVC → CSI provisioner"):::frontend --> m("longhorn-manager<br/>创建 Volume"):::backend --> e("Engine<br/>每卷一个"):::security
+  e -- 同步写 --> r[("Replica × 3<br/>分布在不同节点")]:::database
   e -. iSCSI 块设备 .-> pod("Pod 所在节点"):::frontend
 ```
 

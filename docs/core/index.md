@@ -57,23 +57,10 @@ flowchart TB
 ```mermaid
 %% title: 控制平面与节点的通信关系
 flowchart TB
-  u("kubectl / API 客户端"):::external
-  subgraph cp["控制平面"]
-    api("kube-apiserver"):::security
-    etcd[("etcd")]:::database
-    sch("kube-scheduler"):::backend
-    cm("controller-manager"):::backend
-  end
-  subgraph nodes["工作节点"]
-    k1("kubelet<br/>node-01"):::backend
-    k2("kubelet<br/>node-02"):::backend
-  end
-  u -- REST --> api
-  api <--> etcd
-  sch -- watch / 绑定 Pod --> api
-  cm -- watch / 更新 status --> api
-  k1 -- watch / 上报状态 --> api
-  k2 -- watch / 上报状态 --> api
+  u("kubectl / API 客户端"):::external --> api("kube-apiserver"):::security
+  ctl("scheduler · controller-manager<br/>watch 并回写结果"):::backend <--> api
+  api <--> etcd[("etcd")]:::database
+  api <--> kl("各节点 kubelet<br/>watch Pod · 上报状态"):::backend
 ```
 
 > 图：所有组件都通过 API Server 通信，组件之间不直接对话。
@@ -115,19 +102,16 @@ kubelet 不直接创建 Pod，它只是「让实际状态靠近 spec」：拉镜
 sequenceDiagram
   autonumber
   participant U as kubectl
-  participant A as API Server
-  participant E as etcd
-  participant C as 控制器
-  participant S as Scheduler
+  participant A as API Server<br/>+ etcd
+  participant C as 控制器<br/>调度器
   participant K as kubelet
   U->>A: 提交 Deployment
-  Note over A,E: 认证 → 授权 → 准入
-  A->>E: 写入对象
+  Note over A: 认证 → 授权 → 准入<br/>写入 etcd
   A-->>U: 201 Created
   C->>A: 创建 ReplicaSet / Pod
-  S->>A: 为 Pod 绑定节点
+  C->>A: 为 Pod 绑定节点
   K->>A: 发现分到本节点的 Pod
-  Note over S,K: 经 CRI 拉镜像、启动容器
+  Note over K: 经 CRI 拉镜像<br/>启动容器
   K-->>A: 更新 Pod status
 ```
 

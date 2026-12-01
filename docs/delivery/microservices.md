@@ -42,14 +42,11 @@ Online Boutique 是 Google 维护的微服务演示项目，服务用 Go、C#、
 %% title: Online Boutique 调用关系
 flowchart TB
   u("用户 / loadgenerator"):::external --> fe("frontend"):::frontend
-  fe --> cat("商品 · 汇率 · 推荐 · 广告"):::backend
-  fe --> co("checkoutservice"):::security
-  fe --> cart("cartservice"):::backend
-  co --> cart
-  co --> pay("payment · shipping · email"):::backend
-  cart --> redis[("redis-cart")]:::database
-  co -. OTLP .-> oc("OTel Collector"):::messagebus --> j[("Jaeger")]:::database
-  fe -. OTLP .-> oc
+  fe --> cat("商品 · 汇率<br/>推荐 · 广告"):::backend
+  fe --> co("checkout<br/>下单编排"):::security
+  co --> svc("cart · payment<br/>shipping · email"):::backend
+  svc --> redis[("redis-cart")]:::database
+  co -. OTLP .-> oc("Collector → Jaeger"):::messagebus
 ```
 
 > 图：请求从入口进入 frontend，再扇出到各后端；checkout 串起购物车、支付、发货、邮件；链路数据经 Collector 汇入 Jaeger。
@@ -97,19 +94,9 @@ Kubernetes 不保证启动顺序，Online Boutique 的做法是：服务启动�
 ```mermaid
 %% title: 链路数据：shop → Collector → Jaeger
 flowchart TB
-  subgraph shop["namespace shop"]
-    fe("frontend"):::frontend
-    co("checkoutservice"):::backend
-    pay("paymentservice"):::backend
-    oc("opentelemetrycollector<br/>:4317"):::messagebus
-  end
-  subgraph tracing["namespace tracing"]
-    j[("jaeger :4317")]:::database --> ui("Jaeger UI :16686"):::frontend
-  end
-  fe --> oc
-  co --> oc
-  pay --> oc
-  oc == "jaeger.tracing.svc:4317" ==> j
+  apps("frontend · checkout · payment<br/>namespace shop"):::frontend --> oc("opentelemetrycollector:4317<br/>namespace shop"):::messagebus
+  oc == "jaeger.tracing.svc:4317" ==> j[("Jaeger<br/>namespace tracing")]:::database
+  j --> ui("Jaeger UI :16686"):::frontend
 ```
 
 ### Kustomize 叠加上游清单

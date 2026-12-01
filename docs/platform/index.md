@@ -38,13 +38,12 @@ prereq: "核心对象、集群部署"
 ```mermaid
 %% title: 平台能力分层
 flowchart TB
-  k("Kubernetes v1.37"):::cloud --> cni("CNI<br/>Calico / Cilium"):::backend
-  cni --> lb("MetalLB"):::messagebus --> ing("Traefik<br/>Ingress / Gateway API"):::frontend --> cm("cert-manager"):::security
-  cni --> ms("metrics-server"):::backend
-  cni --> sc[("StorageClass<br/>local-path / NFS CSI")]:::database
-  sc --> obs("可观测性<br/>Prometheus / Loki / Tempo"):::backend
-  sc --> bk("Velero"):::database
-  k -.-> ka("Karmada 多集群"):::cloud
+  k("Kubernetes + CNI<br/>+ metrics-server"):::cloud
+  k --> net("MetalLB → Traefik<br/>→ cert-manager"):::frontend
+  k --> sc[("StorageClass")]:::database
+  sc --> obs("可观测性<br/>Prometheus · Loki · Tempo"):::backend
+  sc --> bk("Velero 备份"):::database
+  obs ~~~ ka("Karmada 多集群<br/>需要多个集群"):::cloud
 ```
 
 > 图：平台能力的依赖关系。箭头表示「前者是后者的前置条件」，不是数据流。

@@ -5,37 +5,15 @@ Kubernetes 本身只是编排层。真正把一个集群用起来，需要下面
 ```mermaid
 %% title: 运维工具全景
 flowchart TB
-  subgraph dev["开发与交付"]
-    git("Git"):::external
-    ci("CI 构建<br/>BuildKit / Kaniko"):::backend
-    reg[("镜像仓库<br/>Harbor")]:::database
-    go("GitOps<br/>Argo CD"):::cloud
-  end
-  subgraph k8s["Kubernetes 集群"]
-    api("API Server"):::security
-    etcd[("etcd")]:::database
-    kl("kubelet"):::backend
-    cri("containerd"):::backend
-    plug("CNI / CSI"):::cloud
-  end
-  subgraph ops["运维与安全"]
-    obs("可观测性<br/>Prometheus / Loki / Grafana"):::backend
-    sec("安全<br/>Kyverno / Trivy / RBAC"):::security
-    bak("备份<br/>Velero / etcd 快照"):::database
-  end
+  dev("开发与交付<br/>Git · CI · Harbor · Argo CD"):::frontend
   iac("IaC<br/>Terraform / Ansible"):::external
-  git --> ci --> reg
-  git --> go
-  go -- 同步 --> api
-  iac -- 创建集群 --> api
-  api <--> etcd
-  api --> kl
-  kl --> cri
-  kl --> plug
-  reg -. 拉镜像 .-> cri
-  k8s --> obs
-  k8s --> sec
-  k8s --> bak
+  k8s("Kubernetes 集群<br/>API Server · etcd · kubelet"):::security
+  rt("运行时与插件<br/>containerd · CNI · CSI"):::backend
+  ops("运维与安全<br/>监控 · 策略 · 备份"):::cloud
+  dev -- GitOps 同步 --> k8s
+  iac -- 创建集群 --> k8s
+  k8s --> rt
+  k8s --> ops
 ```
 
 ## Linux 与网络基础

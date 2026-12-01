@@ -70,13 +70,10 @@ PrometheusRule 里的 `alert` 规则在 `expr` 为真并持续 `for` 指定时�
 ```mermaid
 %% title: kube-prometheus-stack 数据流
 flowchart TB
-  app("demoapp<br/>/metrics"):::frontend --> sm("ServiceMonitor"):::messagebus
-  sm --> p[("Prometheus")]:::database
-  ksm("kube-state-metrics<br/>对象状态"):::backend --> p
-  ne("node-exporter<br/>节点指标"):::backend --> p
+  src("指标来源<br/>demoapp · kube-state-metrics<br/>node-exporter"):::frontend -- ServiceMonitor 等 --> p[("Prometheus")]:::database
   p -- 告警 --> am("Alertmanager"):::security
   p -- PromQL --> g("Grafana"):::frontend
-  p --> ad("prometheus-adapter"):::backend -- custom.metrics --> hpa("HPA"):::cloud
+  p --> ad("adapter → HPA"):::cloud
 ```
 
 > 图：Prometheus 从各类目标拉取指标，向上供 Grafana 展示、向 Alertmanager 告警、向 adapter 供给 HPA。

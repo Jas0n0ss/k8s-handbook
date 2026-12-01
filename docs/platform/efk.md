@@ -35,14 +35,9 @@ prereq: "Helm 基础、PV/PVC 与日志采集模型"
 ```mermaid
 %% title: EFK 日志链路
 flowchart TB
-  subgraph node["每个节点"]
-    p("Pod stdout / stderr"):::frontend --> f("/var/log/containers"):::external
-    j("journald<br/>kubelet"):::external
-    fb("Fluent Bit<br/>DaemonSet"):::backend
-  end
-  f --> fb
-  j --> fb
-  fb -- "k8s-cluster-* / k8s-node-*" --> co("ES coordinating<br/>:9200"):::security --> da[("ES data 节点")]:::database
+  src("Pod 日志 · kubelet journald"):::frontend --> fb("Fluent Bit<br/>每节点 DaemonSet"):::backend
+  fb -- "k8s-cluster-* / k8s-node-*" --> co("ES coordinating<br/>:9200"):::security
+  co --> da[("ES data 节点")]:::database
   kb("Kibana :5601"):::frontend -- 检索 --> co
 ```
 

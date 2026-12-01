@@ -49,19 +49,10 @@ v1.37 集群里 API Server 与 kubelet 的 tracing 都是 GA 功能，不需要�
 ```mermaid
 %% title: Kubernetes 组件的两条链路
 flowchart TB
-  subgraph cp["控制面节点"]
-    api("kube-apiserver"):::security --> etcd[("etcd")]:::database
-    api --> wh("准入 webhook"):::backend
-    a1("Collector agent<br/>127.0.0.1:4317"):::messagebus
-  end
-  subgraph wk["工作节点"]
-    kl("kubelet"):::backend -- CRI --> ctd("containerd"):::cloud
-    a2("Collector agent<br/>127.0.0.1:4317"):::messagebus
-  end
-  api -.-> a1
-  etcd -.-> a1
-  kl -.-> a2
-  ctd -.-> a2
+  cp("控制面节点<br/>apiserver → etcd · webhook"):::security
+  wk("工作节点<br/>kubelet → containerd"):::backend
+  cp -. OTLP .-> a1("agent<br/>127.0.0.1:4317"):::messagebus
+  wk -. OTLP .-> a2("agent<br/>127.0.0.1:4317"):::messagebus
   a1 --> j[("Jaeger / Tempo")]:::database
   a2 --> j
 ```

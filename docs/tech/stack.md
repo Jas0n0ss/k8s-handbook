@@ -11,15 +11,11 @@ prereq: "无"
 
 ```mermaid
 %% title: Kubernetes 技术栈全景
-flowchart LR
+flowchart TB
   app("应用与平台团队"):::external --> del("交付 / GitOps"):::cloud --> k("Kubernetes API<br/>与控制面"):::security
   pe("平台工程<br/>基础设施 · 门户 · 多集群"):::frontend --> k
-  k --> cri("CRI<br/>容器运行时"):::backend
-  k --> cni("CNI<br/>Pod 网络"):::cloud
-  k --> csi[("CSI<br/>持久存储")]:::database
-  k --> obs("可观测性<br/>指标 · 日志 · 链路"):::backend
-  k --> sec("安全与策略<br/>认证 · 准入 · 供应链"):::security
-  k --> edge("边缘 / Serverless / AI"):::messagebus
+  k --> iface("插件接口<br/>CRI 运行时 · CNI 网络 · CSI 存储"):::backend
+  k --> cap("周边能力<br/>可观测性 · 安全与策略<br/>边缘 / Serverless / AI"):::messagebus
 ```
 
 > 图：Kubernetes 是内核，插件接口是边界，平台工程与交付体系把边界组合成产品。

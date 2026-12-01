@@ -34,14 +34,10 @@ prereq: "Prometheus 监控、日志与 ELK / Loki"
 %% title: 可观测性数据流
 flowchart TB
   a("业务 Pod<br/>OTel SDK"):::frontend -- OTLP --> col("OTel Collector<br/>采样 · 脱敏"):::backend
-  col --> t[("Tempo")]:::database
-  col --> j[("Jaeger")]:::database
-  a -- /metrics --> p[("Prometheus")]:::database
-  a -- stdout + trace_id --> l[("Loki")]:::database
-  t --> g("Grafana"):::frontend
-  j --> g
-  p --> g
-  l --> g
+  a -- "/metrics · stdout" --> pl[("Prometheus · Loki<br/>指标与日志")]:::database
+  col --> tj[("Tempo · Jaeger<br/>链路")]:::database
+  tj --> g("Grafana<br/>用 trace_id 串起三者"):::frontend
+  pl --> g
   g -- 告警 --> am("Alertmanager"):::security
 ```
 
