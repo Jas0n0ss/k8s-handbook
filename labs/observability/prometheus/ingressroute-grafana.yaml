@@ -7,7 +7,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`grafana.k8s.io`)
+    - match: Host(`grafana.home.arpa`)
       kind: Rule
       services:
         - name: prometheus-grafana   # Service 名

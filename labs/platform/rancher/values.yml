@@ -1,9 +1,9 @@
 # Rancher Helm values（chart: rancher-stable/rancher 2.16）
-# 场景：内网，Traefik IngressRoute 暴露 rancher.k8s.io，TLS 在 Traefik 终结或不启用。
+# 场景：内网，Traefik IngressRoute 暴露 rancher.home.arpa，TLS 在 Traefik 终结或不启用。
 # 安装：helm upgrade --install rancher rancher-stable/rancher -n cattle-system --create-namespace -f values.yml
 
 # 必须与 rancher-ingressroute.yaml 中的 Host 一致
-hostname: rancher.k8s.io
+hostname: rancher.home.arpa
 
 # 首次登录的引导密码，部署前修改；登录后 Rancher 会要求设置新密码
 bootstrapPassword: "ChangeMe-rancher"

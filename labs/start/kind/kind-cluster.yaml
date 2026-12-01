@@ -1,0 +1,21 @@
+# kind 本地集群：1 控制面 + 2 工作节点，Pod/Service 网段与手册其他章节一致
+# kind create cluster --config kind-cluster.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: k8s-lab
+networking:
+  podSubnet: 10.244.0.0/16
+  serviceSubnet: 10.96.0.0/12
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0
+    # 把宿主机 80/443 映射给入口控制器，Ingress 实验可以直接用 localhost 访问
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 80
+      - containerPort: 30443
+        hostPort: 443
+  - role: worker
+    image: kindest/node:v1.37.0
+  - role: worker
+    image: kindest/node:v1.37.0

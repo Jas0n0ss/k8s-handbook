@@ -8,14 +8,14 @@ spec:
     - web
   routes:
     # UI + REST API
-    - match: Host(`argocd.k8s.io`)
+    - match: Host(`argocd.home.arpa`)
       kind: Rule
       priority: 10
       services:
         - name: argocd-server
           port: 80
     # gRPC（argocd CLI 不加 --grpc-web 时使用）
-    - match: Host(`argocd.k8s.io`) && Header(`Content-Type`, `application/grpc`)
+    - match: Host(`argocd.home.arpa`) && Header(`Content-Type`, `application/grpc`)
       kind: Rule
       priority: 11
       services:

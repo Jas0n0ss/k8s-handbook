@@ -2,7 +2,7 @@
 
 本仓库按「一台家用 / 实验室裸金属集群从零到可用」的思路组织。下面是每个组件的定位、依赖关系和推荐安装顺序。
 
-> 实验环境约定：节点网段 `192.168.2.0/24`，NFS 服务器 `192.168.2.101`，MetalLB 地址池 `192.168.2.210-250`，内网域名统一用 `*.k8s.io`（写入 `/etc/hosts` 或内网 DNS）。
+> 实验环境约定：节点网段 `192.168.2.0/24`，NFS 服务器 `192.168.2.101`，MetalLB 地址池 `192.168.2.210-250`，内网域名统一用 `*.home.arpa`（RFC 8375 保留给内网，不会与公网域名冲突）（写入 `/etc/hosts` 或内网 DNS）。
 
 ---
 
@@ -125,7 +125,7 @@ flowchart LR
 
 | 组件 | 本仓库内容 |
 | --- | --- |
-| LunaTV | 应用 + Kvrocks 存储、NFS PV/PVC、IngressRoute（`tv.k8s.io`） |
+| LunaTV | 应用 + Kvrocks 存储、NFS PV/PVC、IngressRoute（`tv.home.arpa`） |
 
 ### 示例应用 Samples（上游收录）
 
@@ -142,19 +142,19 @@ flowchart LR
 
 | 域名 | 服务 | 定义位置 |
 | --- | --- | --- |
-| `traefik.k8s.io` | Traefik Dashboard | [network/traefik](/platform/traefik) |
-| `gw.k8s.io` | Gateway API 示例 | [network/gateway-api](/tech/gateway-api-lab) |
-| `nginx.k8s.io` | ingress-nginx 示例（独立 IP `192.168.2.211`） | [network/ingress-nginx](/platform/ingress-nginx-migration) |
-| `argocd.k8s.io` | Argo CD | [gitops/argocd](/tech/argocd-lab) |
-| `rancher.k8s.io` | Rancher | [rancher](/platform/rancher) |
-| `harbor.k8s.io` | Harbor | [apps/harbor](/platform/harbor) |
-| `grafana.k8s.io` | Grafana（指标 + 日志） | [apps/prometheus](/platform/prometheus-stack) |
-| `longhorn.k8s.io` | Longhorn UI | [storage/longhorn](/platform/longhorn) |
-| `tv.k8s.io` | LunaTV | [apps/lunatv](/delivery/lunatv) |
+| `traefik.home.arpa` | Traefik Dashboard | [network/traefik](/platform/traefik) |
+| `gw.home.arpa` | Gateway API 示例 | [network/gateway-api](/tech/gateway-api-lab) |
+| `nginx.home.arpa` | ingress-nginx 示例（独立 IP `192.168.2.211`） | [network/ingress-nginx](/platform/ingress-nginx-migration) |
+| `argocd.home.arpa` | Argo CD | [gitops/argocd](/tech/argocd-lab) |
+| `rancher.home.arpa` | Rancher | [rancher](/platform/rancher) |
+| `harbor.home.arpa` | Harbor | [apps/harbor](/platform/harbor) |
+| `grafana.home.arpa` | Grafana（指标 + 日志） | [apps/prometheus](/platform/prometheus-stack) |
+| `longhorn.home.arpa` | Longhorn UI | [storage/longhorn](/platform/longhorn) |
+| `tv.home.arpa` | LunaTV | [apps/lunatv](/delivery/lunatv) |
 
 ```bash
 # 把所有域名指向 Traefik 的 LoadBalancer IP（示例 192.168.2.210）
-echo "192.168.2.210 traefik.k8s.io gw.k8s.io argocd.k8s.io rancher.k8s.io harbor.k8s.io grafana.k8s.io longhorn.k8s.io tv.k8s.io" | sudo tee -a /etc/hosts
+echo "192.168.2.210 traefik.home.arpa gw.home.arpa argocd.home.arpa rancher.home.arpa harbor.home.arpa grafana.home.arpa longhorn.home.arpa tv.home.arpa" | sudo tee -a /etc/hosts
 ```
 
 ---

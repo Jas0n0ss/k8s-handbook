@@ -1,0 +1,36 @@
+# 单控制面集群的 kubeadm 配置（API v1beta4）
+# 文章：https://k8s-handbook.pages.dev/start/cluster-install
+# 在 cp-1 上执行：sudo kubeadm init --config kubeadm-init.yaml --upload-certs
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  # 多网卡时必须写对：API Server 对外通告的地址
+  advertiseAddress: 192.168.2.11
+  bindPort: 6443
+nodeRegistration:
+  name: cp-1
+  criSocket: unix:///run/containerd/containerd.sock
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+kubernetesVersion: v1.37.3
+clusterName: homelab
+# 控制面统一入口。用域名而不是 IP：现在解析到 cp-1，
+# 以后扩成 3 控制面时改为解析到 VIP，证书和 kubeconfig 都不用重建。
+controlPlaneEndpoint: "k8s-api.home.arpa:6443"
+networking:
+  podSubnet: 10.244.0.0/16
+  serviceSubnet: 10.96.0.0/12
+  dnsDomain: cluster.local
+apiServer:
+  certSANs:
+    - k8s-api.home.arpa
+    - 192.168.2.11
+    - 192.168.2.100
+# 国内网络无法访问 registry.k8s.io 时，取消下一行注释
+# imageRepository: registry.aliyuncs.com/google_containers
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd
+rotateCertificates: true

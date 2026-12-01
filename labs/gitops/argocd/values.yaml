@@ -3,7 +3,7 @@
 
 global:
   # UI 与 CLI 使用的外部域名
-  domain: argocd.k8s.io
+  domain: argocd.home.arpa
 
 configs:
   params:

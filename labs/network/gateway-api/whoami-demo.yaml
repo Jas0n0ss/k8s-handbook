@@ -1,5 +1,5 @@
 # Gateway API 路由示例：路径路由、Header 路由、权重灰度、请求头改写。
-# 访问域名 gw.k8s.io，挂载到 Traefik chart 创建的 Gateway "traefik-gateway"。
+# 访问域名 gw.home.arpa，挂载到 Traefik chart 创建的 Gateway "traefik-gateway"。
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -82,7 +82,7 @@ spec:
       namespace: traefik-system   # Traefik 安装所在的命名空间
       sectionName: web
   hostnames:
-    - gw.k8s.io
+    - gw.home.arpa
   rules:
     # 1. 固定路径到指定版本
     - matches:

@@ -8,7 +8,7 @@ spec:
   entryPoints:
     - web # 监听 HTTP (80端口)
   routes:
-    - match: Host(`rancher.k8s.io`)
+    - match: Host(`rancher.home.arpa`)
       kind: Rule
       services:
         - name: rancher # 请确认此名称与 `kubectl get svc -n cattle-system` 输出一致

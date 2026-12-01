@@ -1,0 +1,8 @@
+# 追加到每台节点的 /etc/hosts（实验环境；生产环境请用 DNS）
+192.168.2.11 cp-1.home.arpa     cp-1
+192.168.2.12 cp-2.home.arpa     cp-2
+192.168.2.13 cp-3.home.arpa     cp-3
+192.168.2.21 worker-1.home.arpa worker-1
+192.168.2.22 worker-2.home.arpa worker-2
+192.168.2.23 worker-3.home.arpa worker-3
+192.168.2.100 k8s-api.home.arpa

@@ -1,7 +1,7 @@
 # ===================================================================
 # Traefik v3 Helm Values — LoadBalancer + Auto TLS (cert-manager)
 # Namespace: kube-system
-# Domain: traefik.k8s.io
+# Domain: traefik.home.arpa
 # ===================================================================
 
 # -------------------------------
@@ -96,7 +96,7 @@ extraObjects:
         secret: dashboard-auth-secret
 
   # 3. Dashboard 证书（由 cert-manager 签发，secret 供下方 ingressRoute.dashboard 使用）
-  #    traefik.k8s.io 不是你拥有的公网域名时 Let's Encrypt 无法签发，
+  #    traefik.home.arpa 不是你拥有的公网域名时 Let's Encrypt 无法签发，
   #    请换成自己的域名，或把 issuerRef 改成私有 CA（见 rancher/private-ca-issuer.yaml）。
   - apiVersion: cert-manager.io/v1
     kind: Certificate
@@ -106,7 +106,7 @@ extraObjects:
     spec:
       secretName: traefik-dashboard-tls
       dnsNames:
-        - traefik.k8s.io
+        - traefik.home.arpa
       issuerRef:
         name: letsencrypt-prod
         kind: ClusterIssuer
@@ -116,7 +116,7 @@ extraObjects:
 ingressRoute:
   dashboard:
     enabled: true
-    matchRule: Host(`traefik.k8s.io`)
+    matchRule: Host(`traefik.home.arpa`)
     entryPoints: ["websecure"]
     middlewares:
       - name: dashboard-auth

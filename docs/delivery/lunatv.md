@@ -4,7 +4,7 @@
 所有 YAML 与脚本位于 [`labs/apps/lunatv/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/apps/lunatv)，文末「本文清单文件」一节有完整内容。
 :::
 
-在集群中部署 LunaTV（镜像 `ghcr.io/moontechlab/lunatv`），使用 Apache Kvrocks 作为存储，数据通过 NFS 持久化，经 Traefik 暴露为 `tv.k8s.io`。
+在集群中部署 LunaTV（镜像 `ghcr.io/moontechlab/lunatv`），使用 Apache Kvrocks 作为存储，数据通过 NFS 持久化，经 Traefik 暴露为 `tv.home.arpa`。
 
 ## 前置条件
 
@@ -33,7 +33,7 @@ kubectl apply -f moontv-core.yml
 kubectl get pod,svc,pvc -n apps
 ```
 
-把 `tv.k8s.io` 指向 Traefik 的 LoadBalancer IP 后，浏览器访问 `http://tv.k8s.io`。
+把 `tv.home.arpa` 指向 Traefik 的 LoadBalancer IP 后，浏览器访问 `http://tv.home.arpa`。
 
 ## 本文清单文件
 
@@ -57,7 +57,7 @@ spec:
     - web
     - websecure
   routes:
-    - match: Host(`tv.k8s.io`)
+    - match: Host(`tv.home.arpa`)
       kind: Rule
       services:
         - name: moontv-core
@@ -241,7 +241,7 @@ spec:
 
 ---
 # ============================================================
-# Traefik IngressRoute (访问 http://tv.k8s.io)
+# Traefik IngressRoute (访问 http://tv.home.arpa)
 # ============================================================
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -252,7 +252,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`tv.k8s.io`)
+    - match: Host(`tv.home.arpa`)
       kind: Rule
       services:
         - name: moontv-core

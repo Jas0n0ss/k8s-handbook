@@ -59,4 +59,4 @@
 - **Git 历史中的密码**：已从当前文件移除，但历史提交仍可查到。请更换所有用过该密码的系统。如需彻底清除，可用 `git filter-repo` 重写历史并强制推送。
 - **私钥文件**：`rancher/rootCA.key`、`network/traefik/tls.key`、`apps/harbor/harbor.key` 仍在仓库中，如果其中任何一个被真实设备信任，应重新生成。
 - **根目录 `cattle-system.json`**：是 Rancher 命名空间的导出快照，与其他内容无关，可以删除。
-- **`*.k8s.io` 域名**：全仓库统一使用，暂未替换。
+- **`*.k8s.io` 域名**：合并进手册时已统一替换为 `*.home.arpa`。

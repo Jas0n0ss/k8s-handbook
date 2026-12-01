@@ -10,7 +10,7 @@
 | --- | --- |
 | `values.yaml` | 存储、保留时间、选择器、Grafana 配置 |
 | `alert-rules.yaml` | 自定义告警：节点 CPU/内存/磁盘、Pod 重启与未就绪 |
-| `ingressroute-grafana.yaml` | Traefik 暴露 `grafana.k8s.io` |
+| `ingressroute-grafana.yaml` | Traefik 暴露 `grafana.home.arpa` |
 
 前置条件：Kubernetes 1.25+、Helm 3、可用的 StorageClass（默认 `nfs-client`，见 [nfs-provisioner](/platform/nfs-provisioner)）。
 
@@ -38,7 +38,7 @@ kubectl -n monitoring get pods
 
 | 组件 | 方式 |
 | --- | --- |
-| Grafana | `http://grafana.k8s.io`，默认账号 `admin` / `prom-operator`，首次登录后修改 |
+| Grafana | `http://grafana.home.arpa`，默认账号 `admin` / `prom-operator`，首次登录后修改 |
 | Prometheus | `kubectl -n monitoring port-forward svc/prometheus-kube-prometheus-prometheus 9090` |
 | Alertmanager | `kubectl -n monitoring port-forward svc/prometheus-kube-prometheus-alertmanager 9093` |
 
@@ -165,7 +165,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`grafana.k8s.io`)
+    - match: Host(`grafana.home.arpa`)
       kind: Rule
       services:
         - name: prometheus-grafana   # Service 名

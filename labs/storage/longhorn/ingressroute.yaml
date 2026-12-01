@@ -29,7 +29,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`longhorn.k8s.io`)
+    - match: Host(`longhorn.home.arpa`)
       kind: Rule
       middlewares:
         - name: longhorn-ui-auth

@@ -17,7 +17,7 @@ ingressRoute:
   dashboard:
     enabled: true
     # ✅ 使用 Host 匹配规则
-    matchRule: 'Host(`traefik.k8s.io`)'
+    matchRule: 'Host(`traefik.home.arpa`)'
     entryPoints:
       - web # 改为使用 HTTP 入口点
     # 挂上下方定义的 BasicAuth 中间件，否则 Dashboard 无需登录即可访问

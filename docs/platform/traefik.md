@@ -8,7 +8,7 @@
 
 | 文件 | 场景 |
 | --- | --- |
-| `values.yaml` | 内网 HTTP：只开 CRD provider（IngressRoute），Dashboard 走 `traefik.k8s.io` + BasicAuth |
+| `values.yaml` | 内网 HTTP：只开 CRD provider（IngressRoute），Dashboard 走 `traefik.home.arpa` + BasicAuth |
 | `tls-values.yml` | HTTPS：开启 Ingress provider，cert-manager 自动签发证书，HTTP-01 质询 |
 | `setup-traefik.sh` | 一键安装 `values.yaml` 版本并写入 hosts |
 | `apps-path.yml` | 按路径路由到 v1/v2/v3（标准 Ingress，需要 Ingress provider） |
@@ -36,11 +36,11 @@ kubectl -n traefik-system get pods,svc
 把 `EXTERNAL-IP`（MetalLB 分配，例如 `192.168.2.210`）写进 hosts 后验证：
 
 ```bash
-echo "192.168.2.210 traefik.k8s.io" | sudo tee -a /etc/hosts
+echo "192.168.2.210 traefik.home.arpa" | sudo tee -a /etc/hosts
 ```
 
 ```bash
-curl -u admin -I http://traefik.k8s.io/dashboard/
+curl -u admin -I http://traefik.home.arpa/dashboard/
 ```
 
 未带账号密码时应返回 `401`，说明 BasicAuth 已生效。
@@ -95,9 +95,9 @@ helm upgrade --install traefik traefik/traefik -n kube-system -f tls-values.yml
 kubectl -n kube-system get certificate traefik-dashboard
 ```
 
-`READY` 为 `True` 后访问 `https://traefik.k8s.io/dashboard/`。
+`READY` 为 `True` 后访问 `https://traefik.home.arpa/dashboard/`。
 
-**关于域名**：Let's Encrypt 只给你能证明拥有的公网域名签发证书，HTTP-01 还要求公网能访问到 80 端口。`k8s.io` 属于 Kubernetes 项目，`traefik.k8s.io` 无法签发。内网环境请改用自己的域名 + DNS-01，或用 [rancher](/platform/rancher) 里的私有 CA ClusterIssuer。
+**关于域名**：Let's Encrypt 只给你能证明拥有的公网域名签发证书，HTTP-01 还要求公网能访问到 80 端口。`home.arpa` 是保留给内网的后缀，`traefik.home.arpa` 无法从 Let's Encrypt 签发。内网环境请改用自己的域名 + DNS-01，或用 [rancher](/platform/rancher) 里的私有 CA ClusterIssuer。
 
 ## 常见问题
 
@@ -573,13 +573,13 @@ spec:
 
 ````bash [setup-traefik.sh]
 #!/bin/bash
-# setup-traefik.sh —— 部署 Traefik 到 traefik-system，域名 traefik.k8s.io
+# setup-traefik.sh —— 部署 Traefik 到 traefik-system，域名 traefik.home.arpa
 # 用法：cd labs/network/traefik && ./setup-traefik.sh
 
 set -euo pipefail
 
 NS="traefik-system"
-DOMAIN="traefik.k8s.io"
+DOMAIN="traefik.home.arpa"
 CERT_SECRET="local-selfsigned-tls"
 DASHBOARD_USER="admin"
 # 密码在 values.yaml 的 dashboard-auth-secret 中设置
@@ -587,12 +587,12 @@ DASHBOARD_USER="admin"
 echo "Preparing namespace: $NS"
 kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f -
 
-echo "Generating TLS certificate for $DOMAIN (and *.k8s.io)"
+echo "Generating TLS certificate for $DOMAIN (and *.home.arpa)"
 openssl req -x509 -nodes -days 365 \
   -newkey rsa:2048 \
   -keyout /tmp/tls.key -out /tmp/tls.crt \
   -subj "/CN=$DOMAIN" \
-  -addext "subjectAltName = DNS:$DOMAIN,DNS:*.k8s.io" >/dev/null 2>&1
+  -addext "subjectAltName = DNS:$DOMAIN,DNS:*.home.arpa" >/dev/null 2>&1
 
 echo "Creating TLS secret: $CERT_SECRET in namespace $NS"
 kubectl create secret tls "$CERT_SECRET" \
@@ -640,7 +640,7 @@ echo "           curl -u $DASHBOARD_USER -I http://$DOMAIN/dashboard/"
 # ===================================================================
 # Traefik v3 Helm Values — LoadBalancer + Auto TLS (cert-manager)
 # Namespace: kube-system
-# Domain: traefik.k8s.io
+# Domain: traefik.home.arpa
 # ===================================================================
 
 # -------------------------------
@@ -735,7 +735,7 @@ extraObjects:
         secret: dashboard-auth-secret
 
   # 3. Dashboard 证书（由 cert-manager 签发，secret 供下方 ingressRoute.dashboard 使用）
-  #    traefik.k8s.io 不是你拥有的公网域名时 Let's Encrypt 无法签发，
+  #    traefik.home.arpa 不是你拥有的公网域名时 Let's Encrypt 无法签发，
   #    请换成自己的域名，或把 issuerRef 改成私有 CA（见 rancher/private-ca-issuer.yaml）。
   - apiVersion: cert-manager.io/v1
     kind: Certificate
@@ -745,7 +745,7 @@ extraObjects:
     spec:
       secretName: traefik-dashboard-tls
       dnsNames:
-        - traefik.k8s.io
+        - traefik.home.arpa
       issuerRef:
         name: letsencrypt-prod
         kind: ClusterIssuer
@@ -755,7 +755,7 @@ extraObjects:
 ingressRoute:
   dashboard:
     enabled: true
-    matchRule: Host(`traefik.k8s.io`)
+    matchRule: Host(`traefik.home.arpa`)
     entryPoints: ["websecure"]
     middlewares:
       - name: dashboard-auth
@@ -812,7 +812,7 @@ ingressRoute:
   dashboard:
     enabled: true
     # ✅ 使用 Host 匹配规则
-    matchRule: 'Host(`traefik.k8s.io`)'
+    matchRule: 'Host(`traefik.home.arpa`)'
     entryPoints:
       - web # 改为使用 HTTP 入口点
     # 挂上下方定义的 BasicAuth 中间件，否则 Dashboard 无需登录即可访问
@@ -941,7 +941,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-  - host: whoami.k8s.io  # 你可以设置为本地域名或实际的域名
+  - host: whoami.home.arpa  # 你可以设置为本地域名或实际的域名
     http:
       paths:
       - path: /

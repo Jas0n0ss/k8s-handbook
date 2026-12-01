@@ -16,7 +16,7 @@ expose:
       httpPort: 80
 
 # 外部访问 URL
-externalURL: https://harbor.k8s.io  
+externalURL: https://harbor.home.arpa  
 
 # 管理员密码 (必须修改!)
 harborAdminPassword: "ChangeMe-harbor"  # 部署前修改；也可用 existingSecretAdminPassword 引用 Secret
@@ -115,7 +115,7 @@ registry:
 proxy:
   httpProxy: ""
   httpsProxy: ""
-  noProxy: "127.0.0.1,localhost,.local,.internal,harbor.k8s.io"
+  noProxy: "127.0.0.1,localhost,.local,.internal,harbor.home.arpa"
   components:
     - core
     - jobservice

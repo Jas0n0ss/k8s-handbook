@@ -4,7 +4,7 @@
 所有 YAML 与脚本位于 [`labs/platform/harbor/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/harbor)，文末「本文清单文件」一节有完整内容。
 :::
 
-私有镜像仓库。Harbor 自带的 nginx 以 ClusterIP 暴露，Traefik 负责 TLS 和域名 `harbor.k8s.io`。
+私有镜像仓库。Harbor 自带的 nginx 以 ClusterIP 暴露，Traefik 负责 TLS 和域名 `harbor.home.arpa`。
 
 | 文件 | 说明 |
 | --- | --- |
@@ -16,7 +16,7 @@
 1. 生成自签证书（带 SAN，新版 Docker/containerd 不再接受只有 CN 的证书）：
 
 ```bash
-openssl req -x509 -nodes -days 3650 -newkey rsa:4096 -keyout harbor.key -out harbor.crt -subj "/CN=harbor.k8s.io" -addext "subjectAltName=DNS:harbor.k8s.io"
+openssl req -x509 -nodes -days 3650 -newkey rsa:4096 -keyout harbor.key -out harbor.crt -subj "/CN=harbor.home.arpa" -addext "subjectAltName=DNS:harbor.home.arpa"
 ```
 
 ```bash
@@ -50,18 +50,18 @@ kubectl -n harbor get pods,svc
 客户端需要信任自签证书。Docker：
 
 ```bash
-sudo mkdir -p /etc/docker/certs.d/harbor.k8s.io && sudo cp harbor.crt /etc/docker/certs.d/harbor.k8s.io/ca.crt
+sudo mkdir -p /etc/docker/certs.d/harbor.home.arpa && sudo cp harbor.crt /etc/docker/certs.d/harbor.home.arpa/ca.crt
 ```
 
 ```bash
-docker login harbor.k8s.io -u admin
+docker login harbor.home.arpa -u admin
 ```
 
 ```bash
-docker tag busybox:1.36 harbor.k8s.io/library/busybox:1.36 && docker push harbor.k8s.io/library/busybox:1.36
+docker tag busybox:1.36 harbor.home.arpa/library/busybox:1.36 && docker push harbor.home.arpa/library/busybox:1.36
 ```
 
-集群节点（containerd）拉取时同样要信任该证书，把 `harbor.crt` 放到 `/etc/containerd/certs.d/harbor.k8s.io/ca.crt`。
+集群节点（containerd）拉取时同样要信任该证书，把 `harbor.crt` 放到 `/etc/containerd/certs.d/harbor.home.arpa/ca.crt`。
 
 ## 说明
 
@@ -95,7 +95,7 @@ spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`harbor.k8s.io`)
+    - match: Host(`harbor.home.arpa`)
       kind: Rule
       services:
         - name: harbor
@@ -123,7 +123,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`harbor.k8s.io`)
+    - match: Host(`harbor.home.arpa`)
       kind: Rule
       middlewares:
         - name: redirect-https
@@ -155,7 +155,7 @@ expose:
       httpPort: 80
 
 # 外部访问 URL
-externalURL: https://harbor.k8s.io  
+externalURL: https://harbor.home.arpa  
 
 # 管理员密码 (必须修改!)
 harborAdminPassword: "ChangeMe-harbor"  # 部署前修改；也可用 existingSecretAdminPassword 引用 Secret
@@ -254,7 +254,7 @@ registry:
 proxy:
   httpProxy: ""
   httpsProxy: ""
-  noProxy: "127.0.0.1,localhost,.local,.internal,harbor.k8s.io"
+  noProxy: "127.0.0.1,localhost,.local,.internal,harbor.home.arpa"
   components:
     - core
     - jobservice

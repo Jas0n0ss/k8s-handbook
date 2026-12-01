@@ -44,7 +44,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-  - host: whoami.k8s.io  # 你可以设置为本地域名或实际的域名
+  - host: whoami.home.arpa  # 你可以设置为本地域名或实际的域名
     http:
       paths:
       - path: /

@@ -9,7 +9,7 @@ Rancher 是多集群管理平台：图形化管理工作负载、导入或创建
 | 文件 | 说明 |
 | --- | --- |
 | `values.yml` | 方式 A 的 Helm values：`tls: external`、单副本、关闭 chart 自带 Ingress |
-| `rancher-ingressroute.yaml` | 方式 A 的 Traefik IngressRoute（`rancher.k8s.io`） |
+| `rancher-ingressroute.yaml` | 方式 A 的 Traefik IngressRoute（`rancher.home.arpa`） |
 | `private-ca-issuer.yaml` | 方式 C 的 cert-manager ClusterIssuer |
 
 前置条件：已安装 Helm 3 和 [Traefik](/platform/traefik)。Rancher 对 Kubernetes 版本有上限要求（2.16 要求 `< 1.38`），安装前查看[支持矩阵](https://www.suse.com/suse-rancher/support-matrix/)。
@@ -36,7 +36,7 @@ kubectl apply -f rancher-ingressroute.yaml
 kubectl -n cattle-system rollout status deploy/rancher
 ```
 
-浏览器打开 `http://rancher.k8s.io`，用 `values.yml` 中的 `bootstrapPassword` 登录。忘记时可以这样取回：
+浏览器打开 `http://rancher.home.arpa`，用 `values.yml` 中的 `bootstrapPassword` 登录。忘记时可以这样取回：
 
 ```bash
 kubectl get secret -n cattle-system bootstrap-secret -o go-template='{{.data.bootstrapPassword|base64decode}}{{"\n"}}'
@@ -140,7 +140,7 @@ helm upgrade --install rancher rancher-stable/rancher -n cattle-system --set hos
 kubectl -n cattle-system get certificate,ingress
 ```
 
-内网域名建议用 RFC 8375 保留的 `home.arpa`。`.local` 是 mDNS 专用后缀，部分系统解析会出问题；`k8s.io` 则是 Kubernetes 项目的真实域名。
+内网域名建议用 RFC 8375 保留的 `home.arpa`。`.local` 是 mDNS 专用后缀，部分系统解析会出问题。
 
 ---
 
@@ -191,7 +191,7 @@ spec:
   entryPoints:
     - web # 监听 HTTP (80端口)
   routes:
-    - match: Host(`rancher.k8s.io`)
+    - match: Host(`rancher.home.arpa`)
       kind: Rule
       services:
         - name: rancher # 请确认此名称与 `kubectl get svc -n cattle-system` 输出一致
@@ -204,11 +204,11 @@ spec:
 
 ````yaml [values.yml]
 # Rancher Helm values（chart: rancher-stable/rancher 2.16）
-# 场景：内网，Traefik IngressRoute 暴露 rancher.k8s.io，TLS 在 Traefik 终结或不启用。
+# 场景：内网，Traefik IngressRoute 暴露 rancher.home.arpa，TLS 在 Traefik 终结或不启用。
 # 安装：helm upgrade --install rancher rancher-stable/rancher -n cattle-system --create-namespace -f values.yml
 
 # 必须与 rancher-ingressroute.yaml 中的 Host 一致
-hostname: rancher.k8s.io
+hostname: rancher.home.arpa
 
 # 首次登录的引导密码，部署前修改；登录后 Rancher 会要求设置新密码
 bootstrapPassword: "ChangeMe-rancher"

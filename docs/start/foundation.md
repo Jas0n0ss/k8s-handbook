@@ -114,29 +114,99 @@ Kubernetes 对网络只提出四条要求：
 
 ## 实验：用 crictl 与 kubectl 观察运行时
 
+**目标**：同一个 Pod，分别从 API 视角（`kubectl`）和节点视角（`crictl`）看一遍，理解 Pod 沙箱、容器和 pause 镜像的关系。
+
+**环境**：任意集群（kind 也可以）。`kubectl` 在管理机上执行，`crictl` 在 Pod 所在的节点上执行（kind 用 `docker exec -it <节点容器> bash` 进入节点）。
+
 ### 1. 找到 CRI 端点
 
+在任一节点上：
+
 ```bash
-sudo crictl info | head -20
-cat /etc/crictl.yaml 2>/dev/null
-sudo cat /var/lib/kubelet/kubeadm-flags.env | tr ' ' '\n' | grep runtime
-# 没有配置文件时显式指定端点
-sudo crictl --runtime-endpoint unix:///run/containerd/containerd.sock ps
+cat /etc/crictl.yaml
 ```
 
-### 2. 从 Pod 反查到容器
+```text
+runtime-endpoint: unix:///run/containerd/containerd.sock
+image-endpoint: unix:///run/containerd/containerd.sock
+```
+
+kubelet 用同一个端点和运行时通信：
+
+```bash
+sudo cat /var/lib/kubelet/kubeadm-flags.env
+```
+
+```text
+KUBELET_KUBEADM_ARGS="--container-runtime-endpoint=unix:///run/containerd/containerd.sock --pod-infra-container-image=..."
+```
+
+```bash
+sudo crictl version
+```
+
+```text
+Version:  0.1.0
+RuntimeName:  containerd
+RuntimeVersion:  v2.4.2
+RuntimeApiVersion:  v1
+```
+
+### 2. 创建一个 Pod，找到它所在的节点
+
+在管理机上：
 
 ```bash
 kubectl run web --image=nginx:1.27 --port=80
-kubectl get pod web -o wide
-
-POD_ID=$(sudo crictl pods -q --name web)
-sudo crictl ps --pod "$POD_ID"
-sudo crictl inspect "$(sudo crictl ps -q --pod "$POD_ID")" \
-  | jq -r '.status.labels["io.kubernetes.pod.name"]'
 ```
 
-最后一条命令会输出 `web`。这说明 `kubectl` 与 `crictl` 看的是同一批对象，只是视角不同：
+```bash
+kubectl get pod web -o wide
+```
+
+```text
+NAME   READY   STATUS    RESTARTS   AGE   IP           NODE
+web    1/1     Running   0          15s   10.244.1.7   worker-1
+```
+
+记下 `NODE` 列，下面的 `crictl` 命令都在这台节点（这里是 worker-1）上执行。
+
+### 3. 从 Pod 反查到沙箱和容器
+
+在 worker-1 上：
+
+```bash
+sudo crictl pods --name web
+```
+
+```text
+POD ID          CREATED          STATE   NAME   NAMESPACE   ATTEMPT   RUNTIME
+3f9c1a2b4d5e6   40 seconds ago   Ready   web    default     0         (default)
+```
+
+```bash
+POD_ID=$(sudo crictl pods -q --name web)
+```
+
+```bash
+sudo crictl ps --pod "$POD_ID"
+```
+
+```text
+CONTAINER       IMAGE          CREATED          STATE     NAME   ATTEMPT   POD ID          POD
+8a7b6c5d4e3f2   nginx:1.27     38 seconds ago   Running   web    0         3f9c1a2b4d5e6   web
+```
+
+CRI 里「Pod」对应一个**沙箱**（`crictl pods`），业务容器挂在沙箱下面（`crictl ps`）。容器上的标签记录了它属于哪个 Kubernetes Pod：
+
+```bash
+sudo crictl inspect "$(sudo crictl ps -q --pod "$POD_ID")" | jq -r '.status.labels["io.kubernetes.pod.name"], .status.labels["io.kubernetes.pod.namespace"]'
+```
+
+```text
+web
+default
+```
 
 | 视角 | 看到的东西 | 适合回答 |
 | --- | --- | --- |
@@ -144,27 +214,84 @@ sudo crictl inspect "$(sudo crictl ps -q --pod "$POD_ID")" \
 | `crictl` | 沙箱、容器、镜像、日志文件 | 拉镜像、CRI 报错、容器是否真的在跑 |
 | `journalctl -u kubelet` | kubelet 与 CRI 的交互日志 | 挂载失败、探针执行、CNI 调用 |
 
-### 3. 检查控制平面健康
+### 4. 看见 pause 容器
+
+沙箱由一个 `pause` 容器承载，它持有 Pod 的网络命名空间，业务容器加入其中，所以同一个 Pod 里的容器共享 IP：
 
 ```bash
-kubectl get --raw '/readyz?verbose'
-kubectl get --raw '/livez?verbose'
-kubectl -n kube-system get pods -o wide
-kubectl -n kube-system logs kube-apiserver-<控制平面节点名> --tail=20
+sudo crictl images | grep -E 'pause|nginx'
 ```
 
-`readyz?verbose` 会逐项列出 etcd、informers、poststarthooks 的状态，是判断「API 慢/不可用」的第一步。
+```text
+docker.io/library/nginx          1.27     5ef79149e0ec8   72.1MB
+registry.k8s.io/pause            3.10.2   873ed75102791   320kB
+```
 
-### 4. 观察一次 Pod 启动
+```bash
+sudo crictl inspectp "$POD_ID" | jq -r '.status.network.ip'
+```
+
+```text
+10.244.1.7
+```
+
+沙箱的 IP 就是 `kubectl get pod -o wide` 中看到的 Pod IP。
+
+### 5. 检查控制平面健康
+
+在管理机上：
+
+```bash
+kubectl get --raw '/readyz?verbose' | tail -4
+```
+
+```text
+[+]poststarthook/apiservice-openapiv3-controller ok
+[+]poststarthook/apiservice-discovery-controller ok
+[+]shutdown ok
+readyz check passed
+```
+
+`readyz?verbose` 逐项列出 etcd、informers、poststarthooks 的状态，是判断「API 慢/不可用」的第一步。控制面组件本身也是 Pod：
+
+```bash
+kubectl -n kube-system get pods -l tier=control-plane -o wide
+```
+
+### 6. 观察一次 Pod 启动的事件
 
 ```bash
 kubectl describe pod web | sed -n '/Events/,$p'
-kubectl get events -A --sort-by=.lastTimestamp | tail -10
-sudo crictl images | grep -E 'pause|nginx'
+```
+
+```text
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  2m    default-scheduler  Successfully assigned default/web to worker-1
+  Normal  Pulling    2m    kubelet            Pulling image "nginx:1.27"
+  Normal  Pulled     2m    kubelet            Successfully pulled image "nginx:1.27" in 4.1s
+  Normal  Created    2m    kubelet            Created container: web
+  Normal  Started    2m    kubelet            Started container web
+```
+
+这五条事件对应 Pod 启动的完整链路：调度器选节点 → kubelet 拉镜像 → 通过 CRI 创建容器 → 启动。哪一步卡住，事件就停在哪一步。
+
+### 7. 清理
+
+```bash
 kubectl delete pod web
 ```
 
-`pause` 镜像就是 Pod 沙箱：它持有网络命名空间，业务容器加入其中，因此同 Pod 内容器共享 IP。
+在 worker-1 上确认沙箱和容器都已移除：
+
+```bash
+sudo crictl pods --name web
+```
+
+```text
+POD ID   CREATED   STATE   NAME   NAMESPACE   ATTEMPT   RUNTIME
+```
 
 ## 验证清单
 

@@ -9,7 +9,7 @@ Longhorn 把每个节点的本地磁盘组成分布式块存储，卷在多个�
 | 文件 | 说明 |
 | --- | --- |
 | `values.yaml` | 2 副本、不设为默认 StorageClass、数据目录 `/var/lib/longhorn` |
-| `ingressroute.yaml` | BasicAuth + IngressRoute 暴露 `longhorn.k8s.io` |
+| `ingressroute.yaml` | BasicAuth + IngressRoute 暴露 `longhorn.home.arpa` |
 | `test-pvc.yaml` | 测试 PVC 和 Pod |
 
 ## 与本仓库其他存储方案对比
@@ -62,7 +62,7 @@ kubectl -n longhorn-system get pods
 kubectl apply -f ingressroute.yaml
 ```
 
-浏览器打开 `http://longhorn.k8s.io`。
+浏览器打开 `http://longhorn.home.arpa`。
 
 ## 验证
 
@@ -127,7 +127,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`longhorn.k8s.io`)
+    - match: Host(`longhorn.home.arpa`)
       kind: Rule
       middlewares:
         - name: longhorn-ui-auth

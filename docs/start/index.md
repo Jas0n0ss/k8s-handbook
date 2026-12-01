@@ -103,43 +103,105 @@ prereq: "Linux 基础、网络基础"
 
 ## 实验拓扑
 
-推荐用 4 台 Ubuntu 22.04 / 24.04 虚拟机（VMware、Proxmox、UTM、OpenStack 均可）：
+推荐用 4 台 Ubuntu 24.04 虚拟机（VMware、Proxmox、UTM 均可）。全手册统一使用这套地址，完整约定见 [实验环境约定](/appendix/lab-environment)：
 
 | 主机 | IP | 角色 | 最低配置 | 建议 |
 | --- | --- | --- | --- | --- |
-| k8s-master01 | 192.168.10.6 | control-plane | 2C / 4G / 40G | 4C / 8G / 60G |
-| k8s-node01 | 192.168.10.11 | worker | 2C / 4G / 40G | 4C / 8G / 80G |
-| k8s-node02 | 192.168.10.12 | worker | 2C / 4G / 40G | 4C / 8G / 80G |
-| k8s-node03 | 192.168.10.13 | worker | 2C / 4G / 40G | 4C / 8G / 80G |
+| cp-1 | 192.168.2.11 | control-plane | 2C / 4G / 40G | 4C / 8G / 60G |
+| worker-1 | 192.168.2.21 | worker | 2C / 4G / 40G | 4C / 8G / 80G |
+| worker-2 | 192.168.2.22 | worker | 2C / 4G / 40G | 4C / 8G / 80G |
+| worker-3 | 192.168.2.23 | worker | 2C / 4G / 40G | 4C / 8G / 80G |
 
 网络规划：
 
-- 节点网段：`192.168.10.0/24`
-- Pod CIDR：`10.244.0.0/16`
-- Service CIDR：`10.96.0.0/12`
-- MetalLB 地址池：与节点同网段的空闲 IP，例如 `192.168.10.51–192.168.10.80`
-- 域名：实验可用 `*.magedu.com`，通过本机 hosts 或内网 DNS 解析
+| 项 | 值 |
+| --- | --- |
+| 节点网段 | `192.168.2.0/24` |
+| Pod CIDR | `10.244.0.0/16` |
+| Service CIDR | `10.96.0.0/12` |
+| API Server 入口 | `k8s-api.home.arpa:6443`（高可用时 VIP `192.168.2.100`） |
+| MetalLB 地址池 | `192.168.2.210`–`192.168.2.250` |
+| 域名 | `*.home.arpa`（RFC 8375 保留给内网），本机 hosts 或内网 DNS 解析 |
 
 ::: warning 不要在生产环境照搬
-
-这是实验拓扑。生产环境至少需要 3 个 control-plane 节点、独立的 etcd 磁盘、带外管理网络和真实的负载均衡 VIP。
+这是实验拓扑。生产环境至少需要 3 个 control-plane 节点、独立的 etcd 磁盘、带外管理网络和真实的负载均衡 VIP，见 [kubeadm 高可用](./install/kubeadm)。
 :::
 
 ## 本地最快路径：kind
 
-如果你只想先体验核心对象，不想开 4 台虚拟机，可以用 kind 在 macOS / Linux 上跑一个单节点集群：
+只想先体验核心对象、不想开虚拟机时，用 kind 在 Docker 里跑一个 3 节点集群。需要 Docker Desktop、OrbStack 或 Linux 上的 Docker。
 
 ```bash
 brew install kind kubectl helm
-kind create cluster --name k8s-lab --image kindest/node:v1.31.0
-kubectl cluster-info --context kind-k8s-lab
+```
+
+仓库里的 [`labs/start/kind/kind-cluster.yaml`](https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/start/kind/kind-cluster.yaml) 创建 1 控制面 + 2 工作节点，网段与本手册一致：
+
+```yaml [kind-cluster.yaml]
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: k8s-lab
+networking:
+  podSubnet: 10.244.0.0/16
+  serviceSubnet: 10.96.0.0/12
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 80
+      - containerPort: 30443
+        hostPort: 443
+  - role: worker
+    image: kindest/node:v1.37.0
+  - role: worker
+    image: kindest/node:v1.37.0
+```
+
+```bash
+kind create cluster --config labs/start/kind/kind-cluster.yaml
+```
+
+```text
+Creating cluster "k8s-lab" ...
+ ✓ Ensuring node image (kindest/node:v1.37.0)
+ ✓ Preparing nodes
+ ✓ Writing configuration
+ ✓ Starting control-plane
+ ✓ Installing CNI
+ ✓ Installing StorageClass
+ ✓ Joining worker nodes
+Set kubectl context to "kind-k8s-lab"
+```
+
+```bash
+kubectl get nodes
+```
+
+```text
+NAME                    STATUS   ROLES           AGE   VERSION
+k8s-lab-control-plane   Ready    control-plane   60s   v1.37.0
+k8s-lab-worker          Ready    <none>          40s   v1.37.0
+k8s-lab-worker2         Ready    <none>          40s   v1.37.0
+```
+
+每个「节点」其实是一个 Docker 容器，可以直接进去用 `crictl` 观察：
+
+```bash
+docker exec -it k8s-lab-worker crictl ps
+```
+
+用完删除：
+
+```bash
+kind delete cluster --name k8s-lab
 ```
 
 kind 的边界：
 
-- 不支持 LoadBalancer 的真实外部 IP（可用 `cloud-provider-kind` 或 NodePort）
-- 存储默认是 `standard`（hostPath），不适合演练 NFS / 快照
-- 节点故障、kubelet 配置、系统内核参数类实验无法真实模拟
+- 没有真实的外部 LoadBalancer IP（可用 `cloud-provider-kind` 或 NodePort）；
+- 存储默认是 `standard`（local-path），不适合演练 NFS、快照；
+- 节点故障、kubelet 配置、内核参数类实验无法真实模拟。
 
 所以：**kind 用来学对象，虚拟机用来学集群**。平台与交付章节建议在虚拟机上完成。
 

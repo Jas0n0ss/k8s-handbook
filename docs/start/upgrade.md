@@ -1,20 +1,20 @@
 ---
 level: "L2 · 核心"
 difficulty: "进阶"
-duration: "70 分钟"
+duration: "90 分钟"
 prereq: "集群部署、etcd 与 PKI 基础"
 ---
 
 # 集群升级、证书与节点维护
 
-> 升级不是「换一个 kubelet 二进制」，而是一次涉及控制平面、etcd、证书、CNI 与入口控制器的协同变更。这一章把 kubeadm 的升级路径、version skew 约束、drain/uncordon 与回滚方案串成一条可演练的流水线，并在三节点集群上完成 v1.30 → v1.31 的实操。
+> 升级不是「换一个 kubelet 二进制」，而是一次涉及控制平面、etcd、证书、CNI 与入口控制器的协同变更。这一章把 kubeadm 的升级路径、version skew 约束、drain/uncordon 与回滚方案串成一条可演练的流水线，并在集群上完成一次 v1.36 → v1.37 的完整实操。
 
 ## 你将学到
 
 - kubeadm 的逐 minor 升级路径与控制平面 → worker 的顺序约束。
 - version skew 的硬性边界，以及为什么不能先升 kubelet。
 - `kubeadm upgrade plan/apply`、`kubeadm upgrade node` 各自改了什么。
-- drain/cordon/uncordon 与 PDB 的配合，证书轮换与 etcd 快照恢复。
+- drain/cordon/uncordon 与 PDB 的配合，证书续期与 etcd 快照恢复。
 - 升级前检查表、验证清单、失败回滚与排错路径。
 
 ## 升级到底改了什么
@@ -23,19 +23,19 @@ kubeadm 管理的集群里，版本不是一个数字，而是一组组件的组
 
 升级的动机通常有三类：跟进安全补丁、使用新特性、以及保持版本仍在社区支持窗口内。Kubernetes 每个 minor 大约支持 14 个月，跨过三个 minor 就会同时失去补丁与文档支持，所以生产集群应把「每年至少两次 minor 升级」写进维护计划，而不是等到 EOL 再一次性跳版。
 
-### version skew 的三条硬约束
+### version skew 的硬约束
 
-Kubernetes 只承诺有限范围内的版本偏差，超出范围的行为没有保证。规划升级时先对照这张表：
+Kubernetes 只承诺有限范围内的版本偏差，超出范围的行为没有保证：
 
 | 组件 | 与 kube-apiserver 的允许偏差 | 说明 |
 | --- | --- | --- |
 | kube-apiserver | 基准 | 集群里版本最高的组件 |
 | controller-manager / scheduler | 不得更新，最多旧 1 个 minor | 新 API 由 apiserver 提供，控制器可以稍旧 |
-| kubelet | 最多旧 3 个 minor，不得更新 | 先升控制平面再升 kubelet 的根因 |
+| kubelet | 不得更新，最多旧 3 个 minor | 先升控制平面再升 kubelet 的根因 |
 | kube-proxy | 与 kubelet 同 minor，最多旧 3 个 minor | 通常随 kubelet 一起换镜像 |
 | kubectl | 新旧各 1 个 minor 以内 | 客户端兼容窗口，超出会报字段错误 |
 
-由此得到两条操作纪律：第一，**控制平面必须先升**，让 apiserver 成为最新版本，旧的 kubelet 仍在支持窗口内；第二，**kubeadm 不能跨 minor**，v1.29 → v1.31 必须经过 v1.30，但同一个 minor 内的 patch 可以自由选择。
+由此得到两条操作纪律：第一，**控制平面必须先升**；第二，**kubeadm 不能跨 minor**，v1.35 → v1.37 必须经过 v1.36，但同一个 minor 内的 patch 可以自由选择。
 
 ### 顺序不能变
 
@@ -43,236 +43,551 @@ Kubernetes 只承诺有限范围内的版本偏差，超出范围的行为没有
 
 > 图：一次 minor 升级的固定顺序。每个 worker 内部又是 drain → 升包 → `kubeadm upgrade node` → uncordon 的循环。
 
-多控制平面集群先升第一个节点，其余控制平面用 `kubeadm upgrade node` 升级；worker 一次只动一台，确保业务副本始终有地方调度。
+多控制平面集群先升第一个节点（`upgrade apply`），其余控制平面用 `kubeadm upgrade node`；worker 一次只动一台，确保业务副本始终有地方调度。
 
-## 升级前的准备
+### 软件源按 minor 划分
 
-### 备份 etcd
+`pkgs.k8s.io` 为每个 minor 提供一个独立仓库（`.../core:/stable:/v1.36/deb/`、`.../v1.37/deb/`）。v1.36 的仓库里**没有** v1.37 的包，所以升级 minor 的第一步是把每台节点的软件源切到目标版本。这是从旧教程照抄命令时最常见的失败原因：`apt-get install kubeadm=1.37.x` 直接报找不到包。
 
-etcd 是集群唯一的事实来源，升级前必须有一份可验证的快照。把备份做成脚本，避免每次手敲参数出错：
+## 实验准备
 
-```bash [etcd-backup.sh]
+| 项 | 要求 |
+| --- | --- |
+| 集群 | kubeadm 部署的 v1.36.x 集群：cp-1 + worker-1、worker-2（按 [集群部署](./cluster-install)，把软件源和 `kubernetesVersion` 换成 v1.36 即可搭出） |
+| 业务 | 部署 [第一个应用](./first-app) 的 demoapp，用来观察升级期间业务是否中断 |
+| 清单 | 仓库 [`labs/start/upgrade/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/start/upgrade)，**复制到每台节点** |
+| 节点系统 | Ubuntu，软件源为 `pkgs.k8s.io` |
+
+| 脚本 | 作用 | 在哪执行 |
+| --- | --- | --- |
+| `etcd-snapshot.sh` | 用 etcd Pod 内的工具做快照，存到 `/var/backups` | 控制面 |
+| `upgrade-node.sh` | 切软件源、升级 kubeadm、`upgrade apply/node`、升级 kubelet/kubectl | 每台节点 |
+| `install-etcdutl.sh` | 安装与集群同版本的 `etcdutl` | 控制面（恢复前） |
+| `restore-etcd.sh` | 停控制面、用快照恢复 etcd、再启动 | 控制面 |
+| `renew-certs.sh` | 不升级版本时单独续期证书 | 控制面 |
+
+确认起点版本：
+
+```bash
+kubectl get nodes
+```
+
+```text
+NAME       STATUS   ROLES           AGE   VERSION
+cp-1       Ready    control-plane   30d   v1.36.5
+worker-1   Ready    <none>          30d   v1.36.5
+worker-2   Ready    <none>          30d   v1.36.5
+```
+
+## 步骤 1 · 升级前检查
+
+### 1.1 备份 etcd
+
+etcd 是集群唯一的事实来源，升级前必须有一份可验证的快照。节点上默认没有 `etcdctl`，脚本借用 etcd 静态 Pod 里的工具：
+
+```bash [etcd-snapshot.sh]
 #!/usr/bin/env bash
 set -euo pipefail
-SNAP="/var/backups/etcd-$(date +%F-%H%M).db"
-sudo mkdir -p /var/backups
-sudo ETCDCTL_API=3 etcdctl \
+
+NODE="$(hostname)"
+POD="etcd-${NODE}"
+NAME="etcd-$(date +%F-%H%M%S).db"
+export KUBECONFIG=/etc/kubernetes/admin.conf
+
+kubectl -n kube-system exec "$POD" -- etcdctl \
   --endpoints=https://127.0.0.1:2379 \
   --cacert=/etc/kubernetes/pki/etcd/ca.crt \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
   --key=/etc/kubernetes/pki/etcd/server.key \
-  snapshot save "$SNAP"
-sudo ETCDCTL_API=3 etcdctl snapshot status "$SNAP" -w table
+  snapshot save "/var/lib/etcd/${NAME}"
+
+kubectl -n kube-system exec "$POD" -- etcdutl snapshot status "/var/lib/etcd/${NAME}" -w table
+
+mkdir -p /var/backups
+mv "/var/lib/etcd/${NAME}" "/var/backups/${NAME}"
+ls -lh "/var/backups/${NAME}"
 ```
 
-`snapshot status` 会输出 hash、revision 与总 key 数；只看到文件生成不算成功，revision 非零才说明快照完整。快照应复制到集群外的对象存储，和集群放在同一块磁盘上的备份在磁盘故障时一起消失。
-
-### 检查证书与升级计划
+快照写到容器内的 `/var/lib/etcd`，这个目录以 hostPath 挂载自节点的同名目录，所以节点上可以直接拿到文件。在 cp-1 上：
 
 ```bash
-sudo kubeadm certs check-expiration
-sudo kubeadm upgrade plan
+sudo ./etcd-snapshot.sh
 ```
 
-第一条列出每张证书的残存时间，重点看 `ca`（默认 10 年）与 apiserver、etcd 证书（默认 1 年）。第二条会打印当前版本、可升级到的 patch/minor、以及「必须手动升级的组件」清单。`kubeadm upgrade plan` 不会检查 CNI 与 Ingress，那部分要靠发布说明。
+```text
+{"level":"info","msg":"saved","path":"/var/lib/etcd/etcd-2026-12-01-100000.db"}
+Snapshot saved at /var/lib/etcd/etcd-2026-12-01-100000.db
++----------+----------+------------+------------+---------+
+|   HASH   | REVISION | TOTAL KEYS | TOTAL SIZE | VERSION |
++----------+----------+------------+------------+---------+
+| 7e1c2a4f |   482113 |       1327 |     6.1 MB |   3.6.0 |
++----------+----------+------------+------------+---------+
+-rw------- 1 root root 6.1M Dec  1 10:00 /var/backups/etcd-2026-12-01-100000.db
+```
 
-::: warning 控制平面升级会短暂中断 API
-
-`kubeadm upgrade apply` 会重建 apiserver、controller-manager、scheduler 的静态 Pod，API 通常抖动 30–60 秒。请从集群外的跳板机执行，并确认控制平面 VIP 后面不止一个健康端点；单控制平面集群只能接受这段停机窗口。
-
-:::
-
-### API 与插件兼容性
-
-升级前扫一遍集群里实际使用的 API 组，确认没有落在下一个版本移除清单里的资源：
+`REVISION` 非零、`TOTAL KEYS` 合理才说明快照完整。把它复制到集群外：
 
 ```bash
-kubectl api-resources --verbs=list --namespaced -o name | sort -u > /tmp/resources.txt
-kubectl get ingress,networkpolicy,poddisruptionbudget -A
-kubectl get --raw '/metrics' | grep apiserver_requested_deprecated_apis
+scp cp-1:/var/backups/etcd-2026-12-01-100000.db ~/k8s-backups/
 ```
 
-第三行依赖 apiserver 的 deprecated API 指标，能直接看出哪些客户端还在调用已废弃的接口。控制器、Operator、CRD 的 conversion webhook 也要一并确认，它们往往比工作负载更晚适配新版本。
+### 1.2 检查证书、节点、工作负载
 
-## 升级前检查表
+```bash
+sudo kubeadm certs check-expiration | head -6
+```
+
+```bash
+kubectl get nodes
+```
+
+```bash
+kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+```
+
+```bash
+kubectl get pdb -A
+```
+
+最后一条列出 PodDisruptionBudget。`ALLOWED DISRUPTIONS` 为 0 的 PDB 会让 `drain` 永远卡住，升级前先扩容副本或调整 PDB。
+
+### 1.3 扫描即将移除的 API
+
+```bash
+kubectl get --raw /metrics | grep apiserver_requested_deprecated_apis
+```
+
+```text
+apiserver_requested_deprecated_apis{group="",removed_release="",resource="...",subresource="",version="v1"} 1
+```
+
+有 `removed_release` 等于目标版本的条目时，先把对应清单改成新 API，再升级。
+
+### 1.4 升级前检查表
 
 | 检查项 | 命令或动作 | 通过标准 |
 | --- | --- | --- |
-| etcd 快照 | `etcdctl snapshot status` | revision 非零，且已复制到集群外 |
+| etcd 快照 | `etcd-snapshot.sh` | REVISION 非零，且已复制到集群外 |
 | 证书有效期 | `kubeadm certs check-expiration` | 剩余时间覆盖升级窗口 |
-| 节点健康 | `kubectl get nodes` | 全部 `Ready`，无长期 `NotReady` |
+| 节点健康 | `kubectl get nodes` | 全部 `Ready` |
 | 工作负载 | `kubectl get pods -A` | 无 CrashLoop / Pending |
-| PDB | `kubectl get pdb -A` | 允许至少一个副本被驱逐 |
-| 版本偏差 | `kubeadm upgrade plan` | 当前版本与目标只差一个 minor |
+| PDB | `kubectl get pdb -A` | 每个 PDB 允许至少一次驱逐 |
+| 废弃 API | `apiserver_requested_deprecated_apis` | 没有在目标版本移除的 API |
 | 插件矩阵 | CNI / Ingress / CSI 发布说明 | 明确声明支持目标 minor |
-| 回滚预案 | 快照 + 旧版本 deb 包 + 演练记录 | 能在测试环境 30 分钟内恢复 |
+| 回滚预案 | 快照 + 旧版本安装包 + 演练记录 | 能在测试环境 30 分钟内恢复 |
 
-## 演练：三节点集群 v1.30 → v1.31
+## 步骤 2 · 升级第一个控制平面
 
-实验环境：`master01`（控制平面 + etcd）、`node01`、`node02`，OS 为 Ubuntu 22.04，包管理使用 Kubernetes 官方 apt 源。所有节点先确认 `kubeadm version -o short` 为 v1.30.x。
-
-### 步骤 1 · 升级第一个控制平面
+升级期间在管理机上持续访问 demoapp，观察业务是否受影响：
 
 ```bash
-sudo apt-mark unhold kubeadm
-sudo apt-get update && sudo apt-get install -y kubeadm='1.31.4-1.1'
-sudo apt-mark hold kubeadm
+kubectl -n demo run watcher --image=curlimages/curl:8.10.1 --restart=Never -- sh -c 'while true; do curl -s --max-time 1 -o /dev/null -w "%{http_code}\n" http://demoapp/ || echo FAIL; sleep 1; done'
+```
 
+```bash
+kubectl -n demo logs watcher -f
+```
+
+### 2.1 切软件源并升级 kubeadm
+
+在 cp-1 上逐条执行（`upgrade-node.sh` 就是把这些命令串起来）：
+
+```bash
+sudo sed -i -E 's#core:/stable:/v1.36/deb#core:/stable:/v1.37/deb#' /etc/apt/sources.list.d/kubernetes.list
+```
+
+```bash
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+```
+
+```bash
+sudo apt-get update
+```
+
+找到目标 patch 对应的包版本：
+
+```bash
+apt-cache madison kubeadm | head -3
+```
+
+```text
+   kubeadm | 1.37.3-1.1 | https://pkgs.k8s.io/core:/stable:/v1.37/deb  Packages
+   kubeadm | 1.37.2-1.1 | https://pkgs.k8s.io/core:/stable:/v1.37/deb  Packages
+   kubeadm | 1.37.1-1.1 | https://pkgs.k8s.io/core:/stable:/v1.37/deb  Packages
+```
+
+```bash
+sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm=1.37.3-1.1 && sudo apt-mark hold kubeadm
+```
+
+```bash
+kubeadm version -o short
+```
+
+```text
+v1.37.3
+```
+
+### 2.2 查看升级计划
+
+```bash
 sudo kubeadm upgrade plan
-sudo kubeadm upgrade apply v1.31.4 --yes
 ```
 
-`upgrade apply` 会依次完成：预检（API 可达、版本偏差、证书、etcd 健康）、拉取新镜像、重建静态 Pod、升级 CoreDNS 与 kube-proxy 的 addon 清单、续签受管证书。输出末尾出现 `SUCCESS! Your cluster was upgraded to "v1.31.4"` 才算控制平面完成。
+```text
+[upgrade/versions] Cluster version: 1.36.5
+[upgrade/versions] kubeadm version: v1.37.3
+[upgrade/versions] Target version: v1.37.3
 
-接着升级本节点的 kubelet 与 kubectl：
+Components that must be upgraded manually after you have upgraded the control plane with 'kubeadm upgrade apply':
+COMPONENT   NODE       CURRENT   TARGET
+kubelet     cp-1       v1.36.5   v1.37.3
+kubelet     worker-1   v1.36.5   v1.37.3
+kubelet     worker-2   v1.36.5   v1.37.3
+
+Upgrade to the latest stable version:
+
+COMPONENT                 NODE      CURRENT    TARGET
+kube-apiserver            cp-1      v1.36.5    v1.37.3
+kube-controller-manager   cp-1      v1.36.5    v1.37.3
+kube-scheduler            cp-1      v1.36.5    v1.37.3
+kube-proxy                          1.36.5     v1.37.3
+CoreDNS                             v1.13.1    v1.14.6
+etcd                      cp-1      3.6.6-0    3.7.0-0
+
+You can now apply the upgrade by executing the following command:
+
+	kubeadm upgrade apply v1.37.3
+```
+
+注意 etcd 也会升级（3.6 → 3.7），这正是升级前必须做快照的原因。
+
+### 2.3 执行升级
 
 ```bash
-sudo apt-mark unhold kubelet kubectl
-sudo apt-get install -y kubelet='1.31.4-1.1' kubectl='1.31.4-1.1'
-sudo apt-mark hold kubelet kubectl
+sudo kubeadm upgrade apply v1.37.3 --yes
+```
+
+```text
+[upgrade/preflight] Running preflight checks
+[upgrade/control-plane] Upgrading your static Pod-hosted control plane to version "v1.37.3"...
+[upgrade/etcd] Upgrading to TLS for etcd
+[upgrade/staticpods] Moved new manifest to "/etc/kubernetes/manifests/etcd.yaml" and backed up old manifest to "/etc/kubernetes/tmp/kubeadm-backup-manifests-.../etcd.yaml"
+[upgrade/staticpods] Waiting for the kubelet to restart the component
+...
+[upgrade/staticpods] Component "kube-apiserver" upgraded successfully!
+[upgrade/staticpods] Component "kube-controller-manager" upgraded successfully!
+[upgrade/staticpods] Component "kube-scheduler" upgraded successfully!
+[upgrade/addons] Applied essential addon: CoreDNS
+[upgrade/addons] Applied essential addon: kube-proxy
+
+[upgrade] SUCCESS! A control plane node of your cluster was upgraded to "v1.37.3".
+```
+
+`upgrade apply` 依次完成：预检（API 可达、版本偏差、etcd 健康）、拉取新镜像、逐个替换静态 Pod 清单（旧清单备份在 `/etc/kubernetes/tmp/`）、升级 CoreDNS 与 kube-proxy、**续期所有控制面证书**。
+
+这段时间 `watcher` 里一直是 `200`：业务流量走的是节点上的 kube-proxy 规则，不经过 API Server。API Server 重启的那几十秒里，`kubectl` 会短暂失败，这是单控制面集群的正常现象。
+
+### 2.4 升级本节点的 kubelet 与 kubectl
+
+```bash
+sudo apt-mark unhold kubelet kubectl && sudo apt-get install -y kubelet=1.37.3-1.1 kubectl=1.37.3-1.1 && sudo apt-mark hold kubelet kubectl
+```
+
+```bash
 sudo systemctl daemon-reload && sudo systemctl restart kubelet
-kubectl get nodes -o wide
-```
-
-此时 `master01` 已是 v1.31.4，两个 worker 仍是 v1.30.x，这是 skew 允许的中间状态，但不应超过一个维护窗口。
-
-### 步骤 2 · 逐台升级 worker
-
-在 `node01` 上先由控制面驱逐业务 Pod，再升级：
-
-```bash
-kubectl drain node01 --ignore-daemonsets --delete-emptydir-data --timeout=180s
-ssh node01
-sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm='1.31.4-1.1'
-sudo kubeadm upgrade node
-sudo apt-mark unhold kubelet kubectl
-sudo apt-get install -y kubelet='1.31.4-1.1' kubectl='1.31.4-1.1'
-sudo systemctl daemon-reload && sudo systemctl restart kubelet
-exit
-kubectl uncordon node01
-```
-
-worker 上的 `kubeadm upgrade node` 不带版本号：它从集群读取 kubelet 配置并写入 `/var/lib/kubelet/config.yaml`，不会碰控制平面。`node02` 重复同一组命令，**不要并行**，否则 PDB 可能同时卡住两台的驱逐。
-
-### 步骤 3 · 收尾验证
-
-```console
-$ kubectl get nodes
-NAME       STATUS   ROLES           AGE    VERSION
-master01   Ready    control-plane   412d   v1.31.4
-node01     Ready    <none>          412d   v1.31.4
-node02     Ready    <none>          412d   v1.31.4
 ```
 
 ```bash
-kubectl -n kube-system get pods
-kubectl -n kube-system get deploy coredns -o jsonpath='{.spec.template.spec.containers[0].image}'
-kubectl -n kube-system get ds kube-proxy -o jsonpath='{.spec.template.spec.containers[0].image}'
-kubectl run dnstest --image=busybox:1.36 --rm -it --restart=Never -- nslookup kubernetes.default
+kubectl get nodes
 ```
 
-CoreDNS 与 kube-proxy 的镜像 tag 应随之变为 v1.31 对应版本；如果它们仍停在旧 tag，说明 addon 被 Helm 或手工清单接管，需要按各自的方式单独升级。
+```text
+NAME       STATUS   ROLES           AGE   VERSION
+cp-1       Ready    control-plane   30d   v1.37.3
+worker-1   Ready    <none>          30d   v1.36.5
+worker-2   Ready    <none>          30d   v1.36.5
+```
+
+控制面新、worker 旧，这是 skew 允许的中间状态，但不应持续超过一个维护窗口。
+
+## 步骤 3 · 逐台升级 worker
+
+### 3.1 驱逐 worker-1 上的业务 Pod
+
+在管理机上：
+
+```bash
+kubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data --timeout=300s
+```
+
+```text
+node/worker-1 cordoned
+Warning: ignoring DaemonSet-managed Pods: kube-system/calico-node-6xk2p, kube-system/kube-proxy-8wqzl
+evicting pod demo/demoapp-6c9f7d8b5c-2xk9p
+pod/demoapp-6c9f7d8b5c-2xk9p evicted
+node/worker-1 drained
+```
+
+`drain` 做两件事：先 `cordon`（标记不可调度），再通过 Eviction API 逐个驱逐 Pod，期间遵守 PDB。被驱逐的 demoapp 会在其他节点重建，`watcher` 应保持 `200`。
+
+```bash
+kubectl get nodes worker-1
+```
+
+```text
+NAME       STATUS                     ROLES    AGE   VERSION
+worker-1   Ready,SchedulingDisabled   <none>   30d   v1.36.5
+```
+
+### 3.2 在 worker-1 上升级
+
+```bash
+sudo ./upgrade-node.sh 1.37.3 node
+```
+
+```text
+== 切换软件源到 v1.37
+包版本：1.37.3-1.1
+== 升级 kubeadm
+v1.37.3
+[upgrade] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+[upgrade] Skipping phase. Not a control plane node.
+[upgrade/kubelet-config] The kubelet configuration for this node was successfully upgraded!
+== 升级 kubelet / kubectl
+完成：Kubernetes v1.37.3
+```
+
+worker 上的 `kubeadm upgrade node` 不带版本号：它从集群读取 kubelet 配置写入 `/var/lib/kubelet/config.yaml`，不会碰控制平面。
+
+### 3.3 恢复调度
+
+```bash
+kubectl uncordon worker-1
+```
+
+```bash
+kubectl get nodes
+```
+
+```text
+NAME       STATUS   ROLES           AGE   VERSION
+cp-1       Ready    control-plane   30d   v1.37.3
+worker-1   Ready    <none>          30d   v1.37.3
+worker-2   Ready    <none>          30d   v1.36.5
+```
+
+对 worker-2 重复 3.1～3.3。**不要并行**升级多台 worker，否则 PDB 可能同时卡住两台的驱逐，业务也可能没有地方调度。
+
+## 步骤 4 · 收尾验证
+
+```bash
+kubectl get nodes
+```
+
+```text
+NAME       STATUS   ROLES           AGE   VERSION
+cp-1       Ready    control-plane   30d   v1.37.3
+worker-1   Ready    <none>          30d   v1.37.3
+worker-2   Ready    <none>          30d   v1.37.3
+```
+
+addon 镜像应随之更新：
+
+```bash
+kubectl -n kube-system get deploy coredns -o jsonpath='{.spec.template.spec.containers[0].image}'; echo
+```
+
+```text
+registry.k8s.io/coredns/coredns:v1.14.6
+```
+
+```bash
+kubectl -n kube-system get ds kube-proxy -o jsonpath='{.spec.template.spec.containers[0].image}'; echo
+```
+
+```text
+registry.k8s.io/kube-proxy:v1.37.3
+```
+
+如果它们仍停在旧版本，说明 addon 被 Helm 或手工清单接管，需要按各自的方式单独升级。证书已被 `upgrade apply` 续期：
+
+```bash
+sudo kubeadm certs check-expiration | sed -n '2,3p'
+```
+
+```text
+admin.conf                 Dec 01, 2027 10:05 UTC   364d            ca                      no
+apiserver                  Dec 01, 2027 10:05 UTC   364d            ca                      no
+```
+
+最后跑一遍 [集群部署](./cluster-install#步骤-5--8-项验收) 中的 8 项验收，并清理观察用的 Pod：
+
+```bash
+kubectl -n demo delete pod watcher
+```
 
 ### 插件兼容性核对
 
-控制平面升级不会替你升级 CNI、Ingress 与 CSI。按这张表逐项确认：
+控制平面升级不会替你升级 CNI、Ingress 与 CSI：
 
 | 组件 | 升级方式 | 检查点 |
 | --- | --- | --- |
-| CoreDNS | `kubeadm upgrade apply` 更新 addon | 是否自建 ConfigMap 覆盖，`ready` 插件是否保留 |
-| kube-proxy | 随 kubeadm 更新 DaemonSet | 是否被 Helm 接管、是否启用了 nftables 模式 |
+| CoreDNS | `kubeadm upgrade apply` 更新 addon | 是否自建 ConfigMap 覆盖 |
+| kube-proxy | 随 kubeadm 更新 DaemonSet | 是否被 Cilium 替代 |
 | CNI | 按 Calico/Cilium 发行版单独升级 | 发布说明中的 Kubernetes 支持矩阵 |
-| Ingress | Helm 或清单单独升级 | ingress-nginx 1.12+ 才声明支持 1.31 |
+| Ingress | Helm 或清单单独升级 | ingress-nginx 已退役，见 [迁移指南](../platform/ingress-nginx-migration) |
 | CSI | 驱动与 sidecar 分开升级 | external-provisioner 与快照 CRD 的兼容表 |
-| 运行时 | containerd / CRI-O 与 k8s minor 对齐 | `crictl version` 与 `kubelet --version` |
+| 运行时 | containerd 与 kubelet 版本对齐 | `crictl version` 与 `kubelet --version` |
 
-CNI 与 Ingress 的选型细节见 [CNI 网络](../platform/cni) 与 [负载均衡与 Ingress](../platform/loadbalancer)。
+## 实验：只续期证书
 
-## 证书轮换与 etcd 恢复
+集群长期不升级时，证书会在一年后过期，届时 `kubectl` 报 `x509: certificate has expired`。在每台控制面上：
 
-### 证书轮换
-
-kubeadm 默认签发 1 年期的叶子证书，`upgrade apply` 会顺带续签。如果集群长期不升级，需要单独轮换：
-
-```bash
-sudo kubeadm certs check-expiration
-sudo kubeadm certs renew all
-sudo kubeadm init phase kubeconfig admin --kubeconfig-dir /etc/kubernetes
-sudo systemctl restart kubelet
+```bash [renew-certs.sh]
+#!/usr/bin/env bash
+set -euo pipefail
+kubeadm certs check-expiration
+# 同时续期 /etc/kubernetes/pki 下的证书和 kubeconfig 文件中内嵌的客户端证书
+kubeadm certs renew all
+# 静态 Pod 不会自动加载新证书：把清单移走再放回，让 kubelet 重建控制面
+mkdir -p /etc/kubernetes/manifests.tmp
+mv /etc/kubernetes/manifests/*.yaml /etc/kubernetes/manifests.tmp/
+sleep 20
+mv /etc/kubernetes/manifests.tmp/*.yaml /etc/kubernetes/manifests/
+rmdir /etc/kubernetes/manifests.tmp
+if [ -n "${SUDO_USER:-}" ]; then
+  cp /etc/kubernetes/admin.conf "/home/${SUDO_USER}/.kube/config"
+  chown "${SUDO_USER}:" "/home/${SUDO_USER}/.kube/config"
+fi
+sleep 40
+kubeadm certs check-expiration
 ```
 
-`renew all` 只重写 `/etc/kubernetes/pki` 下的文件，而 `admin.conf`、`controller-manager.conf`、`scheduler.conf` 内嵌了旧的客户端证书，必须用 `kubeadm init phase kubeconfig` 重新生成，然后重启静态 Pod。kubelet 的客户端证书默认开启轮换（`rotateCertificates: true`），服务端证书需要显式打开 `serverTLSBootstrap` 并手动批准 CSR。
+```bash
+sudo ./renew-certs.sh
+```
 
-### etcd 快照恢复
+`renew all` 会同时更新 `admin.conf`、`controller-manager.conf`、`scheduler.conf` 中内嵌的客户端证书，但正在运行的静态 Pod 不会重新读取证书文件，所以要让 kubelet 重建它们。kubelet 自己的客户端证书由 `rotateCertificates: true` 自动轮换。
 
-单节点 stacked etcd 的恢复流程是「停 etcd → 换数据目录 → restore → 放回静态 Pod 清单」：
+## 实验：用快照恢复 etcd
+
+模拟一次误操作，再用 1.1 的快照恢复。**只在实验集群做。**
+
+**1. 制造事故**：删掉 demo 命名空间。
+
+```bash
+kubectl delete namespace demo
+```
+
+**2. 在 cp-1 上安装与集群同版本的 etcdutl**（恢复时 etcd 已停止，不能再借用 Pod 里的工具；`etcdctl snapshot restore` 也已在 etcd 3.6 中移除）：
+
+```bash
+sudo ./install-etcdutl.sh
+```
+
+```text
+etcdutl version: 3.7.0
+API version: 3.7
+```
+
+**3. 恢复**：
 
 ```bash [restore-etcd.sh]
 #!/usr/bin/env bash
 set -euo pipefail
-SNAP="${1:?usage: restore-etcd.sh <snapshot>}"
-sudo mv /etc/kubernetes/manifests/etcd.yaml /root/etcd.yaml
-sudo mv /var/lib/etcd /var/lib/etcd.broken
-sudo ETCDCTL_API=3 etcdctl snapshot restore "$SNAP" --data-dir /var/lib/etcd
-sudo mv /root/etcd.yaml /etc/kubernetes/manifests/etcd.yaml
+SNAP="${1:?用法: restore-etcd.sh <快照文件>}"
+command -v etcdutl >/dev/null || { echo "先运行 install-etcdutl.sh 安装 etcdutl" >&2; exit 1; }
+
+etcdutl snapshot status "$SNAP" -w table
+
+echo "== 停止控制面静态 Pod"
+mkdir -p /etc/kubernetes/manifests.stopped
+mv /etc/kubernetes/manifests/*.yaml /etc/kubernetes/manifests.stopped/
+for _ in $(seq 1 30); do
+  crictl ps --name 'etcd|kube-apiserver' -q | grep -q . || break
+  sleep 2
+done
+
+echo "== 恢复数据目录"
+mv /var/lib/etcd "/var/lib/etcd.broken.$(date +%s)"
+etcdutl snapshot restore "$SNAP" --data-dir /var/lib/etcd
+
+echo "== 启动控制面"
+mv /etc/kubernetes/manifests.stopped/*.yaml /etc/kubernetes/manifests/
+rmdir /etc/kubernetes/manifests.stopped
 ```
 
-恢复后 etcd 会以快照时刻的状态启动，**快照之后写入的对象全部丢失**。三节点 etcd 不能只恢复一个成员就宣布完成：要么恢复全部成员并重建 quorum，要么恢复一个成员后用 `etcdctl member add` 重新加入其余成员。恢复前先确认 apiserver 已停止写入，否则会制造新的不一致。
+```bash
+sudo ./restore-etcd.sh /var/backups/etcd-2026-12-01-100000.db
+```
+
+**4. 验证**（约 1 分钟后）：
+
+```bash
+kubectl get ns demo && kubectl -n demo get deploy
+```
+
+```text
+NAME   STATUS   AGE
+demo   Active   45m
+NAME      READY   UP-TO-DATE   AVAILABLE   AGE
+demoapp   2/2     2            2           45m
+```
+
+命名空间和应用都回来了。快照之后创建的对象全部丢失，这是 etcd 恢复的固有代价。三节点 etcd 需要在每个成员上用同一份快照恢复并重建集群，步骤见 [etcd 备份与恢复](./etcd-backup) 和 [官方文档](https://etcd.io/docs/latest/op-guide/recovery/)。
 
 ::: warning 回滚不是 downgrade
-
-kubeadm 不支持把控制平面降回旧 minor。真正的回滚只有两条路：用升级前的 etcd 快照恢复并重装旧版本二进制，或者在测试环境验证后重建集群。worker 可以重装旧版 kubelet 包回退，但一旦控制平面已写入新版本数据，降级 etcd 才是唯一一致的选择。
-
+kubeadm 不支持把控制平面降回旧 minor。真正的回滚只有两条路：用升级前的 etcd 快照恢复并重装旧版本软件包，或者重建集群。一旦控制平面已写入新版本数据，用旧快照恢复才是唯一一致的选择。
 :::
 
 ## 升级失败与回滚
 
 | 现象 | 可能原因 | 处理方式 |
 | --- | --- | --- |
+| `apt-get install kubeadm=1.37.x` 找不到包 | 软件源还是旧 minor | 按 2.1 切换软件源 |
 | `upgrade apply` 预检失败 `etcd is not healthy` | etcd 成员异常或磁盘满 | 先修 etcd；`crictl ps` 看静态 Pod，`df -h` 看 `/var/lib/etcd` |
-| 升级后 apiserver 起不来 | 证书过期、`--service-account-issuer` 冲突、静态 Pod 清单被改 | `crictl logs` 看 apiserver；`kubeadm certs check-expiration` |
-| kubelet `CrashLoop`，日志报 cgroup driver 不一致 | containerd 与 kubelet 配置不一致 | 统一为 `systemd`，改 `/var/lib/kubelet/config.yaml` 后重启 |
+| 升级后 apiserver 起不来 | 证书过期、静态 Pod 清单被改 | `crictl logs` 看 apiserver；旧清单在 `/etc/kubernetes/tmp/` |
+| kubelet `CrashLoop`，日志报 cgroup driver 不一致 | containerd 与 kubelet 配置不一致 | 统一为 `systemd` |
 | `drain` 卡住，报 PDB 阻止驱逐 | 副本数不足或 PDB `minAvailable` 过高 | 先扩容副本或临时放宽 PDB，记录变更 |
-| worker 升级后 `NotReady`，CNI Pod 异常 | CNI 版本不兼容新 kubelet | 升级 CNI；`crictl logs` 看 sandbox 创建失败原因 |
-| Ingress 返回 404 / 503 | 控制器版本过旧，或 Endpoints 尚未收敛 | 升级 ingress-nginx；观察 `kubectl get endpoints` |
-| `kubectl` 报 `no matches for kind` | 客户端与 apiserver 版本偏差超 1 个 minor | 升级 kubectl 到 `apiserver ±1` 范围 |
-| 升级后 CoreDNS `CrashLoop` | 自定义 Corefile 与新版 CoreDNS 插件不兼容 | 回退 ConfigMap，按新版语法修正后滚动重启 |
+| worker 升级后 `NotReady` | CNI 版本不兼容新 kubelet | 升级 CNI；`crictl logs` 看 sandbox 创建失败原因 |
+| `kubectl` 报 `no matches for kind` | 客户端与 apiserver 版本偏差超 1 个 minor | 升级 kubectl |
+| 升级后 CoreDNS `CrashLoop` | 自定义 Corefile 与新版插件不兼容 | 回退 ConfigMap，按新版语法修正后滚动重启 |
 
-回滚的决策点要提前定：如果 30 分钟内无法让控制平面恢复 Ready，直接走快照恢复，而不是继续在故障集群上试命令。恢复完成后先验证 `kubectl get nodes`、etcd `endpoint health` 与关键 Namespace 的对象数量，再恢复业务流量。
+回滚的决策点要提前定：如果 30 分钟内无法让控制平面恢复 Ready，直接走快照恢复，而不是继续在故障集群上试命令。
 
 ## 验证清单
 
-- [ ] 三个节点 `VERSION` 均为目标版本，`STATUS` 全 `Ready`。
+- [ ] 所有节点 `VERSION` 均为目标版本，`STATUS` 全 `Ready`。
 - [ ] `kubectl -n kube-system get pods` 无非 Running 的静态 Pod 与 addon。
 - [ ] CoreDNS 能解析 `kubernetes.default`，跨节点 Pod 互通。
-- [ ] Ingress 入口返回预期状态码，证书链有效。
+- [ ] 入口返回预期状态码，证书链有效。
 - [ ] `kubeadm certs check-expiration` 中所有证书剩余时间大于 30 天。
-- [ ] etcd `endpoint health` 为 healthy，快照可 restore 到测试目录。
+- [ ] etcd `endpoint health` 为 healthy，升级后的新快照已保存。
 - [ ] 关键 Deployment 副本数恢复，PDB 不再阻止驱逐。
-- [ ] 监控里 apiserver 5xx、etcd leader change、节点 NotReady 无异常抬升。
 
 ## 常见问题与排错
 
-| 问题 | 排查入口 |
+| 问题 | 回答 |
 | --- | --- |
-| 升级顺序能不能反过来？ | 不能。先升 kubelet 会违反「kubelet 不得新于 apiserver」，API 会拒绝注册或行为未定义 |
-| 能不能跳过 v1.30 直接到 v1.31？ | 不能。kubeadm 只支持逐 minor；跨版需要多次 apply |
-| 控制平面节点要不要 drain？ | 第一个控制平面通常直接 apply，接受 API 抖动；其余控制平面先 drain 再 `kubeadm upgrade node` |
-| 升级后旧镜像能删吗？ | 确认回滚窗口结束后，用 `crictl rmi --prune` 清理未使用镜像，保留一份旧版本 deb 包 |
-| 托管集群也要做这些吗？ | 控制平面由云厂商升级，节点池升级仍需 drain、PDB 与插件兼容检查，命令换成各云的 CLI |
+| 升级顺序能不能反过来？ | 不能。kubelet 不得新于 apiserver |
+| 能不能跳过一个 minor？ | 不能。kubeadm 只支持逐 minor；跨版需要多次 apply |
+| 控制平面节点要不要 drain？ | 单控制面集群通常直接 apply；多控制面时其余控制面先 drain 再 `upgrade node` |
+| 升级后旧镜像能删吗？ | 回滚窗口结束后，用 `crictl rmi --prune` 清理未使用镜像 |
+| 托管集群也要做这些吗？ | 控制平面由云厂商升级，节点池升级仍需 drain、PDB 与插件兼容检查 |
 
 ## 进阶挑战
 
-1. 在测试集群故意把 worker 的 kubelet 升到比 apiserver 新一个 minor，记录 `kubectl get nodes` 与 kubelet 日志的表现，再按正确顺序修复。
-2. 用 `kubeadm upgrade apply --dry-run` 观察预检项，给每一项写一条对应的自动化检查命令。
-3. 把 etcd 快照恢复演练做成 CronJob 之外的 runbook：在独立目录 restore 一份快照，用 `etcdutl snapshot status` 校验后删除。
-4. 关闭一个节点的 kubelet 证书自动轮换，手动走完 CSR 申请与批准流程，比较两种方式的运维成本。
+1. 用 `kubeadm upgrade apply v1.37.3 --dry-run` 观察预检项，给每一项写一条对应的自动化检查命令。
+2. 给 demoapp 加一个 `minAvailable: 2` 的 PDB，副本数保持 2，再 drain 一个节点，观察并解决卡住的问题。
+3. 在独立目录恢复一份快照（`etcdutl snapshot restore --data-dir /tmp/etcd-test`），校验后删除，把它做成每周的备份验证任务。
+4. 在 3 控制面集群（见 [kubeadm 高可用](./install/kubeadm)）上完成一次升级，记录第二、三台控制面与第一台的差异。
 
 ## 小结
 
-- 升级的主线是「控制平面先行、worker 逐台、插件单独跟进」，version skew 决定了这个顺序不能随意调整。
-- `upgrade plan` 负责告诉你目标版本与手动项，`upgrade apply` 负责控制平面，`upgrade node` 负责其余节点，三者不要混用。
-- 回滚的底气来自可验证的 etcd 快照与旧版本安装包，而不是 `kubeadm` 的降级参数——它并不存在。
+- 升级的主线是「切软件源 → 控制平面先行 → worker 逐台 → 插件单独跟进」，version skew 决定了这个顺序。
+- `upgrade plan` 告诉你目标与手动项，`upgrade apply` 负责第一台控制面，`upgrade node` 负责其余节点。
+- etcd 快照用 Pod 里的 `etcdctl` 做、用 `etcdutl` 恢复；回滚的底气来自可验证的快照。
 
 ## 延伸阅读
 
@@ -280,4 +595,4 @@ kubeadm 不支持把控制平面降回旧 minor。真正的回滚只有两条路
 - [Kubernetes 版本偏差策略](https://kubernetes.io/releases/version-skew-policy/)
 - [etcd 灾难恢复](https://etcd.io/docs/latest/op-guide/recovery/)
 - [kubeadm 证书管理](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/)
-- 相关章节：[集群部署](cluster-install)、[CNI 网络](../platform/cni)、[证书管理](../platform/cert-manager)、[备份与恢复](../platform/backup)、[发行版、CRI 与本地集群](../tech/runtime-cri)
+- 相关章节：[集群部署](./cluster-install)、[etcd 备份与恢复](./etcd-backup)、[CNI 网络](../platform/cni)、[备份与恢复](../platform/backup)

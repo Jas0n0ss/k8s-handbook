@@ -53,18 +53,18 @@ kubectl -n gateway-demo get httproute whoami -o jsonpath='{.status.parents[0].co
 
 ## 验证
 
-把 `gw.k8s.io` 指向 Traefik 的 LoadBalancer IP 后：
+把 `gw.home.arpa` 指向 Traefik 的 LoadBalancer IP 后：
 
 ```bash
-curl -s http://gw.k8s.io/v1 | grep Name
+curl -s http://gw.home.arpa/v1 | grep Name
 ```
 
 ```bash
-curl -s -H 'X-Canary: true' http://gw.k8s.io/ | grep Name
+curl -s -H 'X-Canary: true' http://gw.home.arpa/ | grep Name
 ```
 
 ```bash
-for i in $(seq 1 20); do curl -s http://gw.k8s.io/ | grep Name; done | sort | uniq -c
+for i in $(seq 1 20); do curl -s http://gw.home.arpa/ | grep Name; done | sort | uniq -c
 ```
 
 最后一条大约 18:2 的比例分布在 v1 和 v2 上。
@@ -121,7 +121,7 @@ gatewayClass:
 
 ````yaml [whoami-demo.yaml]
 # Gateway API 路由示例：路径路由、Header 路由、权重灰度、请求头改写。
-# 访问域名 gw.k8s.io，挂载到 Traefik chart 创建的 Gateway "traefik-gateway"。
+# 访问域名 gw.home.arpa，挂载到 Traefik chart 创建的 Gateway "traefik-gateway"。
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -204,7 +204,7 @@ spec:
       namespace: traefik-system   # Traefik 安装所在的命名空间
       sectionName: web
   hostnames:
-    - gw.k8s.io
+    - gw.home.arpa
   rules:
     # 1. 固定路径到指定版本
     - matches:

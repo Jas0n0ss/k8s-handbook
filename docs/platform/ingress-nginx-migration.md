@@ -28,7 +28,7 @@ kubectl apply -f demo-ingress.yaml
 ```
 
 ```bash
-curl -s -H 'Host: nginx.k8s.io' http://192.168.2.211/api/hello | grep -E 'GET|Host'
+curl -s -H 'Host: nginx.home.arpa' http://192.168.2.211/api/hello | grep -E 'GET|Host'
 ```
 
 后端收到的路径应为 `/hello`。
@@ -132,7 +132,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: nginx.k8s.io
+    - host: nginx.home.arpa
       http:
         paths:
           - path: /api(/|$)(.*)

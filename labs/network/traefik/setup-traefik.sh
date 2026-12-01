@@ -1,11 +1,11 @@
 #!/bin/bash
-# setup-traefik.sh —— 部署 Traefik 到 traefik-system，域名 traefik.k8s.io
+# setup-traefik.sh —— 部署 Traefik 到 traefik-system，域名 traefik.home.arpa
 # 用法：cd labs/network/traefik && ./setup-traefik.sh
 
 set -euo pipefail
 
 NS="traefik-system"
-DOMAIN="traefik.k8s.io"
+DOMAIN="traefik.home.arpa"
 CERT_SECRET="local-selfsigned-tls"
 DASHBOARD_USER="admin"
 # 密码在 values.yaml 的 dashboard-auth-secret 中设置
@@ -13,12 +13,12 @@ DASHBOARD_USER="admin"
 echo "Preparing namespace: $NS"
 kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f -
 
-echo "Generating TLS certificate for $DOMAIN (and *.k8s.io)"
+echo "Generating TLS certificate for $DOMAIN (and *.home.arpa)"
 openssl req -x509 -nodes -days 365 \
   -newkey rsa:2048 \
   -keyout /tmp/tls.key -out /tmp/tls.crt \
   -subj "/CN=$DOMAIN" \
-  -addext "subjectAltName = DNS:$DOMAIN,DNS:*.k8s.io" >/dev/null 2>&1
+  -addext "subjectAltName = DNS:$DOMAIN,DNS:*.home.arpa" >/dev/null 2>&1
 
 echo "Creating TLS secret: $CERT_SECRET in namespace $NS"
 kubectl create secret tls "$CERT_SECRET" \

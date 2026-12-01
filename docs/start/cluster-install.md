@@ -1,349 +1,677 @@
 ---
 level: "L1 · 入门"
 difficulty: "入门"
-duration: "40 分钟"
+duration: "60 分钟"
 prereq: "环境与工具"
 ---
 
 # 集群部署
 
-> 这一章把「装集群」拆成可验证的四步：装包、初始化控制平面、安装 CNI、加入工作节点。仓库提供了 Ansible 版本，我们也给出等价的手工命令，方便你理解每一步到底改了什么。
+> 这一章用 kubeadm 搭一个「1 控制面 + 3 工作节点」的集群，拆成可验证的五步：初始化控制面、配置 kubectl、安装 CNI、加入工作节点、逐项验收。每一步都给出命令、预期输出和这一步在节点上改了什么。
 
 ## 你将学到
 
-- 仓库 `ansible-k8s-install` 的完整使用流程
-- kubeadm 初始化时每个关键参数的作用
-- Flannel / Calico / Cilium 三种 CNI 的安装差异
-- 初始化后必须完成的 8 项验收
-- 集群重置与常见初始化失败的排查
+- 用配置文件（而不是一长串参数）初始化控制面，以及每个字段的含义
+- `kubeadm init` 的各个阶段分别做了什么
+- Calico、Cilium、Flannel 三种 CNI 的安装方式，以及 Pod CIDR 为什么必须一致
+- 加入工作节点，token 过期后怎么办
+- 部署完成后的 8 项验收和一键重置
 
 ## 部署方式
 
-| 方式 | 适合 | 优点 | 代价 |
-| --- | --- | --- | --- |
-| Ansible playbook | 重复搭建、多节点 | 一条命令完成 | 需要理解 inventory |
-| 手工 kubeadm | 第一次学习、排错 | 每一步可见 | 命令较多 |
-| kind / minikube | 本地体验 | 最快 | 无法模拟真实节点 |
-
-本章先讲 Ansible，再给出手工对照。两种方式不要混用：Ansible 会执行 `kubeadm reset -f`，把已有集群清掉。
-
-## 方式一：Ansible 一键部署
-
-### 1. 准备控制机
-
-在 master01 或一台能 SSH 到所有节点的机器上：
-
-```bash
-sudo apt-get update
-sudo apt-get install -y git ansible
-git clone https://github.com/iKubernetes/learning-k8s.git
-cd learning-k8s/ansible-k8s-install
-```
-
-确认控制机能免密 SSH 到四台节点：
-
-```bash
-for ip in 192.168.10.6 192.168.10.11 192.168.10.12 192.168.10.13; do
-  ssh -o BatchMode=yes "$ip" 'hostname' || echo "FAILED: $ip"
-done
-```
-
-### 2. 修改节点地址
-
-编辑 `cluster-install.sh` 顶部的四个变量：
-
-```bash
-MASTER_IP='192.168.10.6'
-NODE_01_IP='192.168.10.11'
-NODE_02_IP='192.168.10.12'
-NODE_03_IP='192.168.10.13'
-```
-
-::: warning 脚本会追加 inventory
-
-`cluster-install.sh` 使用 `cat >> /etc/ansible/hosts` 追加主机记录。重复执行会产生重复条目。第二次执行前，先清理 `/etc/ansible/hosts` 中旧的 `[master]` / `[nodes]` 段。
-:::
-
-### 3. 安装基础组件
-
-```bash
-chmod +x cluster-install.sh
-./cluster-install.sh
-```
-
-这一步会：
-
-1. 安装 Ansible；
-2. 生成 `/etc/ansible/hosts`；
-3. 执行 `install-kubeadm.yaml`，在所有节点安装 containerd、kubeadm、kubelet、kubectl，并完成系统预配置。
-
-执行完后先不要急着初始化，检查一遍：
-
-```bash
-ansible all -m shell -a 'kubeadm version -o short; systemctl is-active containerd'
-```
-
-预期每台节点都输出版本号与 `active`。
-
-### 4. 初始化控制平面并安装 CNI
-
-仓库为三种 CNI 各准备了一个 playbook，**只选一个执行**：
-
-#### Flannel
-
-```bash
-ansible-playbook install-k8s-flannel.yaml
-```
-
-默认使用 VXLAN 隧道；可在 playbook 的 `vars` 中调整：
-
-```yaml
-k8s_version: "v1.31.0"
-pod_cidr: "10.244.0.0/16"
-service_cidr: "10.96.0.0/12"
-mode: "tunneling"          # tunneling / routing
-tunnel_protocol: "vxlan"
-vxlan_directrouting: "false"
-image_repo: "registry.aliyuncs.com/google_containers"
-```
-
-#### Calico
-
-```bash
-ansible-playbook install-k8s-calico.yaml
-```
-
-Calico 支持三种组合：
-
-| mode | tunnel_protocol | 效果 |
+| 方式 | 适合 | 本手册 |
 | --- | --- | --- |
-| tunneling | VXLAN | VXLAN 隧道，通用性最好 |
-| tunneling | IPIP | IPIP 隧道，部分云网络更友好 |
-| routing | IPIP | BGP 路由 + 跨子网 IPIP |
+| 手工 kubeadm（本章） | 第一次学习、排错 | 本章 |
+| kubeadm 高可用（3 控制面 + VIP） | 长期使用的实验或生产环境 | [kubeadm 高可用](./install/kubeadm) |
+| Ansible / Kubespray | 重复搭建、多节点 | [Kubespray](./install/kubespray) |
+| RKE2 / k3s / Talos | 发行版方式，内置更多运维能力 | [部署工具对比](./install/) |
+| kind | 本地体验 | [学习路线](./index#本地最快路径kind) |
 
-关键变量：
+第一次建议手工做一遍。理解了 kubeadm 的每一步，其他工具都只是把这些步骤自动化。
 
-```yaml
-k8s_version: "v1.31.0"
-pod_cidr: "10.244.0.0/16"
-pod_cidr_block_size: "24"
-service_cidr: "10.96.0.0/12"
-mode: "tunneling"
-tunnel_protocol: "IPIP"
-image_repo: "registry.aliyuncs.com/google_containers"
-```
+## 实验准备
 
-#### Cilium
+| 项 | 要求 |
+| --- | --- |
+| 节点 | cp-1（192.168.2.11）、worker-1～3（192.168.2.21～23），规划见 [环境与工具](./environment#节点规划) |
+| 节点状态 | 每台都完成 [环境与工具](./environment) 并且 `preflight.sh` 全部通过 |
+| 解析 | 每台节点的 `/etc/hosts` 中 `k8s-api.home.arpa` 指向 cp-1（192.168.2.11） |
+| 清单 | 仓库 [`labs/start/cluster-install/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/start/cluster-install) |
 
-```bash
-ansible-playbook install-k8s-cilium.yaml
-```
-
-Cilium 默认使用 VXLAN，并可替换 kube-proxy。若使用 kube-proxy replacement，初始化时必须加：
+在 cp-1 上：
 
 ```bash
---skip-phases=addon/kube-proxy
+cd k8s-handbook/labs/start/cluster-install
 ```
-
-Cilium 的详细模式选择见 [CNI 网络](../platform/cni)。
-
-### 5. 重启并验收
 
 ```bash
-ansible-playbook reboot-system.yaml
+echo "192.168.2.11 k8s-api.home.arpa" | sudo tee -a /etc/hosts
 ```
 
-等待 1–2 分钟，然后在 master01 上：
+工作节点上同样执行这一行（`k8s-api.home.arpa` 指向 cp-1）。
 
-```bash
-kubectl get nodes -o wide
-kubectl get pods -n kube-system
+## 步骤 1 · 初始化控制面（cp-1）
+
+### 1.1 读懂配置文件
+
+```yaml [kubeadm-init.yaml]
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  # 多网卡时必须写对：API Server 对外通告的地址
+  advertiseAddress: 192.168.2.11
+  bindPort: 6443
+nodeRegistration:
+  name: cp-1
+  criSocket: unix:///run/containerd/containerd.sock
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+kubernetesVersion: v1.37.3
+clusterName: homelab
+# 控制面统一入口。用域名而不是 IP：现在解析到 cp-1，
+# 以后扩成 3 控制面时改为解析到 VIP，证书和 kubeconfig 都不用重建。
+controlPlaneEndpoint: "k8s-api.home.arpa:6443"
+networking:
+  podSubnet: 10.244.0.0/16
+  serviceSubnet: 10.96.0.0/12
+  dnsDomain: cluster.local
+apiServer:
+  certSANs:
+    - k8s-api.home.arpa
+    - 192.168.2.11
+    - 192.168.2.100
+# 国内网络无法访问 registry.k8s.io 时，取消下一行注释
+# imageRepository: registry.aliyuncs.com/google_containers
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd
+rotateCertificates: true
 ```
 
-预期：
-
-```console
-NAME                      STATUS   ROLES           AGE   VERSION
-k8s-master01.magedu.com   Ready    control-plane   66s   v1.31.0
-k8s-node01.magedu.com     Ready    <none>          52s   v1.31.0
-k8s-node02.magedu.com     Ready    <none>          52s   v1.31.0
-k8s-node03.magedu.com     Ready    <none>          52s   v1.31.0
-```
-
-## 方式二：手工 kubeadm 对照
-
-如果你想理解 Ansible 做了什么，可以在 master01 上按下面顺序执行。
-
-### 1. 初始化控制平面
-
-```bash
-sudo kubeadm init \
-  --control-plane-endpoint=k8s-master01.magedu.com \
-  --apiserver-advertise-address=192.168.10.6 \
-  --kubernetes-version=v1.31.0 \
-  --pod-network-cidr=10.244.0.0/16 \
-  --service-cidr=10.96.0.0/12 \
-  --image-repository=registry.aliyuncs.com/google_containers \
-  --upload-certs
-```
-
-参数说明：
-
-| 参数 | 作用 | 注意 |
+| 字段 | 作用 | 注意 |
 | --- | --- | --- |
-| `--control-plane-endpoint` | 控制平面统一入口 | 后续加 master 必须一致 |
-| `--apiserver-advertise-address` | API Server 对外地址 | 多网卡时务必指定 |
-| `--pod-network-cidr` | Pod 网段 | 必须与 CNI 配置一致 |
-| `--service-cidr` | Service 网段 | 不要与节点网段重叠 |
-| `--image-repository` | 镜像仓库 | 国内环境常用阿里云 |
-| `--upload-certs` | 上传证书供其他 master 使用 | 单 master 可省略 |
+| `advertiseAddress` | API Server 通告给其他组件的 IP | 多网卡时不写会选默认路由的网卡 |
+| `controlPlaneEndpoint` | 所有节点和 kubeconfig 访问 API Server 的地址 | **初始化后不能修改**，单控制面也建议设置 |
+| `podSubnet` | Pod IP 网段 | 必须与 CNI 配置一致，不能与节点网段重叠 |
+| `serviceSubnet` | Service ClusterIP 网段 | 不能与节点网段、Pod 网段重叠 |
+| `certSANs` | API Server 证书额外包含的地址 | 预留 VIP，以后扩容不用重签证书 |
+| `cgroupDriver` | kubelet 的 cgroup 驱动 | 与 containerd 的 `SystemdCgroup = true` 一致 |
 
-成功后会输出三件事，务必保存：
+先校验配置文件，再看看 kubeadm 会用到哪些默认值：
 
-- `kubeadm join ... --token ...`（工作节点加入）
-- `kubeadm join ... --control-plane ... --certificate-key ...`（控制平面加入）
-- `kubectl` 配置命令
+```bash
+kubeadm config validate --config kubeadm-init.yaml
+```
 
-### 2. 配置 kubectl
+```text
+ok
+```
+
+```bash
+kubeadm config print init-defaults | head -20
+```
+
+### 1.2 执行初始化
+
+```bash
+sudo kubeadm init --config kubeadm-init.yaml --upload-certs | tee kubeadm-init.log
+```
+
+整个过程 1～3 分钟。输出按阶段（phase）打印，理解它们就理解了 kubeadm：
+
+```text
+[init] Using Kubernetes version: v1.37.3
+[preflight] Running pre-flight checks
+[preflight] Pulling images required for setting up a Kubernetes cluster
+[certs] Using certificateDir folder "/etc/kubernetes/pki"
+[certs] Generating "ca" certificate and key
+[certs] Generating "apiserver" certificate and key
+[certs] apiserver serving cert is signed for DNS names [cp-1 k8s-api.home.arpa kubernetes kubernetes.default ...] and IPs [10.96.0.1 192.168.2.11 192.168.2.100]
+...
+[kubeconfig] Writing "admin.conf" kubeconfig file
+[kubeconfig] Writing "super-admin.conf" kubeconfig file
+...
+[control-plane] Creating static Pod manifest for "kube-apiserver"
+[control-plane] Creating static Pod manifest for "kube-controller-manager"
+[control-plane] Creating static Pod manifest for "kube-scheduler"
+[etcd] Creating static Pod manifest for local etcd in "/etc/kubernetes/manifests"
+[kubelet-start] Starting the kubelet
+[wait-control-plane] Waiting for the kubelet to boot up the control plane as static Pods
+[api-check] The API server is healthy after 9.5s
+[upload-certs] Using certificate key:
+4f2c1b...e9a0
+[mark-control-plane] Marking the node cp-1 as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]
+[bootstrap-token] Using token: abcdef.0123456789abcdef
+[addons] Applied essential addon: CoreDNS
+[addons] Applied essential addon: kube-proxy
+
+Your Kubernetes control-plane has initialized successfully!
+...
+You can now join any number of control-plane nodes running the following command on each as root:
+
+  kubeadm join k8s-api.home.arpa:6443 --token abcdef.0123456789abcdef \
+	--discovery-token-ca-cert-hash sha256:1a2b...9f \
+	--control-plane --certificate-key 4f2c1b...e9a0
+
+Then you can join any number of worker nodes by running the following on each as root:
+
+kubeadm join k8s-api.home.arpa:6443 --token abcdef.0123456789abcdef \
+	--discovery-token-ca-cert-hash sha256:1a2b...9f
+```
+
+| 阶段 | 做了什么 | 产物 |
+| --- | --- | --- |
+| `preflight` | 检查 swap、端口、内核参数，拉取镜像 | — |
+| `certs` | 生成集群 CA 及各组件证书 | `/etc/kubernetes/pki/` |
+| `kubeconfig` | 生成管理员和各组件的 kubeconfig | `/etc/kubernetes/*.conf` |
+| `control-plane` / `etcd` | 写出静态 Pod 清单，kubelet 读取后启动 | `/etc/kubernetes/manifests/` |
+| `upload-certs` | 把证书加密上传到集群，供其他控制面加入时下载 | Secret `kubeadm-certs`（2 小时后删除） |
+| `mark-control-plane` | 给控制面打污点，普通 Pod 不会调度上去 | 污点 `node-role.kubernetes.io/control-plane` |
+| `bootstrap-token` | 创建 24 小时有效的加入 token | — |
+| `addons` | 部署 CoreDNS 和 kube-proxy | `kube-system` 中的 Deployment / DaemonSet |
+
+`kubeadm-init.log` 里保存了两条 join 命令，后面要用。
+
+### 1.3 看看节点上多了什么
+
+```bash
+ls /etc/kubernetes/manifests/
+```
+
+```text
+etcd.yaml  kube-apiserver.yaml  kube-controller-manager.yaml  kube-scheduler.yaml
+```
+
+```bash
+sudo crictl ps --name 'kube-|etcd' -o table | awk '{print $1, $7, $4}' | column -t
+```
+
+```text
+CONTAINER      NAME                     STATE
+a1b2c3d4e5f6   kube-apiserver           Running
+b2c3d4e5f6a7   etcd                     Running
+c3d4e5f6a7b8   kube-controller-manager  Running
+d4e5f6a7b8c9   kube-scheduler           Running
+```
+
+这四个组件不是 Deployment，而是 kubelet 直接读取 `/etc/kubernetes/manifests/` 运行的**静态 Pod**。修改这里的文件，kubelet 会自动重建对应组件。
+
+## 步骤 2 · 配置 kubectl
 
 ```bash
 mkdir -p "$HOME/.kube"
-sudo cp /etc/kubernetes/admin.conf "$HOME/.kube/config"
-sudo chown "$(id -u):$(id -g)" "$HOME/.kube/config"
+```
+
+```bash
+sudo cp /etc/kubernetes/admin.conf "$HOME/.kube/config" && sudo chown "$(id -u):$(id -g)" "$HOME/.kube/config"
+```
+
+```bash
 kubectl get nodes
 ```
 
-此时节点是 `NotReady`，因为还没有 CNI，这是正常的。
-
-### 3. 安装 CNI
-
-以 Calico 为例：
-
-```bash
-kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.29.0/manifests/calico.yaml
+```text
+NAME   STATUS     ROLES           AGE   VERSION
+cp-1   NotReady   control-plane   2m    v1.37.3
 ```
 
-如果 Pod CIDR 不是 `192.168.0.0/16`，先下载文件并修改 `CALICO_IPV4POOL_CIDR`，再 apply。
-
-### 4. 加入工作节点
-
-在每台 worker 上执行 init 输出的 join 命令：
+`NotReady` 是正常的：还没有安装 CNI，kubelet 报告网络插件未就绪。确认原因：
 
 ```bash
-sudo kubeadm join k8s-master01.magedu.com:6443 \
-  --token <token> \
-  --discovery-token-ca-cert-hash sha256:<hash>
+kubectl describe node cp-1 | grep -i 'NetworkReady'
 ```
 
-Token 默认 24 小时过期。过期后重新生成：
+```text
+  Ready   False   ...   KubeletNotReady   container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
+```
+
+CoreDNS 也会停在 `Pending`，同样等待 CNI：
+
+```bash
+kubectl get pods -n kube-system
+```
+
+```text
+NAME                           READY   STATUS    RESTARTS   AGE
+coredns-7c65d6cfc9-4xk2p       0/1     Pending   0          2m
+coredns-7c65d6cfc9-8wqzl       0/1     Pending   0          2m
+etcd-cp-1                      1/1     Running   0          2m
+kube-apiserver-cp-1            1/1     Running   0          2m
+kube-controller-manager-cp-1   1/1     Running   0          2m
+kube-proxy-9tmzv               1/1     Running   0          2m
+kube-scheduler-cp-1            1/1     Running   0          2m
+```
+
+想在本机笔记本上操作集群，把 `admin.conf` 复制过去：
+
+```bash
+scp cp-1:.kube/config ~/.kube/config
+```
+
+笔记本的 `/etc/hosts` 也要能解析 `k8s-api.home.arpa`。
+
+## 步骤 3 · 安装 CNI（三选一）
+
+CNI 负责给 Pod 分配 IP 并打通跨节点网络。三种方案对比见 [CNI 网络](../platform/cni)，这里**只装一个**。无论选哪个，Pod 网段都必须是 `kubeadm-init.yaml` 中的 `10.244.0.0/16`。
+
+### 方案 A：Calico（推荐，支持 NetworkPolicy）
+
+官方推荐的 Operator 方式。先装 Operator：
+
+```bash
+kubectl create -f https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/tigera-operator.yaml
+```
+
+再装集群配置。官方 `custom-resources.yaml` 默认 Pod 网段是 `192.168.0.0/16`，与本手册的节点网段冲突，所以使用仓库里改好的版本：
+
+```yaml [calico-custom-resources.yaml]
+apiVersion: operator.tigera.io/v1
+kind: Installation
+metadata:
+  name: default
+spec:
+  calicoNetwork:
+    ipPools:
+      - name: default-ipv4-ippool
+        blockSize: 26
+        cidr: 10.244.0.0/16          # 与 kubeadm 的 podSubnet 一致
+        encapsulation: VXLANCrossSubnet
+        natOutgoing: Enabled
+        nodeSelector: all()
+---
+apiVersion: operator.tigera.io/v1
+kind: APIServer
+metadata:
+  name: default
+spec: {}
+---
+apiVersion: operator.tigera.io/v1
+kind: Goldmane
+metadata:
+  name: default
+---
+apiVersion: operator.tigera.io/v1
+kind: Whisker
+metadata:
+  name: default
+```
+
+```bash
+kubectl create -f calico-custom-resources.yaml
+```
+
+等待所有组件可用（约 2～3 分钟）：
+
+```bash
+kubectl wait --for=condition=Available tigerastatus --all --timeout=300s
+```
+
+```bash
+kubectl get tigerastatus
+```
+
+```text
+NAME        AVAILABLE   PROGRESSING   DEGRADED   SINCE
+apiserver   True        False         False      30s
+calico      True        False         False      45s
+goldmane    True        False         False      40s
+ippools     True        False         False      90s
+whisker     True        False         False      35s
+```
+
+### 方案 B：Cilium（eBPF，可观测性强）
+
+```bash
+helm repo add cilium https://helm.cilium.io/ && helm repo update
+```
+
+```bash
+helm install cilium cilium/cilium -n kube-system --set ipam.mode=kubernetes
+```
+
+`ipam.mode=kubernetes` 让 Cilium 使用 kubeadm 分配给每个节点的 Pod 网段（来自 `podSubnet`）。等待就绪：
+
+```bash
+kubectl -n kube-system rollout status ds/cilium --timeout=300s
+```
+
+想替换掉 kube-proxy、启用 Hubble 等高级用法，见 [CNI 网络](../platform/cni)。
+
+### 方案 C：Flannel（最简单，不支持 NetworkPolicy）
+
+Flannel 默认 Pod 网段正好是 `10.244.0.0/16`：
+
+```bash
+kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml
+```
+
+```bash
+kubectl -n kube-flannel rollout status ds/kube-flannel-ds --timeout=180s
+```
+
+### 确认节点变为 Ready
+
+```bash
+kubectl get nodes
+```
+
+```text
+NAME   STATUS   ROLES           AGE   VERSION
+cp-1   Ready    control-plane   8m    v1.37.3
+```
+
+```bash
+kubectl get pods -n kube-system -l k8s-app=kube-dns
+```
+
+```text
+NAME                       READY   STATUS    RESTARTS   AGE
+coredns-7c65d6cfc9-4xk2p   1/1     Running   0          8m
+coredns-7c65d6cfc9-8wqzl   1/1     Running   0          8m
+```
+
+## 步骤 4 · 加入工作节点
+
+在每台 worker 上，执行 `kubeadm-init.log` 中**不带** `--control-plane` 的那条命令：
+
+```bash
+sudo kubeadm join k8s-api.home.arpa:6443 --token abcdef.0123456789abcdef --discovery-token-ca-cert-hash sha256:1a2b...9f
+```
+
+```text
+[preflight] Running pre-flight checks
+[preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+[kubelet-start] Starting the kubelet
+[kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap
+
+This node has joined the cluster:
+* Certificate signing request was sent to apiserver and a response was received.
+* The Kubelet was informed of the new secure connection details.
+```
+
+`--discovery-token-ca-cert-hash` 让新节点校验它连上的确实是这个集群的 API Server，防止中间人攻击，不要省略。
+
+token 24 小时后过期。过期或者找不到日志时，在 cp-1 上重新生成完整的 join 命令：
 
 ```bash
 kubeadm token create --print-join-command
 ```
 
-## 初始化后的 8 项验收
-
-不要只看 `kubectl get nodes`。逐项确认：
+回到 cp-1 观察节点加入：
 
 ```bash
-# 1. 节点状态
-kubectl get nodes -o wide
-
-# 2. 系统组件
-kubectl get pods -n kube-system -o wide
-
-# 3. CoreDNS 是否就绪
-kubectl get deploy -n kube-system coredns
-
-# 4. CNI Pod
-kubectl get pods -n kube-system | grep -E 'calico|cilium|flannel'
-
-# 5. 集群信息
-kubectl cluster-info
-
-# 6. 组件健康
-kubectl get --raw='/readyz?verbose'
-
-# 7. DNS 解析
-kubectl run dnstest --image=busybox:1.36 --rm -it --restart=Never -- \
-  nslookup kubernetes.default
-
-# 8. 跨节点 Pod 网络
-kubectl create deploy nettest --image=nginx:1.27 --replicas=4
-kubectl get pods -o wide
+kubectl get nodes -o wide -w
 ```
 
-跨节点验证：
+```text
+NAME       STATUS   ROLES           AGE   VERSION   INTERNAL-IP    OS-IMAGE             CONTAINER-RUNTIME
+cp-1       Ready    control-plane   15m   v1.37.3   192.168.2.11   Ubuntu 24.04.1 LTS   containerd://2.4.2
+worker-1   Ready    <none>          90s   v1.37.3   192.168.2.21   Ubuntu 24.04.1 LTS   containerd://2.4.2
+worker-2   Ready    <none>          80s   v1.37.3   192.168.2.22   Ubuntu 24.04.1 LTS   containerd://2.4.2
+worker-3   Ready    <none>          70s   v1.37.3   192.168.2.23   Ubuntu 24.04.1 LTS   containerd://2.4.2
+```
+
+`ROLES` 为 `<none>` 只是缺少角色标签，不影响使用。想显示 `worker`：
 
 ```bash
-# 在一个 Pod 里访问另一个节点上的 Pod IP
-kubectl run client --image=busybox:1.36 --rm -it --restart=Never -- \
-  wget -qO- --timeout=3 http://<另一个节点的PodIP>
+for n in worker-1 worker-2 worker-3; do kubectl label node $n node-role.kubernetes.io/worker=; done
+```
+
+## 步骤 5 · 8 项验收
+
+`kubectl get nodes` 全是 Ready 只说明 kubelet 在汇报，不代表集群可用。逐项确认：
+
+**1. 节点全部 Ready，版本一致**
+
+```bash
+kubectl get nodes -o custom-columns=NAME:.metadata.name,READY:.status.conditions[-1].type,VERSION:.status.nodeInfo.kubeletVersion,POD_CIDR:.spec.podCIDR
+```
+
+```text
+NAME       READY   VERSION   POD_CIDR
+cp-1       Ready   v1.37.3   10.244.0.0/24
+worker-1   Ready   v1.37.3   10.244.1.0/24
+worker-2   Ready   v1.37.3   10.244.2.0/24
+worker-3   Ready   v1.37.3   10.244.3.0/24
+```
+
+每个节点从 `podSubnet` 中分到一个 `/24`，这就是该节点上 Pod 的 IP 范围。
+
+**2. 系统组件全部 Running**
+
+```bash
+kubectl get pods -A --field-selector=status.phase!=Running
+```
+
+```text
+No resources found
+```
+
+**3. API Server 健康检查**
+
+```bash
+kubectl get --raw='/readyz?verbose' | tail -3
+```
+
+```text
+[+]poststarthook/apiservice-discovery-controller ok
+[+]shutdown ok
+readyz check passed
+```
+
+**4. etcd 健康**
+
+```bash
+kubectl -n kube-system exec etcd-cp-1 -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key endpoint health
+```
+
+```text
+https://127.0.0.1:2379 is healthy: successfully committed proposal: took = 8.1ms
+```
+
+**5. 集群内 DNS**
+
+```bash
+kubectl run dnstest --image=busybox:1.36 --rm -it --restart=Never -- nslookup kubernetes.default.svc.cluster.local
+```
+
+```text
+Server:    10.96.0.10
+Address:   10.96.0.10:53
+
+Name:   kubernetes.default.svc.cluster.local
+Address: 10.96.0.1
+```
+
+`10.96.0.10` 是 CoreDNS 的 Service IP，`10.96.0.1` 是 `kubernetes` Service，都来自 `serviceSubnet`。
+
+**6. 跨节点 Pod 网络**
+
+用 DaemonSet 在每个节点上各放一个 Pod：
+
+```yaml [nettest.yaml]
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: nettest
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: nettest
+  template:
+    metadata:
+      labels:
+        app: nettest
+    spec:
+      containers:
+        - name: web
+          image: traefik/whoami:v1.11.0
+          ports:
+            - containerPort: 80
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nettest
+  namespace: default
+spec:
+  selector:
+    app: nettest
+  ports:
+    - port: 80
+```
+
+```bash
+kubectl apply -f nettest.yaml && kubectl rollout status ds/nettest
+```
+
+```bash
+kubectl get pods -l app=nettest -o wide
+```
+
+```text
+NAME            READY   STATUS    RESTARTS   AGE   IP           NODE
+nettest-6xk2p   1/1     Running   0          20s   10.244.1.5   worker-1
+nettest-b8wqz   1/1     Running   0          20s   10.244.2.4   worker-2
+nettest-q4r7m   1/1     Running   0          20s   10.244.3.3   worker-3
+```
+
+控制面有污点，所以没有 Pod 调度到 cp-1。从 worker-1 上的 Pod 逐个访问其他节点的 Pod IP：
+
+```bash
+SRC=$(kubectl get pods -l app=nettest --field-selector spec.nodeName=worker-1 -o name)
+```
+
+```bash
+for ip in $(kubectl get pods -l app=nettest -o jsonpath='{.items[*].status.podIP}'); do kubectl exec $SRC -- wget -qO- --timeout=3 http://$ip/ | grep -E '^(Hostname|IP: 10)'; done
+```
+
+```text
+Hostname: nettest-6xk2p
+IP: 10.244.1.5
+Hostname: nettest-b8wqz
+IP: 10.244.2.4
+Hostname: nettest-q4r7m
+IP: 10.244.3.3
+```
+
+三个节点都能访问到，说明 CNI 的跨节点转发正常。
+
+**7. Service 负载均衡**
+
+```bash
+kubectl run client --image=busybox:1.36 --rm -it --restart=Never -- sh -c 'for i in $(seq 6); do wget -qO- http://nettest/ | grep Hostname; done'
+```
+
+`Hostname` 在三个 Pod 之间轮换，说明 kube-proxy 的 Service 规则工作正常。
+
+**8. 证书有效期**
+
+```bash
+sudo kubeadm certs check-expiration | head -8
+```
+
+```text
+CERTIFICATE                EXPIRES                  RESIDUAL TIME   CERTIFICATE AUTHORITY   EXTERNALLY MANAGED
+admin.conf                 Dec 01, 2027 10:00 UTC   364d            ca                      no
+apiserver                  Dec 01, 2027 10:00 UTC   364d            ca                      no
+apiserver-etcd-client      Dec 01, 2027 10:00 UTC   364d            etcd-ca                 no
+...
+```
+
+组件证书默认 1 年，CA 证书 10 年。按 [升级与维护](./upgrade) 定期升级会自动续期。
+
+验收完成后清理测试资源：
+
+```bash
+kubectl delete -f nettest.yaml
 ```
 
 ## 部署后的必要附件
 
 集群可用后，按需安装：
 
-- [MetalLB](../platform/loadbalancer)：为 LoadBalancer Service 提供地址
-- [ingress-nginx](../platform/loadbalancer)：七层入口
-- [StorageClass](../platform/storage-addons)：OpenEBS 或 NFS CSI
-- [metrics-server](../platform/scheduling)：`kubectl top` 与 HPA
-- [Prometheus](../platform/prometheus)：监控
-- [Kuboard](../delivery/dashboards)：可视化面板
+| 组件 | 作用 | 文章 |
+| --- | --- | --- |
+| MetalLB | 给 LoadBalancer Service 分配外部 IP | [MetalLB](../platform/metallb) |
+| Traefik | 七层入口，Ingress / IngressRoute / Gateway API | [Traefik](../platform/traefik) |
+| StorageClass | 动态创建 PV | [local-path](../platform/local-path)、[NFS](../platform/nfs-provisioner) |
+| metrics-server | `kubectl top` 与 HPA | [调度与弹性](../platform/scheduling) |
+| Prometheus | 监控与告警 | [kube-prometheus-stack](../platform/prometheus-stack) |
+| etcd 备份 | 定时快照 | [etcd 备份与恢复](./etcd-backup) |
 
 ## 重置集群
 
-实验环境建议保留重置脚本，随时推倒重来：
+实验环境要能随时推倒重来。在**每个节点**上执行仓库里的重置脚本（先 worker 后控制面）：
 
 ```bash
-ansible-playbook reset-kubeadm.yaml
+sudo ./reset-node.sh
 ```
 
-手工重置：
+脚本做了这些事：`kubeadm reset -f`，删除 CNI 配置和 etcd 数据，删除 CNI 创建的虚拟网卡，清空 iptables 规则，删除 kubeconfig。之后从步骤 1 重新开始即可。
+
+只移除一个工作节点而不是整个集群：
 
 ```bash
-sudo kubeadm reset -f
-sudo rm -rf /etc/cni/net.d /var/lib/cni /var/lib/kubelet /var/lib/etcd
-sudo rm -rf "$HOME/.kube"
-sudo reboot
+kubectl drain worker-3 --ignore-daemonsets --delete-emptydir-data
 ```
+
+```bash
+kubectl delete node worker-3
+```
+
+然后在 worker-3 上执行 `reset-node.sh`。
 
 ::: danger reset 会删除数据
-
-`kubeadm reset` 会移除本地 etcd 数据与 kubelet 状态。生产环境执行前必须确认 etcd 已备份，且节点已从负载均衡中摘除。
+`kubeadm reset` 会移除本地 etcd 数据与 kubelet 状态。生产环境执行前必须确认 etcd 已备份（见 [etcd 备份与恢复](./etcd-backup)），且节点已从负载均衡中摘除。
 :::
+
+## 另一种方式：Ansible 自动化
+
+想把上面的步骤一次跑完，可以用 Ansible：
+
+- 原书配套的 playbook：[iKubernetes/learning-k8s/ansible-k8s-install](https://github.com/iKubernetes/learning-k8s/tree/master/ansible-k8s-install)，按 README 修改 IP 后执行 `cluster-install.sh`，再选择 Flannel / Calico / Cilium 对应的 playbook。它会执行 `kubeadm reset -f`，不要在已有集群上运行。
+- 社区标准方案 Kubespray：见 [Kubespray](./install/kubespray)，支持扩缩容和升级。
 
 ## 常见问题
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| `init` 卡在 `waiting for kubelet` | kubelet 起不来 / cgroup 配置错 | `journalctl -u kubelet -n 100` |
-| 节点 `NotReady` | CNI 未装或 Pod CIDR 不匹配 | 检查 CNI Pod 日志与 `podCIDR` |
-| CoreDNS `Pending` | CNI 未就绪 | 等 CNI Running，或检查污点 |
-| `join` 报 token 过期 | token 默认 24h | `kubeadm token create --print-join-command` |
-| 加入后节点名重复 | 主机名相同 | 修改 `/etc/hostname` 并重启 kubelet |
-| `kubectl` 连不上 6443 | API Server 未起 / 防火墙 | `crictl ps`、`ss -lntp`、检查证书 |
-| Calico Pod `CrashLoop` | Pod CIDR 与 calico 配置冲突 | 修改 `CALICO_IPV4POOL_CIDR` 后重装 |
-| 多网卡选错地址 | kubelet 用了错误 IP | 指定 `--node-ip` 并重启 kubelet |
+| `init` 卡在 `wait-control-plane` | kubelet 起不来 / cgroup 驱动不一致 | `journalctl -u kubelet -n 100`，检查 `SystemdCgroup` |
+| `init` 报 `port 6443 is in use` | 上次失败的残留 | 执行 `reset-node.sh` 后重试 |
+| 节点 `NotReady` | CNI 未装，或 CNI 的 Pod 网段与 `podSubnet` 不一致 | 看 CNI Pod 日志与 `kubectl get node -o yaml` 中的 `podCIDR` |
+| CoreDNS `Pending` | CNI 未就绪 | 等 CNI 就绪 |
+| CoreDNS `CrashLoopBackOff` | 节点 `/etc/resolv.conf` 指向 127.0.0.53 造成循环 | kubelet 的 `resolvConf` 指向 `/run/systemd/resolve/resolv.conf`（Ubuntu 默认已处理） |
+| `join` 报 token 无效 | token 过期（24 小时） | `kubeadm token create --print-join-command` |
+| `join` 报 `could not resolve k8s-api.home.arpa` | worker 的 hosts 没写 | 补上 `/etc/hosts` |
+| 跨节点 Pod 不通 | 防火墙拦截 VXLAN 端口 | 放行 4789/udp（Calico）或 8472/udp（Flannel/Cilium） |
+| 多网卡选错地址 | kubelet 用了错误的 IP | `InitConfiguration`/`JoinConfiguration` 的 `nodeRegistration.kubeletExtraArgs` 设置 `node-ip` |
 
 ## 进阶挑战
 
-1. 用 `kubeadm config print init-defaults` 生成配置文件，改用配置文件方式初始化。
-2. 增加第二个 control-plane 节点，验证 `--control-plane` join 与证书上传。
-3. 把 CNI 从 Flannel 换成 Calico，记录需要清理哪些残留（CNI 配置、路由、iptables）。
-4. 用 `kubeadm certs check-expiration` 查看证书有效期，规划升级。
+1. 不用配置文件，只用命令行参数完成一次初始化，对比两者能表达的内容差异。
+2. 用 `kubeadm init phase` 单独执行某个阶段，例如 `sudo kubeadm init phase certs all --config kubeadm-init.yaml`，观察生成了什么。
+3. 按 [kubeadm 高可用](./install/kubeadm) 再加入两个控制面，把 `k8s-api.home.arpa` 改为指向 VIP。
+4. 把 CNI 从 Flannel 换成 Calico，记录需要清理哪些残留（CNI 配置、虚拟网卡、iptables 规则）。
 
 ## 小结
 
-- Ansible 负责重复性，kubeadm 负责控制平面；理解 kubeadm 参数比记住 playbook 更重要。
-- CNI 必须与 `--pod-network-cidr` 一致，这是最常见的「节点 NotReady」原因。
+- 用配置文件初始化，`controlPlaneEndpoint` 用域名，为以后扩容留出余地。
+- 控制面组件是静态 Pod，配置在 `/etc/kubernetes/manifests/`，证书在 `/etc/kubernetes/pki/`。
+- CNI 的 Pod 网段必须与 `podSubnet` 一致，这是「节点 NotReady」最常见的原因。
 - 部署完成不等于可用，8 项验收至少跑一遍。
 
 ## 延伸阅读
 
 - [kubeadm 官方文档](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/)
-- [Calico 安装](https://docs.tigera.io/calico/latest/getting-started/kubernetes/)
+- [kubeadm 配置 API v1beta4](https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/)
+- [Calico 安装](https://docs.tigera.io/calico/latest/getting-started/kubernetes/self-managed-onprem/onpremises)
 - [Cilium 安装](https://docs.cilium.io/en/stable/gettingstarted/k8s-install-default/)
-- [原仓库 ansible-k8s-install](https://github.com/iKubernetes/learning-k8s/tree/master/ansible-k8s-install)
-- 下一步：[第一个应用](first-app)
+- 下一步：[升级与维护](./upgrade) · [第一个应用](./first-app)

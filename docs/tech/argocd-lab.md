@@ -9,7 +9,7 @@
 | 文件 | 说明 |
 | --- | --- |
 | `values.yaml` | Helm values：域名、关闭内置 TLS、禁用 Dex |
-| `ingressroute.yaml` | Traefik 暴露 `argocd.k8s.io`（UI + gRPC） |
+| `ingressroute.yaml` | Traefik 暴露 `argocd.home.arpa`（UI + gRPC） |
 | `applications/root.yaml` | App of Apps 根应用，管理 `applications/` 目录 |
 | `applications/podinfo.yaml` | 从本仓库部署 podinfo 示例 |
 | `applications/kyverno-policies.yaml` | 用 GitOps 管理 Kyverno 策略 |
@@ -32,7 +32,7 @@ kubectl apply -f ingressroute.yaml
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
 ```
 
-浏览器打开 `http://argocd.k8s.io`，用户名 `admin`，密码为上一步输出。登录后请修改密码并删除 `argocd-initial-admin-secret`。
+浏览器打开 `http://argocd.home.arpa`，用户名 `admin`，密码为上一步输出。登录后请修改密码并删除 `argocd-initial-admin-secret`。
 
 ## 接入本仓库（App of Apps）
 
@@ -53,7 +53,7 @@ brew install argocd
 ```
 
 ```bash
-argocd login argocd.k8s.io --grpc-web --plaintext --username admin
+argocd login argocd.home.arpa --grpc-web --plaintext --username admin
 ```
 
 ```bash
@@ -185,14 +185,14 @@ spec:
     - web
   routes:
     # UI + REST API
-    - match: Host(`argocd.k8s.io`)
+    - match: Host(`argocd.home.arpa`)
       kind: Rule
       priority: 10
       services:
         - name: argocd-server
           port: 80
     # gRPC（argocd CLI 不加 --grpc-web 时使用）
-    - match: Host(`argocd.k8s.io`) && Header(`Content-Type`, `application/grpc`)
+    - match: Host(`argocd.home.arpa`) && Header(`Content-Type`, `application/grpc`)
       kind: Rule
       priority: 11
       services:
@@ -211,7 +211,7 @@ spec:
 
 global:
   # UI 与 CLI 使用的外部域名
-  domain: argocd.k8s.io
+  domain: argocd.home.arpa
 
 configs:
   params:

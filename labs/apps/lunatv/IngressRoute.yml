@@ -8,7 +8,7 @@ spec:
     - web
     - websecure
   routes:
-    - match: Host(`tv.k8s.io`)
+    - match: Host(`tv.home.arpa`)
       kind: Rule
       services:
         - name: moontv-core

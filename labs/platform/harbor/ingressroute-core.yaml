@@ -10,7 +10,7 @@ spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`harbor.k8s.io`)
+    - match: Host(`harbor.home.arpa`)
       kind: Rule
       services:
         - name: harbor
@@ -38,7 +38,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`harbor.k8s.io`)
+    - match: Host(`harbor.home.arpa`)
       kind: Rule
       middlewares:
         - name: redirect-https

@@ -1,0 +1,20 @@
+# 用 Traefik 暴露 demoapp（本手册默认的入口控制器，见 /platform/traefik）
+# 使用 ingress-nginx 等其他控制器时，把 ingressClassName 改成对应的名字
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: demoapp
+  namespace: demo
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: demo.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: demoapp
+                port:
+                  number: 80

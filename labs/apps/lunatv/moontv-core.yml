@@ -170,7 +170,7 @@ spec:
 
 ---
 # ============================================================
-# Traefik IngressRoute (访问 http://tv.k8s.io)
+# Traefik IngressRoute (访问 http://tv.home.arpa)
 # ============================================================
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -181,7 +181,7 @@ spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`tv.k8s.io`)
+    - match: Host(`tv.home.arpa`)
       kind: Rule
       services:
         - name: moontv-core
