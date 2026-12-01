@@ -29,9 +29,9 @@ metadata: {name: demoapp, namespace: dev}
 spec:
   ingressClassName: contour
   tls:
-  - {hosts: ["www.ilinux.io"], secretName: tls-ingress-www-ilinux}
+  - {hosts: ["contour.home.arpa"], secretName: tls-contour-demo}
   rules:
-  - host: www.ilinux.io
+  - host: contour.home.arpa
     http:
       paths:
       - path: /
@@ -84,7 +84,7 @@ kind: HTTPProxy
 metadata: {name: dashboard, namespace: kubernetes-dashboard}
 spec:
   virtualhost:
-    fqdn: dashboard.ilinux.io
+    fqdn: dashboard.home.arpa
     tls: {passthrough: true}
   tcpproxy:
     services:
@@ -92,6 +92,8 @@ spec:
 ```
 
 ## 与 ingress-nginx 的对比
+
+（ingress-nginx 已于 2026 年 3 月起停止维护，这里的对比用于理解两种实现思路和存量迁移。）
 
 | 维度 | ingress-nginx | Contour |
 | --- | --- | --- |
@@ -109,12 +111,41 @@ ingress-nginx 的强项是生态成熟、注解覆盖广、调试资料多；Con
 
 **目标**：部署 Contour 与两个版本的 demoapp，把 90% 请求给 v1.0、10% 给 v1.1。
 
+**环境**：1.30+ 集群，最好已有 [MetalLB](./metallb)（Envoy 的 LoadBalancer Service 会拿到一个池中地址；没有 MetalLB 时用 port-forward）。Contour 可以与 Traefik 共存，它们各自只处理自己的资源。清单位于 [`labs/platform/ingress-contour/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/ingress-contour)。
+
+```bash
+cd k8s-handbook/labs/platform/ingress-contour
+```
+
 **步骤 1 · 安装 Contour**
 
 ```bash
-kubectl apply -f https://projectcontour.io/quickstart/contour.yaml
-kubectl -n projectcontour rollout status deploy/contour
+kubectl apply -f https://raw.githubusercontent.com/projectcontour/contour/release-1.33/examples/render/contour.yaml
 ```
+
+```bash
+kubectl -n projectcontour rollout status deploy/contour && kubectl -n projectcontour rollout status ds/envoy
+```
+
+```bash
+kubectl -n projectcontour get pods,svc
+```
+
+```text
+NAME                           READY   STATUS      RESTARTS   AGE
+pod/contour-6d8f7c9b5d-x2k8p   1/1     Running     0          60s
+pod/contour-6d8f7c9b5d-q4r7m   1/1     Running     0          60s
+pod/contour-certgen-v1-33-8    0/1     Completed   0          60s
+pod/envoy-4xk2p                2/2     Running     0          60s
+pod/envoy-8wqzl                2/2     Running     0          60s
+pod/envoy-z6n2c                2/2     Running     0          60s
+
+NAME              TYPE           CLUSTER-IP     EXTERNAL-IP     PORT(S)                      AGE
+service/contour   ClusterIP      10.96.70.11    <none>          8001/TCP                     60s
+service/envoy     LoadBalancer   10.96.70.12    192.168.2.212   80:30180/TCP,443:30543/TCP   60s
+```
+
+架构上，`contour` 是控制面：监听 HTTPProxy、Ingress 等资源，把它们翻译成 Envoy 配置，通过 xDS 下发；`envoy` 以 DaemonSet 在每个节点运行，真正处理流量。
 
 **步骤 2 · 部署两个版本**
 
@@ -133,7 +164,7 @@ apiVersion: projectcontour.io/v1
 kind: HTTPProxy
 metadata: {name: demoapp-split, namespace: dev}
 spec:
-  virtualhost: {fqdn: www.ilinux.io}
+  virtualhost: {fqdn: contour.home.arpa}
   routes:
   - conditions: [{prefix: /}]
     services:
@@ -144,18 +175,31 @@ spec:
 ```bash
 kubectl -n dev apply -f httpproxy-traffic-splitting.yaml
 kubectl -n dev get httpproxy
+```
+
+```text
+NAME            FQDN                TLS SECRET   STATUS   STATUS DESCRIPTION
+demoapp-split   contour.home.arpa                valid    Valid HTTPProxy
+```
+
+`STATUS` 为 `valid` 才说明 Contour 接受了这份配置；写错服务名、端口或 FQDN 冲突时这里会是 `invalid`，原因写在 `STATUS DESCRIPTION`。没有 MetalLB 时用 port-forward 访问 Envoy：
+
+```bash
 kubectl -n projectcontour port-forward svc/envoy 8080:80 &
 ```
 
 **步骤 4 · 验证比例**
 
 ```bash
-for i in $(seq 1 20); do
-  curl -s -H 'Host: www.ilinux.io' http://127.0.0.1:8080/; echo
-done | sort | uniq -c
+for i in $(seq 1 100); do curl -s -H 'Host: contour.home.arpa' http://127.0.0.1:8080/ | cut -d' ' -f3; done | sort | uniq -c
 ```
 
-预期大约 18 条来自 v1.0、2 条来自 v1.1。权重是概率，样本越小偏差越大；把权重改成 50/50 再跑 100 次，比例会更接近。`kubectl -n dev describe httpproxy demoapp-split` 可以看到 `Valid` 状态和每条 route 的后端。
+```text
+     91 v1.0
+      9 v1.1
+```
+
+Envoy 的权重是概率，样本越小偏差越大；把权重改成 50/50 再跑 100 次，比例会更接近。`kubectl -n dev describe httpproxy demoapp-split` 可以看到 `Valid` 状态和每条 route 的后端。
 
 ### 实验二：用 mirror 复制线上流量
 
@@ -168,7 +212,7 @@ apiVersion: projectcontour.io/v1
 kind: HTTPProxy
 metadata: {name: demoapp-mirror, namespace: dev}
 spec:
-  virtualhost: {fqdn: www.ilinux.io}
+  virtualhost: {fqdn: contour.home.arpa}
   routes:
   - conditions: [{prefix: /}]
     services:
@@ -184,7 +228,37 @@ kubectl -n dev apply -f httpproxy-traffic-mirror.yaml
 kubectl -n dev logs -l app=demoappv11 --tail=10
 ```
 
-客户端仍然只收到 v1.0 的响应，但 v1.1 的日志里会出现相同请求。镜像流量不参与响应，也不会因为镜像后端失败而影响主请求。
+```bash
+for i in 1 2 3; do curl -s -H 'Host: contour.home.arpa' http://127.0.0.1:8080/ | cut -d' ' -f3; done
+```
+
+```text
+v1.0
+v1.0
+v1.0
+```
+
+```bash
+kubectl -n dev logs -l app=demoappv11 --tail=3
+```
+
+```text
+10.244.3.5 - - [01/Dec/2026 12:00:01] "GET / HTTP/1.1" 200 -
+10.244.3.5 - - [01/Dec/2026 12:00:01] "GET / HTTP/1.1" 200 -
+10.244.3.5 - - [01/Dec/2026 12:00:02] "GET / HTTP/1.1" 200 -
+```
+
+客户端只收到 v1.0 的响应，但 v1.1 的日志里出现了同样的请求（来源是 Envoy）。镜像流量不参与响应，也不会因为镜像后端失败而影响主请求。
+
+### 清理
+
+```bash
+kill %1 2>/dev/null; kubectl delete namespace dev
+```
+
+```bash
+kubectl delete -f https://raw.githubusercontent.com/projectcontour/contour/release-1.33/examples/render/contour.yaml
+```
 
 ### 验证清单
 

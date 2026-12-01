@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: pvc-rbd-demo}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""
+  volumeName: pv-rbd-demo
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: volumes-rbd-demo}
+spec:
+  containers:
+  - name: redis
+    image: redis:alpine
+    volumeMounts: [{mountPath: /data, name: redis-rbd-vol}]
+  volumes:
+  - name: redis-rbd-vol
+    persistentVolumeClaim: {claimName: pvc-rbd-demo}

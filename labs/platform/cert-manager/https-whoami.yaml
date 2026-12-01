@@ -1,0 +1,54 @@
+# 由 lab-ca 签发证书，Traefik 用它终结 HTTPS
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whoami
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: whoami}
+  template:
+    metadata:
+      labels: {app: whoami}
+    spec:
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11.0
+          ports: [{containerPort: 80}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami
+spec:
+  selector: {app: whoami}
+  ports: [{port: 80}]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: whoami-tls
+spec:
+  secretName: whoami-tls
+  duration: 2160h          # 90 天
+  renewBefore: 360h        # 到期前 15 天自动续期
+  dnsNames:
+    - whoami.home.arpa
+  issuerRef:
+    name: lab-ca
+    kind: ClusterIssuer
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: whoami-https
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`whoami.home.arpa`)
+      kind: Rule
+      services:
+        - name: whoami
+          port: 80
+  tls:
+    secretName: whoami-tls

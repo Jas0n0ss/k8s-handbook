@@ -71,13 +71,55 @@ PDB 只限制**自愿中断**，例如 `kubectl drain`、节点升级、集群�
 
 **目标**：打通指标链路，给 demoapp 配置 requests/limits，用 HPA 压测扩容，再用 KEDA 的 cron 触发器缩容到 0。
 
-**步骤 1 · 部署 metrics-server**
+**环境**：任意 1.30+ 集群；清单位于 [`labs/platform/scheduling/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/scheduling)。
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/metrics-server/components.yaml
+cd k8s-handbook/labs/platform/scheduling
+```
+
+```bash
+kubectl create namespace hpa-lab && kubectl config set-context --current --namespace=hpa-lab
+```
+
+**步骤 1 · 部署 metrics-server**
+
+metrics-server 从每个节点的 kubelet 拉取 CPU 和内存用量，通过聚合 API `metrics.k8s.io` 提供给 `kubectl top` 和 HPA。
+
+```bash
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
+```
+
+kubeadm 集群的 kubelet 默认使用自签名的服务证书，metrics-server 校验失败会一直不就绪，日志里是 `x509: cannot validate certificate`。实验环境加上 `--kubelet-insecure-tls`（生产环境应开启 kubelet 的 `serverTLSBootstrap` 并批准证书）：
+
+```bash
+kubectl -n kube-system patch deploy metrics-server --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+```
+
+```bash
 kubectl -n kube-system rollout status deploy/metrics-server
+```
+
+```bash
 kubectl get apiservice v1beta1.metrics.k8s.io
+```
+
+```text
+NAME                     SERVICE                      AVAILABLE   AGE
+v1beta1.metrics.k8s.io   kube-system/metrics-server   True        60s
+```
+
+`AVAILABLE` 为 `True` 说明 API Server 已经能把 `metrics.k8s.io` 的请求转发给 metrics-server。等待约 30 秒采集第一批数据：
+
+```bash
 kubectl top nodes
+```
+
+```text
+NAME       CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)
+cp-1       182m         4%       1530Mi          19%
+worker-1   61m          1%       890Mi           11%
+worker-2   58m          1%       910Mi           11%
+worker-3   55m          1%       870Mi           10%
 ```
 
 **步骤 2 · 给 demoapp 配置 requests/limits**
@@ -106,6 +148,11 @@ kubectl apply -f demoapp.yaml
 kubectl expose deployment demoapp --port=80 --target-port=80
 kubectl get pod -l app=demoapp \
   -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.qosClass}{"\n"}{end}'
+```
+
+```text
+demoapp-7b9d5c8f6d-4kx2p	Burstable
+demoapp-7b9d5c8f6d-r8w9n	Burstable
 ```
 
 requests 和 limits 不相等，所以 QoS 是 Burstable；把两者改成相同值就会变成 Guaranteed。仓库里的 `examples/pods/resource-limits-demo.yaml` 就是这种写法，它用 `ikubernetes/simmemleak` 持续泄漏内存，最终会看到 `OOMKilled` 和退出码 137。
@@ -161,6 +208,15 @@ helm install keda kedacore/keda --namespace keda --create-namespace
 kubectl -n keda get pods
 ```
 
+```text
+NAME                                               READY   STATUS    RESTARTS   AGE
+keda-admission-webhooks-6b8c7d9f5d-x2k8p           1/1     Running   0          60s
+keda-operator-7f9d8c6b5d-q4r7m                     1/1     Running   0          60s
+keda-operator-metrics-apiserver-5d8f7c9b6d-z6n2c   1/1     Running   0          60s
+```
+
+`keda-operator-metrics-apiserver` 注册了 `external.metrics.k8s.io` 聚合 API，KEDA 通过它把外部事件源（队列长度、cron、Prometheus 查询等）转换成 HPA 能理解的指标。
+
 ```yaml [demoapp-cron-scaledobject.yaml]
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
@@ -212,6 +268,27 @@ spec:
 ```
 
 应用前先 `kubectl delete scaledobject demoapp-cron`，再 `kubectl apply -f demoapp-cpu-scaledobject.yaml`。
+
+```bash
+kubectl get scaledobject demoapp-cpu
+```
+
+```text
+NAME          SCALETARGETKIND      SCALETARGETNAME   MIN   MAX   READY   ACTIVE   TRIGGERS   AGE
+demoapp-cpu   apps/v1.Deployment   demoapp           1           True    True     cpu        20s
+```
+
+**步骤 6 · 清理**
+
+```bash
+kubectl delete pod load --ignore-not-found
+```
+
+```bash
+kubectl config set-context --current --namespace=default && kubectl delete namespace hpa-lab
+```
+
+metrics-server 和 KEDA 是集群级组件，后续章节还会用到，保留即可；不再需要时执行 `helm uninstall keda -n keda`。
 
 ### 验证清单
 

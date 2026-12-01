@@ -1,0 +1,14 @@
+# 独立的 Grafana，预置 Loki 数据源（租户 tenant1）
+adminUser: admin
+adminPassword: ChangeMe-grafana
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: loki
+        type: loki
+        url: http://loki-gateway.loki.svc.cluster.local
+        jsonData:
+          httpHeaderName1: X-Scope-OrgID
+        secureJsonData:
+          httpHeaderValue1: tenant1

@@ -57,42 +57,69 @@ Velero 的定位就是这些局部场景：用 CRD 描述一次备份（Backup�
 
 ### 实验：备份一个命名空间，删掉它，再恢复回来
 
-**目标**：用 MinIO 做 BSL 安装 Velero，完成对象级备份/恢复、定时备份，以及 NFS PVC 的 CSI 快照与恢复。
+**目标**：用集群内的 SeaweedFS 做备份存储（BSL）安装 Velero，完成对象级备份/恢复、定时备份，以及 NFS PVC 的 CSI 快照与恢复。
 
-**前置**：集群已有 `nfs-csi` StorageClass；已安装 `velero` CLI（仓库使用 v1.13.0）；一台能跑容器的机器放 MinIO。
-
-### 步骤 1 · 准备 MinIO 并安装 Velero
-
-仓库 `Velero/minio/docker-compose.yml` 是可直接用的 MinIO（9000/9001，`minioadmin` / `magedu.com`）。起服务、建 bucket、写与 `Velero/credentials-velero` 一致的凭据文件，再安装；`s3Url` 要填 Velero 能访问到的 MinIO 地址（它在集群内运行，所以写宿主机 IP 或集群内 Service DNS）：
+**环境**：已按 [存储扩展](./storage-addons) 实验一部署 NFS CSI（`nfs-csi` StorageClass）；管理机安装了 `velero` 命令行。清单位于 [`labs/platform/backup/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/backup)，SeaweedFS 清单复用 [`labs/backup/velero/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/backup/velero)。用 Helm values 管理 Velero 的方式见 [Velero + SeaweedFS 实战](./velero)。
 
 ```bash
-cd source-repo/Velero/minio && docker compose up -d
-docker run --rm --network host minio/mc \
-  sh -c 'mc alias set local http://127.0.0.1:9000 minioadmin magedu.com && mc mb local/velero'
-
-cat > credentials-velero <<'EOF'
-[default]
-aws_access_key_id = minioadmin
-aws_secret_access_key = magedu.com
-region = minio
-EOF
-
-velero install --provider=aws --bucket=velero --use-node-agent --uploader-type=kopia \
-  --plugins=velero/velero-plugin-for-aws:v1.9.0 \
-  --backup-location-config region=minio,s3ForcePathStyle=true,s3Url=http://172.29.7.52:9000 \
-  --snapshot-location-config region=minio --secret-file=./credentials-velero
-
-kubectl -n velero get pods,deploy
-velero backup-location get
+brew install velero
 ```
 
-```console
-pod/node-agent-6r5wb          1/1     Running   0          6m
-NAME      PROVIDER   BUCKET/PREFIX   PHASE       ACCESS MODE   DEFAULT
-default   aws        velero          Available   ReadWrite     true
+```bash
+cd k8s-handbook/labs/platform/backup
 ```
 
-`--use-node-agent` 创建负责搬数据的 DaemonSet（v1.13 起取代 `--use-restic`）；`--uploader-type=kopia` 是新部署的默认上传器，restic 已在 v1.14 弃用、v1.15 起移除。
+### 步骤 1 · 准备备份存储并安装 Velero
+
+原书用 docker compose 起一个 MinIO。MinIO 社区版镜像已停止在 Docker Hub 发布，这里在集群内部署同样兼容 S3 的 SeaweedFS，并自动创建 `velero` 桶：
+
+```bash
+kubectl apply -f ../../backup/velero/seaweedfs.yaml
+```
+
+```bash
+kubectl -n seaweedfs wait --for=condition=complete job/create-velero-bucket --timeout=180s && kubectl -n seaweedfs logs job/create-velero-bucket | tail -1
+```
+
+```text
+2026-12-01 12:00:00 velero
+```
+
+写一个与 `seaweedfs.yaml` 中 Secret 一致的凭据文件：
+
+```bash
+printf '[default]\naws_access_key_id = velero\naws_secret_access_key = ChangeMe-velero-secret\n' > credentials-velero
+```
+
+安装 Velero。插件版本必须与 Velero 版本匹配（v1.18 ↔ velero-plugin-for-aws v1.14）：
+
+```bash
+velero install --image velero/velero:v1.18.5 --provider aws --plugins velero/velero-plugin-for-aws:v1.14.5 --bucket velero --secret-file ./credentials-velero --use-node-agent --uploader-type kopia --features=EnableCSI --backup-location-config region=us-east-1,s3ForcePathStyle=true,s3Url=http://seaweedfs.seaweedfs.svc.cluster.local:8333,checksumAlgorithm="" --snapshot-location-config region=us-east-1
+```
+
+| 参数 | 作用 |
+| --- | --- |
+| `--use-node-agent` | 部署 node-agent DaemonSet，负责把 PV 里的文件搬到对象存储（文件系统备份） |
+| `--uploader-type kopia` | 文件系统备份的上传器；restic 已在 v1.15 移除 |
+| `--features=EnableCSI` | 启用 CSI 快照支持（步骤 5 需要）；v1.14 起 CSI 插件已并入 Velero，但仍需打开开关 |
+| `s3ForcePathStyle=true` | 用 `host/bucket` 而不是 `bucket.host` 的地址形式，非 AWS 的 S3 实现都需要 |
+| `checksumAlgorithm=""` | 关闭 AWS SDK v2 默认的 CRC 校验头，很多非 AWS 的 S3 实现不支持 |
+
+```bash
+kubectl -n velero get pods && velero backup-location get
+```
+
+```text
+NAME                      READY   STATUS    RESTARTS   AGE
+node-agent-4xk2p          1/1     Running   0          60s
+node-agent-8wqzl          1/1     Running   0          60s
+node-agent-z6n2c          1/1     Running   0          60s
+velero-6d8f7c9b5d-x2k8p   1/1     Running   0          60s
+NAME      PROVIDER   BUCKET/PREFIX   PHASE       LAST VALIDATED                  ACCESS MODE   DEFAULT
+default   aws        velero          Available   2026-12-01 12:01:00 +0800 CST   ReadWrite     true
+```
+
+`PHASE` 为 `Available` 说明 Velero 能读写桶；为 `Unavailable` 时看 `kubectl -n velero logs deploy/velero | grep -i error`，多半是地址或凭据不对。
 
 ### 步骤 2 · 备份一个命名空间
 
@@ -175,7 +202,7 @@ cron 按 **UTC** 解释，`0 2 * * *` 在东八区是上午 10 点；`--ttl` 控
 
 ### 步骤 5 · NFS PVC 的 CSI 快照与恢复
 
-CSI 快照需要三件套：`snapshot.storage.k8s.io/v1` 的 CRD、`snapshot-controller`、存储驱动的快照能力（csi-driver-nfs v4.6.0 的部署清单已含前两者）。
+CSI 快照需要三件套：`snapshot.storage.k8s.io/v1` 的 CRD、`snapshot-controller`、存储驱动的快照能力。前两者如果还没装，按 [Ceph 与 Longhorn](./storage-ceph-longhorn) 步骤 7 的两条 `kubectl apply -k` 安装；csi-driver-nfs 的快照把 PV 目录打包成 tar 存到 NFS 上。
 
 ```yaml [nfs-csi-volumesnapshotclass.yaml]
 apiVersion: snapshot.storage.k8s.io/v1
@@ -185,8 +212,8 @@ metadata:
   labels: {velero.io/csi-volumesnapshot-class: "true"}   # 全集群只能标一个
 driver: nfs.csi.k8s.io
 parameters:
-  server: 172.29.7.2
-  share: /data/nfs
+  server: nfs-server.nfs.svc.cluster.local   # 存储扩展一章部署的集群内 NFS
+  share: /
 deletionPolicy: Delete
 ```
 
@@ -208,6 +235,18 @@ Backup Volumes:
 恢复时 Velero 用快照内容重建 PVC，机理与手工写 `dataSource: {name: nfs-pvc-snap, kind: VolumeSnapshot}` 的 PVC 相同；执行 `velero restore create demo-csi-restore --from-backup demo-csi --namespace-mappings demo:demo-restored --wait` 后用 `kubectl -n demo-restored get pvc,pod` 验证。
 
 若目标是**另一个集群**，快照内容并不跟着走，此时加 `--snapshot-move-data`，由 Kopia 把快照数据上传到对象存储，`describe --details` 会出现 `Data Movement: Data Mover: velero`。另一种指定快照类的方式是在 Backup 上加注解 `velero.io/csi-volumesnapshot-class_nfs.csi.k8s.io: "nfs-csi"`，适合一个集群有多个 CSI 驱动的场景。
+
+### 步骤 6 · 清理
+
+```bash
+kubectl delete namespace demo demo-restored --ignore-not-found
+```
+
+```bash
+velero schedule delete demo-nightly --confirm && velero backup delete --all --confirm
+```
+
+Velero 和 SeaweedFS 可以保留给 [Velero + SeaweedFS 实战](./velero) 继续使用；彻底卸载用 `velero uninstall` 和 `kubectl delete -f ../../backup/velero/seaweedfs.yaml`。
 
 ### 验证清单
 

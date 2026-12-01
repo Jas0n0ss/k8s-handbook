@@ -1,0 +1,10 @@
+apiVersion: projectcontour.io/v1
+kind: HTTPProxy
+metadata: {name: demoapp-split, namespace: dev}
+spec:
+  virtualhost: {fqdn: contour.home.arpa}
+  routes:
+  - conditions: [{prefix: /}]
+    services:
+    - {name: demoapp, port: 80, weight: 90}
+    - {name: demoappv11, port: 80, weight: 10}

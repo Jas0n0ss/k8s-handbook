@@ -30,7 +30,7 @@ kube-scheduler 只处理 `spec.nodeName` 为空的 Pod。它从 watch 流里拿�
 
 ### nodeSelector：最简单的标签匹配
 
-`nodeSelector` 是键值对集合，节点必须同时拥有这些标签且值完全相等，没有 `In`、`Exists` 操作符，也不能表达“尽量”。仓库里 `pod-with-nodeselector.yaml` 写的是 `gpu: ''`，要求标签值恰好为空字符串；用 `kubectl label node k8s-node01 gpu=` 才能匹配，写成 `gpu: 'true'` 则对应非空值。这个细节很容易让 Pod 无事件地 Pending。
+`nodeSelector` 是键值对集合，节点必须同时拥有这些标签且值完全相等，没有 `In`、`Exists` 操作符，也不能表达“尽量”。仓库里 `pod-with-nodeselector.yaml` 写的是 `gpu: ''`，要求标签值恰好为空字符串；用 `kubectl label node worker-1 gpu=` 才能匹配，写成 `gpu: 'true'` 则对应非空值。这个细节很容易让 Pod 无事件地 Pending。
 
 ### 节点亲和：硬约束与软偏好
 
@@ -56,7 +56,7 @@ Pod 亲和回答“我能不能和某类 Pod 待在同一拓扑域”，反亲�
 | `PreferNoSchedule` | 尽量不调度，资源紧张时仍可能落上去 | 不驱逐 |
 | `NoExecute` | 不容忍则不调度 | 不容忍则驱逐，可用 `tolerationSeconds` 延迟 |
 
-添加用 `kubectl taint node k8s-node01 dedicated=gpu:NoSchedule`，删除时在末尾加 `-`。容忍的 `operator` 默认是 `Equal`，要求 key 和 value 都匹配；`Exists` 只要求 key 存在。Kubernetes 自带 `not-ready`、`unreachable`、`memory-pressure`、`disk-pressure` 等污点，控制平面节点在 v1.31 的污点是 `node-role.kubernetes.io/control-plane:NoSchedule`。
+添加用 `kubectl taint node worker-1 dedicated=gpu:NoSchedule`，删除时在末尾加 `-`。容忍的 `operator` 默认是 `Equal`，要求 key 和 value 都匹配；`Exists` 只要求 key 存在。Kubernetes 自带 `not-ready`、`unreachable`、`memory-pressure`、`disk-pressure` 等污点，控制平面节点在 v1.31 的污点是 `node-role.kubernetes.io/control-plane:NoSchedule`。
 
 ### 拓扑分布约束
 
@@ -91,6 +91,16 @@ profiles:
 
 ## 动手实验
 
+**环境**：3 个工作节点（worker-1～3）；清单位于 [`labs/platform/scheduling-policy/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/scheduling-policy)。
+
+```bash
+cd k8s-handbook/labs/platform/scheduling-policy
+```
+
+```bash
+kubectl create namespace sched-lab && kubectl config set-context --current --namespace=sched-lab
+```
+
 ### 实验一：节点亲和与污点容忍
 
 **目标**：只让带 `gpu=true` 的节点接收 demoapp，同时容忍该节点的专用污点。
@@ -98,9 +108,19 @@ profiles:
 **步骤 1 · 给节点打标签并加污点**
 
 ```bash
-kubectl label node k8s-node01 gpu=true
-kubectl taint node k8s-node01 dedicated=gpu:NoSchedule
+kubectl label node worker-1 gpu=true
+kubectl taint node worker-1 dedicated=gpu:NoSchedule
 ```
+
+```bash
+kubectl get node worker-1 -o jsonpath='{.metadata.labels.gpu}{"  "}{.spec.taints}{"\n"}'
+```
+
+```text
+true  [{"effect":"NoSchedule","key":"dedicated","value":"gpu"}]
+```
+
+标签用来**吸引**（亲和），污点用来**排斥**（没有容忍的 Pod 不能来）。专用节点通常两者一起用：只让特定 Pod 来，也只让它们去那里。
 
 **步骤 2 · 创建带亲和与容忍的 Deployment**
 
@@ -136,7 +156,67 @@ kubectl apply -f scheduling-node-affinity.yaml
 kubectl get pod -l app=demoapp-gpu -o wide
 ```
 
-两个副本都应落在 `k8s-node01`。把 `tolerations` 整段删掉再 apply，新 Pod 会因为污点被过滤，事件为 `untolerated taint {dedicated: gpu}`。随后给节点换一个标签值，已运行的 Pod 不会迁移，这正好验证 `IgnoredDuringExecution` 的边界。
+```text
+NAME                           READY   STATUS    RESTARTS   AGE   IP            NODE
+demoapp-gpu-5d7f8c9b6d-k2x8p   1/1     Running   0          15s   10.244.1.60   worker-1
+demoapp-gpu-5d7f8c9b6d-q4r7m   1/1     Running   0          15s   10.244.1.61   worker-1
+```
+
+两个副本都落在 worker-1。普通 Pod 会被污点挡在外面：
+
+```bash
+kubectl create deploy plain --image=nginx:1.27 --replicas=6 && kubectl rollout status deploy/plain
+```
+
+```bash
+kubectl get pod -l app=plain -o custom-columns=NODE:.spec.nodeName --no-headers | sort | uniq -c
+```
+
+```text
+      3 worker-2
+      3 worker-3
+```
+
+**步骤 3 · 故障演练：去掉容忍**
+
+```bash
+kubectl patch deploy demoapp-gpu --type=json -p '[{"op":"remove","path":"/spec/template/spec/tolerations"}]'
+```
+
+```bash
+kubectl get pod -l app=demoapp-gpu
+```
+
+```text
+NAME                           READY   STATUS    RESTARTS   AGE
+demoapp-gpu-5d7f8c9b6d-k2x8p   1/1     Running   0          3m
+demoapp-gpu-5d7f8c9b6d-q4r7m   1/1     Running   0          3m
+demoapp-gpu-6b8c7d9f5d-x5r7q   0/1     Pending   0          10s
+```
+
+```bash
+kubectl describe pod -l app=demoapp-gpu | grep -m1 FailedScheduling
+```
+
+```text
+  Warning  FailedScheduling  10s  default-scheduler  0/4 nodes are available: 1 node(s) had untolerated taint {dedicated: gpu}, 1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }, 2 node(s) didn't match Pod's node affinity/selector. preemption: 0/4 nodes are available: 4 Preemption is not helpful for scheduling.
+```
+
+调度失败的事件逐个节点说明了被过滤的原因，这是排查 Pending 最直接的证据。亲和要求 gpu 节点，污点又不让进，于是无处可去。恢复容忍：
+
+```bash
+kubectl rollout undo deploy/demoapp-gpu
+```
+
+**步骤 4 · IgnoredDuringExecution 的边界**
+
+修改节点标签，已运行的 Pod 不会被赶走：
+
+```bash
+kubectl label node worker-1 gpu=false --overwrite && kubectl get pod -l app=demoapp-gpu -o wide
+```
+
+Pod 仍在 worker-1 上运行。`requiredDuringScheduling...IgnoredDuringExecution` 只在调度时检查；之后节点标签变化不影响已运行的 Pod，但重建的 Pod 会 Pending。污点则不同，`NoExecute` 效果的污点会驱逐不容忍它的已运行 Pod。
 
 ### 实验二：跨可用区拓扑分布
 
@@ -145,9 +225,9 @@ kubectl get pod -l app=demoapp-gpu -o wide
 **步骤 1 · 给节点标注可用区**
 
 ```bash
-kubectl label node k8s-node01 topology.kubernetes.io/zone=zone-a
-kubectl label node k8s-node02 topology.kubernetes.io/zone=zone-b
-kubectl label node k8s-node03 topology.kubernetes.io/zone=zone-c
+kubectl label node worker-1 topology.kubernetes.io/zone=zone-a
+kubectl label node worker-2 topology.kubernetes.io/zone=zone-b
+kubectl label node worker-3 topology.kubernetes.io/zone=zone-c
 ```
 
 **步骤 2 · 创建 Deployment**
@@ -182,7 +262,42 @@ kubectl get pod -l app=spread-demo \
   -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName --no-headers | sort -k2
 ```
 
-三个 zone 各两台节点时，副本应保持每区 2 个。若节点缺少 `topology.kubernetes.io/zone` 标签，`DoNotSchedule` 会让 Pod 直接 Pending；把 `whenUnsatisfiable` 改成 `ScheduleAnyway` 可以先用软约束观察分布，再收紧。
+```text
+spread-demo-6c8d9f7b5d-2xk9p   worker-1
+spread-demo-6c8d9f7b5d-9m4qz   worker-1
+spread-demo-6c8d9f7b5d-c4wln   worker-2
+spread-demo-6c8d9f7b5d-hq8vd   worker-2
+spread-demo-6c8d9f7b5d-tz5rm   worker-3
+spread-demo-6c8d9f7b5d-w8n2k   worker-3
+```
+
+三个 zone 各 2 个，偏差为 0。（如果实验一的污点还在 worker-1 上，这里的 Pod 会因为不容忍污点而只能在两个 zone 之间分布，`DoNotSchedule` 会让多出来的 Pod Pending——先做下面的清理再做本实验，或者删掉污点。）
+
+把副本扩到 7，第 7 个只能放在某一个 zone，偏差变为 1，仍满足 `maxSkew: 1`：
+
+```bash
+kubectl scale deploy spread-demo --replicas=7 && kubectl get pod -l app=spread-demo -o custom-columns=NODE:.spec.nodeName --no-headers | sort | uniq -c
+```
+
+```text
+      3 worker-1
+      2 worker-2
+      2 worker-3
+```若节点缺少 `topology.kubernetes.io/zone` 标签，`DoNotSchedule` 会让 Pod 直接 Pending；把 `whenUnsatisfiable` 改成 `ScheduleAnyway` 可以先用软约束观察分布，再收紧。
+
+### 清理
+
+```bash
+kubectl config set-context --current --namespace=default && kubectl delete namespace sched-lab
+```
+
+```bash
+kubectl taint node worker-1 dedicated=gpu:NoSchedule- && kubectl label node worker-1 gpu-
+```
+
+```bash
+for n in worker-1 worker-2 worker-3; do kubectl label node $n topology.kubernetes.io/zone-; done
+```
 
 ### 验证清单
 

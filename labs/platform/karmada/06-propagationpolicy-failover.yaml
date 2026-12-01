@@ -1,0 +1,21 @@
+apiVersion: policy.karmada.io/v1alpha1
+kind: PropagationPolicy
+metadata: {name: propagationpolicy-failover-demo}
+spec:
+  failover:
+    # Graciously 表示先建后删：等新副本就绪或宽限期超时才驱逐
+    application: {decisionConditions: {tolerationSeconds: 60}, gracePeriodSeconds: 120, purgeMode: Graciously}
+  resourceSelectors:
+    - {apiVersion: apps/v1, kind: Deployment, name: demoapp}
+  placement:
+    clusterTolerations:
+      - {key: cluster.karmada.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 60}
+      - {key: cluster.karmada.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 60}
+    replicaScheduling:
+      replicaSchedulingType: Divided
+      replicaDivisionPreference: Weighted
+      weightPreference:
+        staticWeightList:
+          - {targetCluster: {clusterNames: [member1]}, weight: 3}
+          - {targetCluster: {clusterNames: [member2]}, weight: 1}
+  propagateDeps: true

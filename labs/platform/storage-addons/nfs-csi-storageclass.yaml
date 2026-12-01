@@ -1,0 +1,15 @@
+# NFS CSI 的 StorageClass：每个 PVC 在 NFS 共享下创建一个子目录
+# 不设为默认 StorageClass，避免与 local-path 冲突；需要时在 PVC 里写 storageClassName: nfs-csi
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: nfs-csi
+provisioner: nfs.csi.k8s.io
+parameters:
+  server: nfs-server.nfs.svc.cluster.local
+  share: /
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+allowVolumeExpansion: true
+mountOptions:
+  - nfsvers=4.1

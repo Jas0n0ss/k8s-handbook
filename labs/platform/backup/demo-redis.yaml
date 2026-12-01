@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nfs-pvc
+  namespace: demo
+spec:
+  storageClassName: nfs-csi
+  accessModes: ["ReadWriteMany"]
+  resources: {requests: {storage: 5Gi}}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: redis-with-nfs-pvc
+  namespace: demo
+  annotations:
+    pre.hook.backup.velero.io/command: '["/bin/sh", "-c", "redis-cli BGSAVE"]'
+    pre.hook.backup.velero.io/timeout: "60s"
+spec:
+  containers:
+    - name: redis
+      image: redis:7-alpine
+      volumeMounts: [{name: data, mountPath: /data}]
+  volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: nfs-pvc}

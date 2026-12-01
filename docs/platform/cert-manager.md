@@ -77,19 +77,50 @@ spec:
 
 ## 动手实验
 
+**环境**：1.30+ 集群；实验四需要 [负载均衡与 Ingress](./loadbalancer) 中部署的 Traefik（入口 IP `192.168.2.210`）。清单位于 [`labs/platform/cert-manager/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/cert-manager)。
+
+```bash
+cd k8s-handbook/labs/platform/cert-manager
+```
+
 ### 实验一：用 Helm 安装 cert-manager
 
 ```bash
-helm repo add jetstack https://charts.jetstack.io
-helm repo update
-helm install cert-manager jetstack/cert-manager \
-  --namespace cert-manager --create-namespace \
-  --version v1.16.2 --set crds.enabled=true
+helm repo add jetstack https://charts.jetstack.io && helm repo update
+```
+
+```bash
+helm upgrade --install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace --version v1.21.3 --set crds.enabled=true
+```
+
+```bash
 kubectl -n cert-manager get pods
+```
+
+```text
+NAME                                       READY   STATUS    RESTARTS   AGE
+cert-manager-6d8f7c9b5d-x2k8p              1/1     Running   0          40s
+cert-manager-cainjector-7c9d8b6f5d-q4r7m   1/1     Running   0          40s
+cert-manager-webhook-5b8c7d9f6d-z6n2c      1/1     Running   0          40s
+```
+
+三个组件分工：`cert-manager` 控制器负责签发和续期；`webhook` 校验提交的 Certificate、Issuer 等资源；`cainjector` 把 CA 注入到 webhook 配置中。
+
+安装 `cmctl` 命令行（可选，用于检查和手动续期）：
+
+```bash
+brew install cmctl
+```
+
+```bash
 cmctl check api
 ```
 
-三个 Pod 全部 Running，`cmctl check api` 输出 `The cert-manager API is ready` 即就绪。仓库用静态清单与 `v1.13.3`；`v1.13` 的 chart 用 `installCRDs=true`，`v1.16` 改为 `crds.enabled=true`。
+```text
+The cert-manager API is ready
+```
+
+chart 参数在 v1.15 起从 `installCRDs=true` 改成了 `crds.enabled=true`，照抄旧教程会导致 CRD 没有安装。
 
 ### 实验二：创建自签名 Issuer、私有 CA 与服务端证书
 
@@ -121,6 +152,18 @@ spec:
 
 ```bash
 kubectl apply -f private-ca.yaml
+```
+
+```bash
+kubectl get issuer,certificate
+```
+
+```text
+NAME                                       READY   AGE
+issuer.cert-manager.io/selfsigned-issuer   True    5s
+
+NAME                                     READY   SECRET              AGE
+certificate.cert-manager.io/private-ca   True    private-ca-secret   5s
 ```
 
 **步骤 2 · 用根 CA 签发服务端证书**
@@ -157,7 +200,23 @@ kubectl apply -f nginx-server-cert.yaml
 kubectl get certificate
 ```
 
-两张 Certificate 都应为 `READY=True`，SECRET 分别是 `private-ca-secret` 与 `nginx-server-tls`。
+```text
+NAME           READY   SECRET              AGE
+nginx-server   True    nginx-server-tls    5s
+private-ca     True    private-ca-secret   40s
+```
+
+签发过程会留下一串资源：Certificate → CertificateRequest → 签发结果写入 Secret：
+
+```bash
+kubectl get certificaterequest
+```
+
+```text
+NAME             APPROVED   DENIED   READY   ISSUER              REQUESTER                                         AGE
+nginx-server-1   True                True    private-ca-issuer   system:serviceaccount:cert-manager:cert-manager   10s
+private-ca-1     True                True    selfsigned-issuer   system:serviceaccount:cert-manager:cert-manager   45s
+```
 
 **步骤 3 · 验证证书链**
 
@@ -168,7 +227,24 @@ openssl verify -CAfile ca.crt tls.crt
 openssl x509 -in tls.crt -noout -subject -issuer
 ```
 
-预期 `tls.crt: OK`，且 Issuer 是 `CN = private-ca`。`tls.crt` 里是服务端证书，`ca.crt` 是根 CA，`tls.key` 是私钥，三个键缺一不可。
+```text
+tls.crt: OK
+subject=
+issuer=CN=private-ca
+```
+
+`subject` 为空是正常的：现代证书用 SAN（`dnsNames`）标识身份，不再依赖 CN。查看 SAN：
+
+```bash
+openssl x509 -in tls.crt -noout -ext subjectAltName
+```
+
+```text
+X509v3 Subject Alternative Name: critical
+    DNS:nginx-server.default.svc.cluster.local, DNS:nginx-server
+```
+
+验证链 `tls.crt: OK`，Issuer 是 `CN = private-ca`。`tls.crt` 里是服务端证书，`ca.crt` 是根 CA，`tls.key` 是私钥，三个键缺一不可。
 
 ### 实验三：用 CSR API 给 mason 签发客户端证书
 
@@ -197,8 +273,20 @@ kubectl certificate approve mason && kubectl get csr mason
 ```bash
 kubectl get csr mason -o jsonpath='{.status.certificate}' | base64 -d > mason.crt
 openssl x509 -in mason.crt -noout -subject -issuer
-kubectl --client-certificate=mason.crt --client-key=mason.key \
-  --certificate-authority=ca.crt --server=https://kubeapi.magedu.com:6443 auth whoami
+```
+
+注意：校验 API Server 要用**集群的 CA**，而不是实验二生成的私有 CA（那个 `ca.crt` 只能校验 `nginx-server` 证书）。从当前 kubeconfig 取出集群 CA 和 API 地址：
+
+```bash
+kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > cluster-ca.crt
+```
+
+```bash
+SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+```
+
+```bash
+kubectl --kubeconfig=/dev/null --client-certificate=mason.crt --client-key=mason.key --certificate-authority=cluster-ca.crt --server="$SERVER" auth whoami
 ```
 
 预期输出：
@@ -212,7 +300,117 @@ Username    mason
 Groups      [developers system:authenticated]
 ```
 
-此时 mason 只有身份，没有任何权限。执行 `kubectl auth can-i get pods` 会得到 `no`，需要另外创建 RoleBinding 把 `developers` 组绑到某个 Role 上。
+此时 mason 只有身份，没有任何权限。执行 `kubectl auth can-i get pods` 会得到 `no`，需要另外创建 RoleBinding 把 `developers` 组绑到某个 Role 上，完整流程见 [认证与安全](../core/security) 实验二。这里的 CSR 由 Kubernetes 自己的 CA 签发，与 cert-manager 无关——两者是不同的签发渠道。
+
+### 实验四：给 Traefik 上的站点签发 HTTPS 证书
+
+**目标**：建立集群级私有 CA（ClusterIssuer），为 `whoami.home.arpa` 自动签发证书，Traefik 用它提供 HTTPS，客户端用根 CA 校验通过；再观察续期。
+
+**步骤 1 · 集群级私有 CA**
+
+```yaml [lab-ca-clusterissuer.yaml]
+{L('lab-ca-clusterissuer.yaml')}
+```
+
+```bash
+kubectl apply -f lab-ca-clusterissuer.yaml
+```
+
+```bash
+kubectl get clusterissuer && kubectl -n cert-manager get certificate lab-root-ca
+```
+
+```text
+NAME         READY   AGE
+lab-ca       True    10s
+selfsigned   True    10s
+NAME          READY   SECRET        AGE
+lab-root-ca   True    lab-root-ca   10s
+```
+
+Issuer 只能在自己的命名空间签发；ClusterIssuer 可以给任何命名空间签发，适合做全集群统一的 CA。
+
+**步骤 2 · 签发证书并配置 HTTPS 入口**
+
+```yaml [https-whoami.yaml]
+{L('https-whoami.yaml')}
+```
+
+```bash
+kubectl apply -f https-whoami.yaml && kubectl wait --for=condition=Ready certificate/whoami-tls --timeout=60s
+```
+
+```bash
+kubectl get certificate whoami-tls -o jsonpath='{{.status.notAfter}}{{"  renewal: "}}{{.status.renewalTime}}{{"\n"}}'
+```
+
+```text
+2027-03-01T12:00:00Z  renewal: 2027-02-14T12:00:00Z
+```
+
+cert-manager 会在 `renewalTime`（到期前 15 天）自动续期，不需要任何定时任务。
+
+**步骤 3 · 客户端校验**
+
+取出根 CA：
+
+```bash
+kubectl -n cert-manager get secret lab-root-ca -o jsonpath='{{.data.ca\.crt}}' | base64 -d > lab-root-ca.crt
+```
+
+```bash
+curl -s --cacert lab-root-ca.crt --resolve whoami.home.arpa:443:192.168.2.210 https://whoami.home.arpa/ | head -3
+```
+
+```text
+Hostname: whoami-7d9c8b6f5d-q4r7m
+IP: 127.0.0.1
+IP: 10.244.2.51
+```
+
+不带 `--cacert` 时 curl 报 `self-signed certificate in certificate chain`：系统不认识这个私有 CA。把 `lab-root-ca.crt` 导入操作系统或浏览器的受信任根证书后，所有由 `lab-ca` 签发的站点都会被信任。
+
+查看 Traefik 实际出示的证书：
+
+```bash
+openssl s_client -connect 192.168.2.210:443 -servername whoami.home.arpa </dev/null 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName
+```
+
+```text
+issuer=CN=Homelab Root CA
+X509v3 Subject Alternative Name: critical
+    DNS:whoami.home.arpa
+```
+
+**步骤 4 · 手动触发续期**
+
+```bash
+cmctl renew whoami-tls
+```
+
+```bash
+kubectl get certificaterequest -l cert-manager.io/certificate-name=whoami-tls
+```
+
+```text
+NAME           APPROVED   DENIED   READY   ISSUER   REQUESTER                                         AGE
+whoami-tls-1   True                True    lab-ca   system:serviceaccount:cert-manager:cert-manager   5m
+whoami-tls-2   True                True    lab-ca   system:serviceaccount:cert-manager:cert-manager   5s
+```
+
+Secret 被原地更新，Traefik 监听到 Secret 变化后自动加载新证书，不需要重启。
+
+### 清理
+
+```bash
+kubectl delete -f https-whoami.yaml -f nginx-server-cert.yaml -f private-ca.yaml
+```
+
+```bash
+kubectl delete csr mason --ignore-not-found; rm -f mason.* tls.crt ca.crt cluster-ca.crt lab-root-ca.crt certificatesignrequest-mason.yaml
+```
+
+`lab-ca` ClusterIssuer 可以保留，后续章节（Harbor、Rancher 的私有 CA 方式）会用到同样的模式。
 
 ### 验证清单
 
@@ -233,7 +431,7 @@ Groups      [developers system:authenticated]
 ## 进阶挑战
 
 1. 用 `kube-root-ca` 作为 ClusterIssuer，给一个运维用户签发 `system:masters` 组的客户端证书，并说明这种做法的风险。
-2. 配置 DNS-01 挑战，为 `*.magedu.com` 申请通配符证书，并比较它与 HTTP-01 的适用边界。
+2. 配置 DNS-01 挑战，为你自己的域名（如 `*.example.com`）申请通配符证书，并比较它与 HTTP-01 的适用边界。
 
 ## 小结
 

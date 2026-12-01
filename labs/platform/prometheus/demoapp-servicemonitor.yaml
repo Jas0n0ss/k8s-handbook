@@ -1,0 +1,12 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: demoapp
+  labels: {release: prometheus}
+spec:
+  jobLabel: app
+  selector:
+    matchLabels: {app: demoapp}
+  endpoints:
+  - targetPort: 80
+    path: /metrics

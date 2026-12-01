@@ -1,0 +1,9 @@
+# userID 超出 schema 允许的范围（1–65535），会被 API Server 拒绝
+apiVersion: auth.example.com/v1alpha1
+kind: User
+metadata:
+  name: bad
+  namespace: default
+spec:
+  userID: 0
+  groups: ["guests"]

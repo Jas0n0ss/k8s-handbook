@@ -1,0 +1,29 @@
+# Fluent Bit 官方 chart：沿用默认的 tail 输入（解析 CRI 格式）与 kubernetes 过滤器，
+# 只把输出改为 ECK 管理的 Elasticsearch。
+# helm upgrade --install fluent-bit fluent/fluent-bit -n logging -f fluent-bit-values.yaml
+env:
+  - name: ES_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: elasticsearch-es-elastic-user   # ECK 自动生成的 elastic 用户密码
+        key: elastic
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+config:
+  outputs: |
+    [OUTPUT]
+        Name               es
+        Match              kube.*
+        Host               elasticsearch-es-http.logging.svc
+        Port               9200
+        HTTP_User          elastic
+        HTTP_Passwd        ${ES_PASSWORD}
+        tls                On
+        tls.verify         Off
+        Logstash_Format    On
+        Logstash_Prefix    k8s-cluster
+        Suppress_Type_Name On
+        Replace_Dots       On
+        Retry_Limit        False

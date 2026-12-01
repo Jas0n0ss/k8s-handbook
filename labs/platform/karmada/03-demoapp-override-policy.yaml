@@ -1,0 +1,11 @@
+apiVersion: policy.karmada.io/v1alpha1
+kind: OverridePolicy
+metadata: {name: overridepolicy-demo}
+spec:
+  resourceSelectors:
+    - {apiVersion: apps/v1, kind: Deployment, name: demoapp}   # 写了 name 就不看 labelSelector
+  overrideRules:
+    - targetCluster: {clusterNames: [member2]}
+      overriders:
+        imageOverrider:
+          - {component: Tag, operator: replace, value: "v1.1"}   # 只在 member2 换 tag

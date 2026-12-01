@@ -16,8 +16,8 @@
 - 用节点亲和、Pod 亲和、污点、拓扑分布与优先级控制调度结果
 - 用 Prometheus、Grafana、Loki / ELK 建立指标与日志闭环
 - 在 Calico 与 Cilium 之间做选型，配置 NetworkPolicy 与 Hubble
-- 用 MetalLB + ingress-nginx 暴露服务，并做灰度发布
-- 用 OpenEBS / NFS CSI / MinIO 提供持久存储
+- 用 MetalLB + Traefik 暴露服务，并做灰度发布
+- 用 OpenEBS / NFS CSI / Rook-Ceph / Longhorn 提供持久存储
 - 用 cert-manager 自动签发证书，用 Velero 完成备份恢复
 - 用 Contour/HTTPProxy 做灰度、镜像与 TLS 路由
 - 用 CRD、聚合 API 与 Operator 扩展 Kubernetes

@@ -1,0 +1,19 @@
+# 按请求头灰度：带 X-Canary: always 的请求进 v1.1，其余进 v1.0
+# 两条规则 Host 相同，Traefik 按规则长度决定优先级：带 Header 的规则更长，先匹配
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: demoapp-by-header
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`header.home.arpa`) && Header(`X-Canary`, `always`)
+      kind: Rule
+      services:
+        - name: demoapp-v11
+          port: 80
+    - match: Host(`header.home.arpa`)
+      kind: Rule
+      services:
+        - name: demoapp-v10
+          port: 80

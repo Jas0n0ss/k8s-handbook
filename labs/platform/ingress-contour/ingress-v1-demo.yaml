@@ -1,0 +1,17 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: demoapp, namespace: dev}
+spec:
+  ingressClassName: contour
+  tls:
+  - {hosts: ["contour.home.arpa"], secretName: tls-contour-demo}
+  rules:
+  - host: contour.home.arpa
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: demoapp
+            port: {number: 80}

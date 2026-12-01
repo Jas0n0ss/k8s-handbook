@@ -1,0 +1,50 @@
+# 两个版本的 demoapp，各自一个 Service，用于灰度实验
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demoapp-v10
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: demoapp, version: v1.0}
+  template:
+    metadata:
+      labels: {app: demoapp, version: v1.0}
+    spec:
+      containers:
+        - name: demoapp
+          image: ikubernetes/demoapp:v1.0
+          ports: [{name: http, containerPort: 80}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demoapp-v10
+spec:
+  selector: {app: demoapp, version: v1.0}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demoapp-v11
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: demoapp, version: v1.1}
+  template:
+    metadata:
+      labels: {app: demoapp, version: v1.1}
+    spec:
+      containers:
+        - name: demoapp
+          image: ikubernetes/demoapp:v1.1
+          ports: [{name: http, containerPort: 80}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demoapp-v11
+spec:
+  selector: {app: demoapp, version: v1.1}
+  ports: [{name: http, port: 80, targetPort: http}]

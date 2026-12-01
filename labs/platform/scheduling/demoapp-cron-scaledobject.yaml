@@ -1,0 +1,17 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: demoapp-cron
+spec:
+  scaleTargetRef:
+    name: demoapp
+  minReplicaCount: 0
+  maxReplicaCount: 6
+  cooldownPeriod: 60
+  triggers:
+  - type: cron
+    metadata:
+      timezone: Asia/Shanghai
+      start: "0 9 * * *"
+      end: "0 10 * * *"
+      desiredReplicas: "4"

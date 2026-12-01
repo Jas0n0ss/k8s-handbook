@@ -124,41 +124,54 @@ Calico 的 Felix 把策略翻译成 iptables 或 eBPF 规则，挂在 veth 的�
 
 ### 实验一：用 cilium install 部署无 kube-proxy 的集群
 
-**目标**：在 v1.31 集群上以 VXLAN + Kubernetes IPAM 部署 Cilium，开启 kube-proxy replacement 与 Hubble，并能逐流观察。
+**目标**：以 VXLAN + Kubernetes IPAM 部署 Cilium，开启 kube-proxy replacement 与 Hubble，并能逐流观察。
+
+**环境**：按 [集群部署](../start/cluster-install) 准备好的节点（尚未初始化，或已用 `reset-node.sh` 重置）；清单位于 [`labs/platform/cni/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/cni)。
 
 **步骤 1 · 初始化时跳过 kube-proxy**
 
+沿用 [集群部署](../start/cluster-install) 的 `kubeadm-init.yaml`，只多加一个参数：
+
 ```bash
-sudo kubeadm init \
-  --control-plane-endpoint=kubeapi.magedu.com \
-  --kubernetes-version=v1.31.0 \
-  --pod-network-cidr=10.244.0.0/16 \
-  --image-repository=registry.aliyuncs.com/google_containers \
-  --skip-phases=addon/kube-proxy
+sudo kubeadm init --config ../../start/cluster-install/kubeadm-init.yaml --upload-certs --skip-phases=addon/kube-proxy
 ```
 
-加入工作节点后先不要执行 `kubectl apply` 任何 CNI。此时节点是 `NotReady`，符合预期。
+```bash
+kubectl -n kube-system get ds kube-proxy
+```
+
+```text
+Error from server (NotFound): daemonsets.apps "kube-proxy" not found
+```
+
+没有 kube-proxy，Service 的转发将完全由 Cilium 的 eBPF 程序完成。加入工作节点后先不要安装任何 CNI，此时节点是 `NotReady`，符合预期。
+
+安装 cilium 命令行工具（在管理机上）：
+
+```bash
+brew install cilium-cli hubble
+```
+
+Linux 管理机从 [cilium-cli 发布页](https://github.com/cilium/cilium-cli/releases) 下载对应架构的二进制。
 
 **步骤 2 · 安装 Cilium**
 
 ```bash
 cilium install \
-  --version v1.15.6 \
+  --version 1.20.5 \
   --namespace kube-system \
-  --set k8sServiceHost=kubeapi.magedu.com \
+  --set k8sServiceHost=k8s-api.home.arpa \
   --set k8sServicePort=6443 \
-  --set kubeProxyReplacement=strict \
+  --set kubeProxyReplacement=true \
   --set ipam.mode=kubernetes \
   --set routingMode=tunnel \
   --set tunnelProtocol=vxlan \
-  --set ipam.operator.clusterPoolIPv4PodCIDRList=10.244.0.0/16 \
-  --set ipam.operator.clusterPoolIPv4MaskSize=24 \
   --set hubble.enabled=true \
   --set hubble.relay.enabled=true \
   --set hubble.ui.enabled=true
 ```
 
-`--version` 对齐仓库 playbook 中的 `cilium_version: v1.15.6`。`k8sServiceHost` 必须填控制面可达地址，否则 agent 起不来。若用 `routingMode=native`，追加 `--set ipv4NativeRoutingCIDR=10.244.0.0/16 --set autoDirectNodeRoutes=true`，并确认节点间能直路由该网段。`ipam.mode=kubernetes` 时 clusterPool 参数不会生效，地址仍由 kubeadm 分配的 PodCIDR 决定。
+`kubeProxyReplacement=strict` 是 1.14 之前的写法，现在用 `true`。`k8sServiceHost` 必须填控制面可达的地址：没有 kube-proxy 时 `kubernetes` 这个 Service 的 ClusterIP 还无法转发，Cilium agent 只能直接连 API Server，填错 agent 就起不来。若用 `routingMode=native`，追加 `--set ipv4NativeRoutingCIDR=10.244.0.0/16 --set autoDirectNodeRoutes=true`，并确认节点间能直路由该网段。`ipam.mode=kubernetes` 表示每个节点的 Pod 网段由 kubeadm（`podSubnet`）分配，Cilium 直接使用。
 
 **步骤 3 · 检查状态**
 
@@ -169,15 +182,51 @@ kubectl -n kube-system get pods -l k8s-app=cilium -o wide
 
 预期输出（版本与 Pod 哈希随环境变化）：
 
-```console
-Cilium:          OK
-Operator:        OK
-Hubble Relay:    OK
-Cluster health:  4/4 reachable
+```text
+    /¯¯\
+ /¯¯\__/¯¯\    Cilium:             OK
+ \__/¯¯\__/    Operator:           OK
+ /¯¯\__/¯¯\    Envoy DaemonSet:    OK
+ \__/¯¯\__/    Hubble Relay:       OK
+    \__/       ClusterMesh:        disabled
 
-NAME           READY   STATUS    RESTARTS   AGE
-cilium-2x7kq   1/1     Running   0          3m
+DaemonSet              cilium             Desired: 4, Ready: 4/4, Available: 4/4
+Deployment             cilium-operator    Desired: 1, Ready: 1/1, Available: 1/1
+Deployment             hubble-relay       Desired: 1, Ready: 1/1, Available: 1/1
 ```
+
+确认 kube-proxy 替代已生效：
+
+```bash
+kubectl -n kube-system exec ds/cilium -- cilium-dbg status | grep KubeProxyReplacement
+```
+
+```text
+KubeProxyReplacement:    True   [eth0   192.168.2.11 (Direct Routing)]
+```
+
+查看 Cilium 为 Service 生成的 eBPF 负载均衡表：
+
+```bash
+kubectl -n kube-system exec ds/cilium -- cilium-dbg service list | head -5
+```
+
+```text
+ID   Frontend               Service Type   Backend
+1    10.96.0.1:443/TCP      ClusterIP      1 => 192.168.2.11:6443/TCP (active)
+2    10.96.0.10:53/UDP      ClusterIP      1 => 10.244.1.12:53/UDP (active)
+                                           2 => 10.244.2.7:53/UDP (active)
+```
+
+节点上 `iptables-save | grep KUBE-SVC` 不再有输出——Service 不再依赖 iptables 规则。
+
+**步骤 3b · 连通性测试（可选，约 5 分钟）**
+
+```bash
+cilium connectivity test --test '!/pod-to-world'
+```
+
+它会部署一组测试 Pod，覆盖 Pod 到 Pod、Pod 到 Service、NodePort、网络策略等场景，最后输出 `✅ All N tests successful`。离线环境用 `--test '!/pod-to-world'` 跳过访问公网的用例。完成后删除测试命名空间：`kubectl delete ns cilium-test-1`。
 
 **步骤 4 · 用 Hubble 看流量**
 
@@ -197,14 +246,20 @@ default   demoapp-6f9c8b7d4-abcde   10.244.2.9:80    -> 10.244.1.7:41234 http-re
 
 ### 实验二：把 Calico master 改造成 Route Reflector
 
-**目标**：在 4 节点 Calico 集群上关闭 full-mesh，让普通节点只与 master 建 BGP 会话。
+**目标**：在 4 节点 Calico 集群上关闭 full-mesh，让普通节点只与 cp-1 建 BGP 会话。
+
+**环境**：按 [集群部署](../start/cluster-install) 方案 A 安装的 Calico（Operator 方式，已启用 Calico API Server，所以可以直接用 `kubectl` 管理 `projectcalico.org/v3` 资源）。查看 BGP 状态需要 `calicoctl`：
+
+```bash
+curl -fsSL -o calicoctl https://github.com/projectcalico/calico/releases/download/v3.33.1/calicoctl-linux-amd64 && chmod +x calicoctl && sudo mv calicoctl /usr/local/bin/
+```
 
 **步骤 1 · 给 RR 节点打 Cluster ID 与标签**
 
 ```bash
-kubectl annotate node k8s-master01.magedu.com \
+kubectl annotate node cp-1 \
   projectcalico.org/RouteReflectorClusterID=224.0.99.1
-kubectl label node k8s-master01.magedu.com route-reflector=true
+kubectl label node cp-1 route-reflector=true
 ```
 
 Cluster ID 只需是集群内唯一、所有 RR 一致的标识（Calico 官方示例用 `224.0.0.1`）。仓库正文写 `224.0.99.1`、命令却写成 `244.0.99.1`；本实验统一用 `224.0.99.1`，多 RR 时必须完全相同。
@@ -212,7 +267,7 @@ Cluster ID 只需是集群内唯一、所有 RR 一致的标识（Calico 官方�
 **步骤 2 · 创建指向 RR 的 BGPPeer**
 
 ```yaml [bgppeer-with-rr.yaml]
-apiVersion: crd.projectcalico.org/v1
+apiVersion: projectcalico.org/v3
 kind: BGPPeer
 metadata:
   name: peer-with-route-reflector
@@ -229,7 +284,7 @@ kubectl apply -f bgppeer-with-rr.yaml
 **步骤 3 · 关闭 full-mesh 并统一 ASN**
 
 ```yaml [bgpconfiguration-default.yaml]
-apiVersion: crd.projectcalico.org/v1
+apiVersion: projectcalico.org/v3
 kind: BGPConfiguration
 metadata:
   name: default
@@ -244,7 +299,12 @@ spec:
 
 ```bash
 kubectl apply -f bgpconfiguration-default.yaml
-calicoctl node status
+```
+
+在 RR（cp-1）上：
+
+```bash
+sudo calicoctl node status
 ```
 
 在 RR 上应看到与所有节点均为 `node specific / Established`，普通节点上只剩指向 RR 的一条：
@@ -253,7 +313,7 @@ calicoctl node status
 +--------------+---------------+-------+-------------+
 | PEER ADDRESS |   PEER TYPE   | STATE |    INFO     |
 +--------------+---------------+-------+-------------+
-| 172.29.7.1   | node specific | up    | Established |
+| 192.168.2.11 | node specific | up    | Established |
 +--------------+---------------+-------+-------------+
 ```
 

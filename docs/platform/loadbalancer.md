@@ -7,7 +7,7 @@ prereq: "Service、CNI 与 DNS"
 
 # 负载均衡与 Ingress 流量入口
 
-> 云上点一下就能拿到的 LoadBalancer，在裸金属集群里默认永远是 Pending。本章先补齐四层：用 MetalLB 分配并通告 VIP；再补齐七层：用 ingress-nginx 做域名与路径路由，最后把一条流量按权重和请求头切给新版本。
+> 云上点一下就能拿到的 LoadBalancer，在裸金属集群里默认永远是 Pending。本章先补齐四层：用 MetalLB 分配并通告 VIP；再补齐七层：用 Traefik 做域名与路径路由，最后把一条流量按权重和请求头切给新版本。
 
 ## 你将学到
 
@@ -54,11 +54,17 @@ OpenELB 来自 KubeSphere 生态，能力与 MetalLB 高度重叠：`Eip` 资源
 
 ### ingress-nginx 与 Ingress v1
 
+::: warning ingress-nginx 已退役
+Kubernetes 社区的 ingress-nginx 于 2025 年 11 月宣布退役，2026 年 3 月起不再发布任何版本和安全补丁。下文保留它的原理说明，因为大量存量集群仍在使用；本章实验改用 [Traefik](./traefik)，迁移方法见 [ingress-nginx 迁移指南](./ingress-nginx-migration)。
+:::
+
 ingress-nginx 由一个监听 80/443 的控制器 Deployment（通常以 `LoadBalancer` Service 暴露，正好接 MetalLB）和一组 admission webhook 组成。它默认只处理 `ingressClassName: nginx` 的对象；仓库 canary 清单里的 `kubernetes.io/ingress.class` 注解从 v1.18 起废弃，v1.31 上应改用 `ingressClassName`，照抄旧清单可能「创建成功却没有路由」。
 
 Ingress v1 的后端结构也变了：`serviceName`/`servicePort` 被 `service.name`/`service.port.number` 取代，`pathType` 成为必填。`Prefix` 按路径段匹配，`Exact` 要求完全相等。TLS 通过 `spec.tls` 引用 `kubernetes.io/tls` 类型的 Secret，其中必须有 `tls.crt` 与 `tls.key`；实验里的 `demoapp-tls` 需提前创建，或交给 cert-manager 生成。
 
 ### 金丝雀发布的五种切流方式
+
+下表是 ingress-nginx 的注解写法。同样的能力在 Traefik 中用 `TraefikService` 的权重和 `IngressRoute` 的 `Header()` 匹配实现（见实验三），在 Gateway API 中用 `backendRefs[].weight` 和 `matches.headers` 实现（见 [Gateway API 实战](../tech/gateway-api-lab)）。
 
 创建一个与主 Ingress 同 host、同 path 的 canary Ingress，加 `nginx.ingress.kubernetes.io/canary: "true"`，再选一种切流条件。多个条件同时存在时，优先级从高到低是 header-value、header、cookie、weight。
 
@@ -74,154 +80,334 @@ Ingress v1 的后端结构也变了：`serviceName`/`servicePort` 被 `service.n
 
 ## 动手实验
 
-### 实验一：部署 MetalLB 并拿到 EXTERNAL-IP
-
-**步骤 1 · 开启 StrictARP 并部署 MetalLB**
+**环境**：裸金属或虚拟机集群（kind 拿不到局域网 IP），节点在 `192.168.2.0/24`，且 `192.168.2.210-250` 未被 DHCP 占用；清单位于 [`labs/platform/loadbalancer/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/loadbalancer)。
 
 ```bash
-kubectl get configmap kube-proxy -n kube-system -o yaml | \
-  sed -e "s/strictARP: false/strictARP: true/" | \
-  kubectl apply -f - -n kube-system
-kubectl rollout restart ds/kube-proxy -n kube-system
-METALLB_VERSION='v0.13.12'
-kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/${METALLB_VERSION}/config/manifests/metallb-native.yaml
+cd k8s-handbook/labs/platform/loadbalancer
 ```
 
-`v0.13.12` 已偏旧，新环境可用 v0.14.x，CRD 组与字段名不变。
+### 实验一：部署 MetalLB 并拿到 EXTERNAL-IP
 
-**步骤 2 · 创建地址池与 L2 通告**
+**步骤 1 · 没有 MetalLB 时**
+
+```bash
+kubectl create deployment lbtest --image=ikubernetes/demoapp:v1.0 && kubectl expose deployment lbtest --type=LoadBalancer --port=80
+```
+
+```bash
+kubectl get svc lbtest
+```
+
+```text
+NAME     TYPE           CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE
+lbtest   LoadBalancer   10.96.201.33    <pending>     80:31224/TCP   10s
+```
+
+`<pending>` 会一直持续：没有任何组件负责分配外部 IP。
+
+**步骤 2 · kube-proxy 为 IPVS 模式时开启 strictARP**
+
+```bash
+kubectl -n kube-system get cm kube-proxy -o jsonpath='{.data.config\.conf}' | grep -E '^mode|strictARP'
+```
+
+```text
+mode: ""
+  strictARP: false
+```
+
+`mode` 为空或 `iptables`（kubeadm 默认）时不需要处理；为 `ipvs` 时执行：
+
+```bash
+kubectl get configmap kube-proxy -n kube-system -o yaml | sed -e "s/strictARP: false/strictARP: true/" | kubectl apply -f - -n kube-system && kubectl rollout restart ds/kube-proxy -n kube-system
+```
+
+**步骤 3 · 安装 MetalLB**
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/v0.16.2/config/manifests/metallb-native.yaml
+```
+
+```bash
+kubectl -n metallb-system wait --for=condition=Ready pod --all --timeout=180s
+```
+
+```text
+pod/controller-7d8c9b6f5d-x2k8p condition met
+pod/speaker-4xk2p condition met
+pod/speaker-8wqzl condition met
+pod/speaker-q4r7m condition met
+pod/speaker-z6n2c condition met
+```
+
+`controller` 负责从地址池**分配** IP，每个节点上的 `speaker` 负责**通告**（L2 模式下回答 ARP）。
+
+**步骤 4 · 创建地址池与 L2 通告**
 
 ```yaml [metallb-pool-l2.yaml]
+# MetalLB 地址池与 L2 通告（地址段与手册的实验环境一致）
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool
 metadata:
-  name: localip-pool
+  name: lab-pool
   namespace: metallb-system
 spec:
   addresses:
-  - 172.29.7.51-172.29.7.80
+    - 192.168.2.210-192.168.2.250
   autoAssign: true
   avoidBuggyIPs: true
 ---
 apiVersion: metallb.io/v1beta1
 kind: L2Advertisement
 metadata:
-  name: localip-pool-l2a
+  name: lab-pool-l2
   namespace: metallb-system
 spec:
   ipAddressPools:
-  - localip-pool
-  interfaces:
-  - enp1s0
+    - lab-pool
+  # 多网卡节点时取消注释并写上与 192.168.2.0/24 同网段的网卡名
+  # interfaces:
+  #   - eth0
 ```
 
 ```bash
 kubectl apply -f metallb-pool-l2.yaml
 ```
 
-**步骤 3 · 创建 LoadBalancer Service**
+```bash
+kubectl get svc lbtest
+```
+
+```text
+NAME     TYPE           CLUSTER-IP     EXTERNAL-IP     PORT(S)        AGE
+lbtest   LoadBalancer   10.96.201.33   192.168.2.211   80:31224/TCP   2m
+```
+
+`<pending>` 立刻变成了池里的地址。从集群外（笔记本）访问：
 
 ```bash
-kubectl create deployment demoapp --image=ikubernetes/demoapp:v1.0 --replicas=2
-kubectl create service loadbalancer demoapp --tcp=80:80
-kubectl get svc demoapp -w
+curl -s http://192.168.2.211/
 ```
 
-```console
-NAME      TYPE           CLUSTER-IP     EXTERNAL-IP    PORT(S)        AGE
-demoapp   LoadBalancer   10.97.7.114    172.29.7.51    80:30072/TCP   8m
+```text
+iKubernetes demoapp v1.0 !! ClientIP: 192.168.2.22, ServerName: lbtest-6c9f7d8b5c-2xk9p, ServerIP: 10.244.2.40!
 ```
 
-### 实验二：用 Helm 部署 ingress-nginx
+**步骤 5 · 看清 L2 模式由哪个节点应答**
 
 ```bash
-helm install ingress-nginx ingress-nginx \
-  --repo https://kubernetes.github.io/ingress-nginx \
-  --namespace ingress-nginx \
-  --set controller.metrics.enabled=true \
-  --create-namespace
-kubectl -n ingress-nginx get svc ingress-nginx-controller
+kubectl get events --field-selector involvedObject.name=lbtest | grep nodeAssigned
 ```
 
-预期 `EXTERNAL-IP` 是 MetalLB 池中的地址（如 `172.29.7.52`）。metrics 在控制器 10254 端口；需要 Prometheus 自动发现时，再加 `controller.podAnnotations."prometheus\.io/scrape"="true"`。
+```text
+Normal   nodeAssigned   service/lbtest   announcing from node "worker-2" with protocol "layer2"
+```
+
+在笔记本上看 ARP 表，VIP 对应的 MAC 就是 worker-2 的网卡：
+
+```bash
+arp -n 192.168.2.211
+```
+
+```text
+? (192.168.2.211) at 52:54:00:ab:cd:22 on en0 ifscope [ethernet]
+```
+
+L2 模式下所有流量先到 worker-2，再由 kube-proxy 转发到各 Pod——这是单点瓶颈，worker-2 宕机时 MetalLB 会在其他节点重新通告（几秒内恢复）。上面 `ClientIP` 是节点地址而非笔记本地址，因为默认 `externalTrafficPolicy: Cluster` 会做源地址转换。
+
+```bash
+kubectl delete deploy,svc lbtest
+```
+
+### 实验二：用 Helm 部署 Traefik 作为 Ingress Controller
+
+```yaml [traefik-values.yaml]
+# Traefik 作为 Ingress Controller：同时支持标准 Ingress 和 IngressRoute CRD
+# helm upgrade --install traefik traefik/traefik -n traefik-system --create-namespace -f traefik-values.yaml
+service:
+  spec:
+    type: LoadBalancer
+  annotations:
+    metallb.io/loadBalancerIPs: 192.168.2.210   # 从 MetalLB 地址池固定一个入口 IP
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+providers:
+  kubernetesIngress:
+    enabled: true
+  kubernetesCRD:
+    enabled: true
+    allowCrossNamespace: true
+accessLog:
+  enabled: true
+```
+
+```bash
+helm repo add traefik https://traefik.github.io/charts && helm repo update
+```
+
+```bash
+helm upgrade --install traefik traefik/traefik -n traefik-system --create-namespace -f traefik-values.yaml
+```
+
+```bash
+kubectl -n traefik-system get svc traefik && kubectl get ingressclass
+```
+
+```text
+NAME      TYPE           CLUSTER-IP     EXTERNAL-IP     PORT(S)                      AGE
+traefik   LoadBalancer   10.96.88.120   192.168.2.210   80:31080/TCP,443:31443/TCP   30s
+NAME      CONTROLLER                      PARAMETERS   AGE
+traefik   traefik.io/ingress-controller   <none>       30s
+```
+
+入口拿到了固定的 `192.168.2.210`（来自 Service 上的 `metallb.io/loadBalancerIPs` 注解）。这就是四层与七层的衔接：MetalLB 把包送到节点，Traefik 按域名和路径选后端。
+
+部署两个版本的应用和一个普通 Ingress：
+
+```bash
+kubectl apply -f demoapp-versions.yaml -f demoapp-ingress.yaml && kubectl rollout status deploy/demoapp-v10 && kubectl rollout status deploy/demoapp-v11
+```
+
+```bash
+curl -s -H 'Host: demoapp.home.arpa' http://192.168.2.210/
+```
+
+```text
+iKubernetes demoapp v1.0 !! ClientIP: 10.244.1.70, ServerName: demoapp-v10-7c9d8b6f5d-q4r7m, ServerIP: 10.244.2.42!
+```
+
+不带 Host 头访问会得到 Traefik 的 `404 page not found`：Ingress 规则按域名匹配，没有匹配到任何规则。
 
 ### 实验三：按权重与 Header 灰度
 
-**步骤 1 · 部署两个版本并建立主 Ingress 与权重 canary**
+**步骤 1 · 按权重：90% 到 v1.0，10% 到 v1.1**
 
-```bash
-kubectl apply -f deploy-demoap-v1_0.yaml
-kubectl apply -f deploy-demoap-v1_1.yaml
-```
-
-```yaml [ingress-canary-weight.yaml]
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+```yaml [canary-weighted.yaml]
+# 按权重灰度：90% 到 v1.0，10% 到 v1.1
+apiVersion: traefik.io/v1alpha1
+kind: TraefikService
 metadata:
-  name: demoapp
+  name: demoapp-weighted
 spec:
-  ingressClassName: nginx
-  tls:
-  - hosts: ["demoapp.magedu.com"]
-    secretName: demoapp-tls
-  rules:
-  - host: demoapp.magedu.com
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: demoapp-v10
-            port:
-              number: 80
+  weighted:
+    services:
+      - name: demoapp-v10
+        port: 80
+        weight: 90
+      - name: demoapp-v11
+        port: 80
+        weight: 10
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
 metadata:
-  name: demoapp-canary-by-weight
-  annotations:
-    nginx.ingress.kubernetes.io/canary: "true"
-    nginx.ingress.kubernetes.io/canary-weight: "10"
+  name: demoapp-canary
 spec:
-  ingressClassName: nginx
-  rules:
-  - host: demoapp.magedu.com
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: demoapp-v11
-            port:
-              number: 80
+  entryPoints: [web]
+  routes:
+    - match: Host(`canary.home.arpa`)
+      kind: Rule
+      services:
+        - name: demoapp-weighted
+          kind: TraefikService
 ```
 
 ```bash
-kubectl apply -f ingress-canary-weight.yaml
-for i in $(seq 1 20); do curl -s -H 'Host: demoapp.magedu.com' http://172.29.7.52/; echo; done
+kubectl apply -f canary-weighted.yaml
 ```
-
-预期约 2 条来自 v1.1，其余来自 v1.0（正文以镜像实际返回为准）。也可以看控制器 access log，upstream 会在 `default-demoapp-v10-80` 与 `default-demoapp-v11-80` 之间切换。
-
-**步骤 2 · 把权重 canary 改成 Header canary**
 
 ```bash
-kubectl annotate --overwrite ingress demoapp-canary-by-weight \
-  nginx.ingress.kubernetes.io/canary-weight- \
-  nginx.ingress.kubernetes.io/canary-by-header=X-Canary \
-  nginx.ingress.kubernetes.io/canary-by-header-value=always
-curl -s -H 'Host: demoapp.magedu.com' -H 'X-Canary: always' http://172.29.7.52/
-curl -s -H 'Host: demoapp.magedu.com' http://172.29.7.52/
+for i in $(seq 1 100); do curl -s -H 'Host: canary.home.arpa' http://192.168.2.210/ | cut -d' ' -f3; done | sort | uniq -c
 ```
 
-第一条固定返回 v1.1，第二条返回 v1.0。`canary-weight-` 末尾的减号表示删除该注解。把 `canary-by-header-value` 换成 `canary-by-header-pattern: "(vip|VIP)_.*"`，即可按正则匹配灰度用户。
+```text
+     90 v1.0
+     10 v1.1
+```
+
+Traefik 的加权轮询是确定性的，100 次请求正好 90:10。逐步放量只需修改权重并重新 apply：
+
+```bash
+kubectl patch traefikservice demoapp-weighted --type=json -p '[{"op":"replace","path":"/spec/weighted/services/0/weight","value":50},{"op":"replace","path":"/spec/weighted/services/1/weight","value":50}]'
+```
+
+**步骤 2 · 按请求头：内部测试人员先用新版本**
+
+```yaml [canary-header.yaml]
+# 按请求头灰度：带 X-Canary: always 的请求进 v1.1，其余进 v1.0
+# 两条规则 Host 相同，Traefik 按规则长度决定优先级：带 Header 的规则更长，先匹配
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: demoapp-by-header
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`header.home.arpa`) && Header(`X-Canary`, `always`)
+      kind: Rule
+      services:
+        - name: demoapp-v11
+          port: 80
+    - match: Host(`header.home.arpa`)
+      kind: Rule
+      services:
+        - name: demoapp-v10
+          port: 80
+```
+
+```bash
+kubectl apply -f canary-header.yaml
+```
+
+```bash
+curl -s -H 'Host: header.home.arpa' -H 'X-Canary: always' http://192.168.2.210/ | cut -d' ' -f3
+```
+
+```text
+v1.1
+```
+
+```bash
+curl -s -H 'Host: header.home.arpa' http://192.168.2.210/ | cut -d' ' -f3
+```
+
+```text
+v1.0
+```
+
+在 Traefik Dashboard 或访问日志里能看到两条路由各自的命中情况：
+
+```bash
+kubectl -n traefik-system logs deploy/traefik --tail=3
+```
+
+**步骤 3 · 完成发布**
+
+灰度验证通过后，把普通 Ingress 指向 v1.1，再删除灰度规则：
+
+```bash
+kubectl patch ingress demoapp --type=json -p '[{"op":"replace","path":"/spec/rules/0/http/paths/0/backend/service/name","value":"demoapp-v11"}]'
+```
+
+```bash
+kubectl delete -f canary-weighted.yaml -f canary-header.yaml
+```
+
+### 清理
+
+```bash
+kubectl delete -f demoapp-ingress.yaml -f demoapp-versions.yaml
+```
+
+MetalLB 和 Traefik 是后续章节（Harbor、Rancher、Grafana 入口等）的基础，建议保留。
 
 ### 验证清单
 
-- [ ] `EXTERNAL-IP` 是池中地址且集群外能 curl 通，`ip neigh` 能看到对应节点 MAC。
-- [ ] 权重 10 时约 1/10 请求命中 v1.1；带 `X-Canary: always` 的请求 100% 命中 v1.1。
+- [ ] `EXTERNAL-IP` 是池中地址且集群外能 curl 通，`arp -n` 能看到对应节点 MAC。
+- [ ] Traefik 的 Service 拿到固定的 `192.168.2.210`，`kubectl get ingressclass` 有 `traefik`。
+- [ ] 权重 90:10 时 100 次请求约 10 次命中 v1.1；带 `X-Canary: always` 的请求 100% 命中 v1.1。
 
 ## 常见问题与排错
 

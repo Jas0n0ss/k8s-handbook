@@ -1,0 +1,31 @@
+# 从快照恢复出一个新 PVC，并挂载到新 Pod 中检查数据
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-restored
+spec:
+  storageClassName: longhorn
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+  dataSource:
+    apiGroup: snapshot.storage.k8s.io
+    kind: VolumeSnapshot
+    name: pvc-dyn-longhorn-snap1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: restored-reader
+spec:
+  containers:
+    - name: reader
+      image: busybox:1.36
+      command: ["sh", "-c", "cat /data/version.txt; sleep 3600"]
+      volumeMounts:
+        - {name: data, mountPath: /data}
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: pvc-restored

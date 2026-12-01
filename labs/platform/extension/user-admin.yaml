@@ -1,0 +1,9 @@
+apiVersion: auth.example.com/v1alpha1
+kind: User
+metadata:
+  name: admin
+  namespace: default
+spec:
+  userID: 1
+  email: admin@example.com
+  groups: ["superusers", "administrators"]

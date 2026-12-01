@@ -1,0 +1,23 @@
+# MetalLB 地址池与 L2 通告（地址段与手册的实验环境一致）
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: lab-pool
+  namespace: metallb-system
+spec:
+  addresses:
+    - 192.168.2.210-192.168.2.250
+  autoAssign: true
+  avoidBuggyIPs: true
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: lab-pool-l2
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - lab-pool
+  # 多网卡节点时取消注释并写上与 192.168.2.0/24 同网段的网卡名
+  # interfaces:
+  #   - eth0

@@ -1,0 +1,27 @@
+# 按权重灰度：90% 到 v1.0，10% 到 v1.1
+apiVersion: traefik.io/v1alpha1
+kind: TraefikService
+metadata:
+  name: demoapp-weighted
+spec:
+  weighted:
+    services:
+      - name: demoapp-v10
+        port: 80
+        weight: 90
+      - name: demoapp-v11
+        port: 80
+        weight: 10
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: demoapp-canary
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`canary.home.arpa`)
+      kind: Rule
+      services:
+        - name: demoapp-weighted
+          kind: TraefikService

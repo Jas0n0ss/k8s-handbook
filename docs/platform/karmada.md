@@ -50,7 +50,7 @@ spec:
   resourceSelectors:
     - {apiVersion: apps/v1, kind: Deployment, name: demoapp}
   placement:
-    clusterAffinity: {clusterNames: [kube02, kube03]}   # 目标成员集群
+    clusterAffinity: {clusterNames: [member1, member2]}   # 目标成员集群
   propagateDeps: true
 ```
 
@@ -89,28 +89,68 @@ Karmada 给不健康的成员集群打上 `cluster.karmada.io/not-ready` 与 `cl
 
 ### 实验：把 demoapp 分发到两个成员集群并演练故障转移
 
-**目标**：用 Karmada 控制面创建 Deployment，分发到 kube02 / kube03，做差异化，最后模拟集群故障观察副本迁移。
+**目标**：用 Karmada 控制面创建 Deployment，分发到 member1 / member2，做差异化，最后模拟集群故障观察副本迁移。
 
-**前置**：一个 host 集群 + 两个成员集群；`karmadactl` 已安装；能访问仓库 `karmada/` 下的 YAML。
+**环境**：一台 8 核 16 GB 以上、装有 Docker 的机器（笔记本即可）。实验用 kind 在本机创建 1 个 host 集群和 3 个成员集群，不需要准备真实的多集群环境。清单位于 [`labs/platform/karmada/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/karmada)。
 
-### 步骤 1 · 初始化控制面并接入成员集群
+**步骤 1 · 一键搭建 Karmada 实验环境**
 
 ```bash
-karmadactl init          # 在 host 集群部署 karmada-apiserver、etcd、控制器
-karmadactl join kube02 --cluster-kubeconfig=$HOME/.kube/kube02.config
-karmadactl join kube03 --cluster-kubeconfig=$HOME/.kube/kube03.config
-kubectl --kubeconfig /etc/karmada/karmada-apiserver.config get clusters
+brew install kind kubectl go
 ```
 
-```console
-NAME     VERSION   MODE   READY   AGE
-kube02   v1.31.0   Push   True    3m
-kube03   v1.31.0   Push   True    2m
+```bash
+git clone --depth 1 --branch v1.19.2 https://github.com/karmada-io/karmada.git && cd karmada
 ```
 
-后面所有命令都要带 `--kubeconfig=/etc/karmada/karmada-apiserver.config`（仓库 README 的写法，下文用变量 `K` 指代）。用成员集群的 kubeconfig 会报 `no matches for kind "PropagationPolicy"`，因为那些 CRD 只存在于控制面。
+```bash
+hack/local-up-karmada.sh
+```
 
-### 步骤 2 · 创建模板并分发
+脚本约需 10～15 分钟，完成后打印两份 kubeconfig 的位置：
+
+```text
+Local Karmada is running.
+
+To start using your karmada, run:
+  export KUBECONFIG=/Users/you/.kube/karmada.config
+Please use 'kubectl config use-context karmada-host/karmada-apiserver' to switch the host and control plane cluster.
+
+To manage your member clusters, run:
+  export KUBECONFIG=/Users/you/.kube/members.config
+Please use 'kubectl config use-context member1/member2/member3' to switch to the different member cluster.
+```
+
+为了少打字，定义两个别名：`kk` 操作 Karmada 控制面，`km` 操作成员集群：
+
+```bash
+alias kk='kubectl --kubeconfig ~/.kube/karmada.config --context karmada-apiserver'
+```
+
+```bash
+alias km='kubectl --kubeconfig ~/.kube/members.config'
+```
+
+```bash
+kk get clusters
+```
+
+```text
+NAME      VERSION   MODE   READY   AGE
+member1   v1.33.1   Push   True    3m
+member2   v1.33.1   Push   True    3m
+member3   v1.33.1   Pull   True    2m
+```
+
+`Push` 模式由控制面直接调用成员集群的 API；`Pull` 模式在成员集群里运行一个 agent 主动拉取，适合控制面无法直连成员集群的网络环境。
+
+```bash
+cd -; cd k8s-handbook/labs/platform/karmada
+```
+
+所有策略资源都要提交到 **Karmada 控制面**（`kk`）。用成员集群的 kubeconfig 提交会报 `no matches for kind "PropagationPolicy"`，因为这些 CRD 只存在于控制面。
+
+**步骤 2 · 创建模板并分发**
 
 ```yaml [01-demoapp-deployment.yaml]
 apiVersion: apps/v1
@@ -126,24 +166,71 @@ spec:
         - {name: demoapp, image: "ikubernetes/demoapp:v1.0"}
 ```
 
-只提交 Deployment 时，`kubectl get deploy` 会显示 `READY 0/0`——模板存在但没有被分发；成员集群里根本查不到这个 Deployment。加上策略后才真正下发。下面的 `04` 是带 `spreadConstraints` 的完整版，前面 `02` 只是最小示例：
+```bash
+kk apply -f 01-demoapp-deployment.yaml && kk get deploy demoapp
+```
+
+```text
+NAME      READY   UP-TO-DATE   AVAILABLE   AGE
+demoapp   0/4     0            0           5s
+```
+
+模板已经存在，但没有任何策略选中它，所以没有分发到任何成员集群：
 
 ```bash
-K="--kubeconfig=/etc/karmada/karmada-apiserver.config"
-kubectl apply -f 01-demoapp-deployment.yaml $K
-kubectl apply -f 04-propagationpolicy-ha.yaml $K   # 完整版：Duplicated + spreadConstraints
-karmadactl get deployment $K
+km --context member1 get deploy demoapp
 ```
 
-```console
-NAME      CLUSTER   READY   UP-TO-DATE   AVAILABLE   AGE
-demoapp   kube02    4/4     4            4           45s
-demoapp   kube03    4/4     4            4           45s
+```text
+Error from server (NotFound): deployments.apps "demoapp" not found
 ```
 
-`karmadactl get` 的 `CLUSTER` 列把同一份模板在各成员集群的副本摊开显示，是验证分发结果最快的方式。`04` 里的 `spreadConstraints` 做了两件事：`spreadByField: region` 要求铺到 2 个 region，`spreadByField: cluster` 限定每个 region 只选 1 个集群。
+加上传播策略：
 
-### 步骤 3 · 用 OverridePolicy 做差异化
+```yaml [02-propagationpolicy-duplicated.yaml]
+# Duplicated：同一份 Deployment 原样复制到 member1 和 member2，各自 4 个副本
+apiVersion: policy.karmada.io/v1alpha1
+kind: PropagationPolicy
+metadata:
+  name: demoapp-duplicated
+spec:
+  resourceSelectors:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: demoapp
+  placement:
+    clusterAffinity:
+      clusterNames: [member1, member2]
+    replicaScheduling:
+      replicaSchedulingType: Duplicated
+```
+
+```bash
+kk apply -f 02-propagationpolicy-duplicated.yaml
+```
+
+```bash
+for c in member1 member2 member3; do echo -n "$c: "; km --context $c get deploy demoapp -o jsonpath='{.status.readyReplicas}' 2>/dev/null || echo -n none; echo; done
+```
+
+```text
+member1: 4
+member2: 4
+member3: none
+```
+
+`Duplicated` 把模板原样复制，两个集群各 4 个副本，总数是模板的 2 倍；member3 不在 `clusterNames` 中，没有收到。控制面上的模板汇总了各成员集群的状态：
+
+```bash
+kk get deploy demoapp
+```
+
+```text
+NAME      READY   UP-TO-DATE   AVAILABLE   AGE
+demoapp   8/8     8            8           2m
+```
+
+**步骤 3 · 用 OverridePolicy 做差异化**
 
 ```yaml [03-demoapp-override-policy.yaml]
 apiVersion: policy.karmada.io/v1alpha1
@@ -153,21 +240,28 @@ spec:
   resourceSelectors:
     - {apiVersion: apps/v1, kind: Deployment, name: demoapp}   # 写了 name 就不看 labelSelector
   overrideRules:
-    - targetCluster: {clusterNames: [kube03]}
+    - targetCluster: {clusterNames: [member2]}
       overriders:
         imageOverrider:
-          - {component: Tag, operator: replace, value: "v1.1"}   # 只在 kube03 换 tag
+          - {component: Tag, operator: replace, value: "v1.1"}   # 只在 member2 换 tag
 ```
 
 ```bash
-kubectl apply -f 03-demoapp-override-policy.yaml $K
-kubectl --kubeconfig ~/.kube/kube02.config -n default get deploy demoapp -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
-kubectl --kubeconfig ~/.kube/kube03.config -n default get deploy demoapp -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+kk apply -f 03-demoapp-override-policy.yaml
 ```
 
-kube02 上镜像 tag 仍是 `v1.0`，kube03 上已经变成 `v1.1`——同一份模板、两个镜像，这就是「不做多套 Git 分支也能做环境差异化」；想按集群改副本数，用 `plaintextOverrider` 指定 `path: /spec/replicas`。
+```bash
+for c in member1 member2; do echo -n "$c: "; km --context $c get deploy demoapp -o jsonpath='{.spec.template.spec.containers[0].image}'; echo; done
+```
 
-### 步骤 4 · Divided 拆分与故障转移
+```text
+member1: ikubernetes/demoapp:v1.0
+member2: ikubernetes/demoapp:v1.1
+```
+
+同一份模板、两个镜像，这就是「不维护多套清单也能做环境差异化」。想按集群改副本数，用 `plaintextOverrider` 指定 `path: /spec/replicas`。
+
+**步骤 4 · Divided 拆分与故障转移**
 
 ```yaml [06-propagationpolicy-failover.yaml]
 apiVersion: policy.karmada.io/v1alpha1
@@ -188,34 +282,80 @@ spec:
       replicaDivisionPreference: Weighted
       weightPreference:
         staticWeightList:
-          - {targetCluster: {clusterNames: [kube02]}, weight: 3}
-          - {targetCluster: {clusterNames: [kube03]}, weight: 1}
+          - {targetCluster: {clusterNames: [member1]}, weight: 3}
+          - {targetCluster: {clusterNames: [member2]}, weight: 1}
   propagateDeps: true
 ```
 
-这条策略把 `replicaSchedulingType` 换成 `Divided` 并给了 3:1 的静态权重，所以 4 个副本会拆成 3 和 1；同时用两条 `clusterTolerations` 声明对失联污点的容忍时长。
+先删掉 Duplicated 策略，再应用 Divided 策略（同一个资源只能被一条策略选中）：
 
 ```bash
-kubectl apply -f 06-propagationpolicy-failover.yaml $K
-ssh kube03-node 'systemctl stop kubelet'   # 模拟 kube03 彻底失联
-kubectl --kubeconfig /etc/karmada/karmada-apiserver.config get clusters
-karmadactl get deployment $K
+kk delete -f 02-propagationpolicy-duplicated.yaml && kk apply -f 06-propagationpolicy-failover.yaml
 ```
 
-```console
-NAME      CLUSTER   READY   UP-TO-DATE   AVAILABLE   AGE
-demoapp   kube02    4/4     4            4           6m
+```bash
+for c in member1 member2; do echo -n "$c: "; km --context $c get deploy demoapp -o jsonpath='{.spec.replicas}'; echo; done
 ```
 
-kube03 的 `READY` 变成 `False` 后并不会立刻驱逐：`tolerationSeconds: 60` 到期、`decisionConditions` 满足，副本才被重新调度到 kube02 补齐到 4。`failover.application` 是较新版本引入的字段，用 `kubectl explain propagationpolicy.spec.failover` 确认你的 CRD 支持哪一版。
+```text
+member1: 3
+member2: 1
+```
+
+4 个副本按 3:1 的权重拆分，总数等于模板的 `replicas`。现在模拟 member2 整个集群宕机——kind 集群就是 Docker 容器，停掉它的控制面容器即可：
+
+```bash
+docker stop member2-control-plane
+```
+
+```bash
+kk get clusters -w
+```
+
+```text
+NAME      VERSION   MODE   READY   AGE
+member1   v1.33.1   Push   True    20m
+member2   v1.33.1   Push   True    20m
+member2   v1.33.1   Push   False   21m
+```
+
+集群变为 `False` 后，Karmada 给它加上 `cluster.karmada.io/not-ready` 污点；策略里容忍 60 秒，之后副本被重新调度：
+
+```bash
+sleep 90; km --context member1 get deploy demoapp -o jsonpath='{.spec.replicas}'; echo
+```
+
+```text
+4
+```
+
+member1 补齐到了 4 个副本。恢复 member2：
+
+```bash
+docker start member2-control-plane
+```
+
+集群恢复后副本**不会**自动回迁，避免在故障边缘来回抖动；需要重新平衡时可以删掉并重建策略。`failover.application` 字段的支持情况随版本变化，用 `kk explain propagationpolicy.spec.failover` 确认当前 CRD 的结构。
+
+**步骤 5 · 清理**
+
+```bash
+kk delete -f 06-propagationpolicy-failover.yaml -f 03-demoapp-override-policy.yaml -f 01-demoapp-deployment.yaml
+```
+
+整套实验环境用完后删除 kind 集群：
+
+```bash
+kind delete clusters karmada-host member1 member2 member3
+```
 
 ### 验证清单
 
 - [ ] 两个成员集群 `READY=True`，`kubectl get clusters` 显示 `MODE=Push`
 - [ ] Duplicated 下两个集群各 4 副本，总数是模板的 2 倍
 - [ ] Divided 3:1 下两个集群分别是 3 和 1，总数等于模板 `replicas`
-- [ ] OverridePolicy 生效后 kube03 是 `v1.1`，kube02 仍是 `v1.0`
-- [ ] kube03 失联后副本在 kube02 补齐到 4
+- [ ] OverridePolicy 生效后 member2 是 `v1.1`，member1 仍是 `v1.0`
+- [ ] member2 失联后副本在 member1 补齐到 4
 
 ## 常见问题与排错
 
@@ -223,7 +363,7 @@ kube03 的 `READY` 变成 `False` 后并不会立刻驱逐：`tolerationSeconds:
 | --- | --- | --- |
 | 资源创建成功但成员集群没有 | 没有匹配的 PropagationPolicy | `kubectl get pp`、`kubectl get rb` 检查绑定；`resourceSelectors` 的 `apiVersion` 必须是 `apps/v1` |
 | 报 `no matches for kind PropagationPolicy` | 用了成员集群的 kubeconfig | 所有策略操作加 `--kubeconfig=/etc/karmada/karmada-apiserver.config` |
-| Work 一直 `Pending` | 成员集群 NotReady 或接入凭据过期 | `kubectl -n karmada-es-kube02 get work -o yaml` 看 `conditions`，必要时重跑 `karmadactl join` |
+| Work 一直 `Pending` | 成员集群 NotReady 或接入凭据过期 | `kubectl -n karmada-es-member1 get work -o yaml` 看 `conditions`，必要时重跑 `karmadactl join` |
 | 改了策略但副本数没变 | 多条策略同时选中同一资源 | `kubectl get pp -o yaml` 查 `priority`，删掉不用的策略 |
 | OverridePolicy 不生效 | `name` 与 `labelSelector` 并存 | 二选一；按名字选资源时删掉 `labelSelector` |
 | 故障转移不触发 | 集群只是短暂抖动，未到 `tolerationSeconds` | 加大故障注入强度（停 kubelet）；核对两条 taint 拼写 |
@@ -231,7 +371,7 @@ kube03 的 `READY` 变成 `False` 后并不会立刻驱逐：`tolerationSeconds:
 ## 进阶挑战
 
 1. 用 `clusterAffinity.labelSelector`（按 `region=beijing`）替代 `clusterNames`，再接入一个同标签集群，观察它是否被自动纳入分发。
-2. 用 `plaintextOverrider` 给 kube03 注入 `nodeSelector` 与 `tolerations`，让它在只有污点的边缘节点上运行。
+2. 用 `plaintextOverrider` 给 member2 注入 `nodeSelector` 与 `tolerations`，让它在只有污点的边缘节点上运行。
 3. 写一个 `ClusterPropagationPolicy` 分发 `Namespace`，比较它与命名空间级策略的差别。
 
 ## 小结

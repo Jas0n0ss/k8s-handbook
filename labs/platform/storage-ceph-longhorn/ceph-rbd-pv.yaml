@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Secret
+metadata: {name: ceph-rbd-secret, namespace: default}
+stringData:
+  userID: kube
+  userKey: AQB3xWljAAAAABAA...==
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: pv-rbd-demo}
+spec:
+  capacity: {storage: 2Gi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  csi:
+    driver: rbd.csi.ceph.com
+    volumeHandle: kube/pv-test
+    volumeAttributes: {clusterID: 4c0f..., pool: kube, staticVolume: "true"}
+    nodeStageSecretRef: {name: ceph-rbd-secret, namespace: default}

@@ -1,0 +1,15 @@
+# OpenEBS 4.x：只启用本地引擎（hostpath + LVM），关闭需要更多资源的 Mayastor 与 ZFS
+# helm upgrade --install openebs openebs/openebs -n openebs --create-namespace -f openebs-values.yaml
+engines:
+  local:
+    lvm:
+      enabled: true
+    zfs:
+      enabled: false
+  replicated:
+    mayastor:
+      enabled: false
+loki:
+  enabled: false   # chart 自带的日志组件，本手册有独立的日志方案
+alloy:
+  enabled: false

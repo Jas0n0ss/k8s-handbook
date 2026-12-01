@@ -32,21 +32,23 @@ prereq: "Pod 与 Service、Helm 基础"
 
 ### Loki 的读写路径
 
-写入路径：Promtail 把日志推到 `loki-gateway`，gateway 转发给 **distributor**；distributor 校验租户和标签，按标签哈希分发给多个 **ingester**，并按 `replication_factor` 写副本；ingester 在内存里压成 chunk、写 WAL，达到阈值后 flush 到对象存储。读取路径：**querier** 从 ingester 取未 flush 的数据，从对象存储取历史 chunk，按时间范围合并、去重后返回。
+写入路径：采集器（Alloy，早期是 Promtail）把日志推到 `loki-gateway`，gateway 转发给 **distributor**；distributor 校验租户和标签，按标签哈希分发给多个 **ingester**，并按 `replication_factor` 写副本；ingester 在内存里压成 chunk、写 WAL，达到阈值后 flush 到对象存储。读取路径：**querier** 从 ingester 取未 flush 的数据，从对象存储取历史 chunk，按时间范围合并、去重后返回。
 
 Loki 只索引标签，不索引正文。`{namespace="default", pod="demoapp-xxx"}` 能快速定位 chunk，但 `|= "OutOfMemory"` 是在 chunk 内逐行扫描。这让存储成本远低于 ELK，代价是全文检索和大范围模糊查询更慢。
 
 ![架构图](../_images/diagrams/platform-logging-1.svg)
 
-> 图：Promtail 写入经 distributor 到 ingester，ingester flush 到 MinIO；querier 同时读 ingester 和 MinIO。
+> 图：采集器写入经 distributor 到 ingester，ingester flush 到对象存储；querier 同时读 ingester 和对象存储。（图中的 Promtail、MinIO 在实验中分别换成了 Alloy 和 SeaweedFS。）
 
 MinIO 里通常建三个 bucket：`chunks` 存压缩日志块，`ruler` 存告警规则，`admin` 存管理数据。Loki 访问 MinIO 必须开 `s3ForcePathStyle: true`，因为 MinIO 使用路径风格寻址；没有 TLS 时还要 `insecure: true`。Loki 有单体、简单可扩展和微服务三种模式，实验使用简单可扩展模式。
 
-### Promtail 与部署顺序
+### 采集器与部署顺序
 
-Promtail 以 DaemonSet 运行，配置分三段：`clients` 指定网关和租户 ID，`scrape_configs` 用 `kubernetes_sd_configs` 发现 Pod，`pipeline_stages` 做 CRI 解析、JSON 解析和标签提取。`cri: {}` 去掉 CRI 日志头，`json` 把字段提成临时标签，`labels` 再把需要的字段固化成 Loki 标签。不要把请求 ID、用户 ID 这类高基数字段做成标签。
+Promtail 已于 2026 年初结束支持，官方替代品是 Grafana Alloy，但两者的思路一致。Promtail 以 DaemonSet 运行，配置分三段：`clients` 指定网关和租户 ID，`scrape_configs` 用 `kubernetes_sd_configs` 发现 Pod，`pipeline_stages` 做 CRI 解析、JSON 解析和标签提取。`cri: {}` 去掉 CRI 日志头，`json` 把字段提成临时标签，`labels` 再把需要的字段固化成 Loki 标签。不要把请求 ID、用户 ID 这类高基数字段做成标签。
 
-部署顺序由依赖决定：**MinIO Operator → Tenant 与 bucket → Loki → Promtail → Grafana**，每一步都为下一步提供依赖。
+Alloy 用组件管道表达同样的事：`discovery.kubernetes` 发现 Pod，`discovery.relabel` 整理标签，`loki.source.kubernetes` 读日志，`loki.process` 解析，`loki.write` 写入（见实验中的 `alloy-values.yaml`）。
+
+部署顺序由依赖决定：**对象存储与 bucket → Loki → 采集器 → Grafana**，每一步都为下一步提供依赖。
 
 Loki 启动时就要连对象存储并校验 bucket，所以 MinIO 和 bucket 必须先就绪；Promtail 启动时就要推日志，所以 Loki gateway 必须先可用；Grafana 只是查询方，放最后。仓库 `Loki-Stack/kubernetes/` 正是按这个顺序组织的。
 
@@ -74,139 +76,415 @@ ECK 是 Elastic 官方 Operator，用 CRD 管理 Elasticsearch、Kibana、Beat�
 
 ## 动手实验
 
-### 实验：按顺序部署 Loki Stack 并部署 ECK
-
-**目标**：用 MinIO 做对象存储，按顺序部署 Loki、Promtail、Grafana 并查询日志；再用 ECK 部署 Elasticsearch、Kibana、Filebeat，验证索引。
-
-**步骤 1 · 部署 MinIO Operator 与 Tenant**
+**环境**：3 个工作节点、每台至少 4 GB 内存，有默认 StorageClass；清单位于 [`labs/platform/logging/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/logging)。只想要一个轻量的日志方案，看 [Loki + Alloy 实战](./loki-alloy)（单体模式、文件系统存储）。
 
 ```bash
-helm repo add minio-operator https://operator.min.io
-helm upgrade --install operator minio-operator/operator \
-  -n minio-operator --create-namespace
-```
-
-```yaml [minio-tenant-values.yaml]
-secrets: {name: myminio-env-configuration, accessKey: minioadmin, secretKey: MageEdu123}
-tenant:
-  name: minio
-  configuration: {name: myminio-env-configuration}
-  pools:
-  - {name: pool-0, servers: 1, volumesPerServer: 2, storageClassName: openebs-hostpath, size: 5Gi}
-  certificate: {requestAutoCert: false}
-  buckets:
-  - name: chunks
-  - name: ruler
-  - name: admin
+cd k8s-handbook/labs/platform/logging
 ```
 
 ```bash
-helm upgrade --install --namespace minio --values minio-tenant-values.yaml \
-  --create-namespace minio minio-operator/tenant
+helm repo add grafana https://grafana.github.io/helm-charts && helm repo add elastic https://helm.elastic.co && helm repo update
 ```
 
-**步骤 2 · 部署 Loki**
+### 实验一：SimpleScalable 模式的 Loki
+
+**目标**：按「对象存储 → Loki → 采集器 → Grafana」的依赖顺序部署，理解 Loki 读写分离与多租户。
+
+**步骤 1 · 对象存储**
+
+SimpleScalable 模式要求对象存储。原书用 MinIO，但 MinIO 社区版镜像已不再在 Docker Hub 发布，这里换成同样兼容 S3 的 SeaweedFS：
+
+```yaml [seaweedfs-loki.yaml]
+# Loki 的对象存储：单节点 SeaweedFS S3，自动创建 chunks / ruler / admin 三个桶
+# MinIO 社区版镜像已停止在 Docker Hub 发布，这里与 Velero 章节一样使用 SeaweedFS
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loki
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: loki-s3
+  namespace: loki
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: loki
+  AWS_SECRET_ACCESS_KEY: ChangeMe-loki-secret
+  s3.json: |
+    {"identities":[{"name":"loki","credentials":[{"accessKey":"loki","secretKey":"ChangeMe-loki-secret"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: seaweedfs-data
+  namespace: loki
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seaweedfs
+  namespace: loki
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: seaweedfs}
+  template:
+    metadata:
+      labels: {app: seaweedfs}
+    spec:
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:4.56
+          args: [server, -dir=/data, -ip=127.0.0.1, -ip.bind=0.0.0.0, -master.volumeSizeLimitMB=1024, -volume.max=0, -s3, -s3.port=8333, -s3.config=/etc/seaweedfs/s3.json]
+          ports: [{name: s3, containerPort: 8333}]
+          readinessProbe:
+            tcpSocket: {port: s3}
+            initialDelaySeconds: 10
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: s3-config, mountPath: /etc/seaweedfs, readOnly: true}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: seaweedfs-data}
+        - name: s3-config
+          secret:
+            secretName: loki-s3
+            items: [{key: s3.json, path: s3.json}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweedfs
+  namespace: loki
+spec:
+  selector: {app: seaweedfs}
+  ports: [{name: s3, port: 8333, targetPort: s3}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-loki-buckets
+  namespace: loki
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: aws-cli
+          image: amazon/aws-cli:2.43.0
+          envFrom: [{secretRef: {name: loki-s3}}]
+          env:
+            - {name: AWS_DEFAULT_REGION, value: us-east-1}
+            - {name: AWS_REQUEST_CHECKSUM_CALCULATION, value: when_required}
+          command:
+            - sh
+            - -c
+            - |
+              E=http://seaweedfs.loki.svc.cluster.local:8333
+              for b in chunks ruler admin; do
+                aws --endpoint-url $E s3api head-bucket --bucket $b 2>/dev/null || aws --endpoint-url $E s3 mb s3://$b
+              done
+              aws --endpoint-url $E s3 ls
+```
+
+```bash
+kubectl apply -f seaweedfs-loki.yaml
+```
+
+```bash
+kubectl -n loki wait --for=condition=complete job/create-loki-buckets --timeout=180s && kubectl -n loki logs job/create-loki-buckets | tail -3
+```
+
+```text
+2026-12-01 10:00:00 admin
+2026-12-01 10:00:00 chunks
+2026-12-01 10:00:00 ruler
+```
+
+三个桶分别存放日志块（chunks）、告警规则（ruler）和管理数据（admin）。
+
+**步骤 2 · Loki**
 
 ```yaml [loki-values.yaml]
+# Loki SimpleScalable 模式（读、写、后端三类组件分开部署），数据存到 SeaweedFS S3
+# helm upgrade --install loki grafana/loki -n loki -f loki-values.yaml
 deploymentMode: SimpleScalable
 loki:
-  replication_factor: 1
+  auth_enabled: true            # 多租户：请求必须带 X-Scope-OrgID
+  commonConfig:
+    replication_factor: 1
   storage:
     type: s3
     bucketNames: {chunks: chunks, ruler: ruler, admin: admin}
     s3:
-      endpoint: minio.minio.svc.cluster.local:9000
-      accessKeyId: minioadmin
-      secretAccessKey: MageEdu123
+      endpoint: seaweedfs.loki.svc.cluster.local:8333
+      region: us-east-1
+      accessKeyId: loki
+      secretAccessKey: ChangeMe-loki-secret
       s3ForcePathStyle: true
       insecure: true
   schemaConfig:
     configs:
-    - from: 2024-04-01
-      store: tsdb
-      object_store: s3
-      schema: v13
-      index: {prefix: index_, period: 24h}
+      - from: "2024-04-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index: {prefix: index_, period: 24h}
 write: {replicas: 1}
 read: {replicas: 1}
 backend: {replicas: 1}
+chunksCache: {enabled: false}
+resultsCache: {enabled: false}
+lokiCanary: {enabled: false}
+test: {enabled: false}
 ```
 
 ```bash
-helm repo add grafana https://grafana.github.io/helm-charts
-helm upgrade --install --values loki-values.yaml loki grafana/loki \
-  -n loki --create-namespace
+helm upgrade --install loki grafana/loki -n loki -f loki-values.yaml
 ```
-
-原 values 的 `s3.endpoint` 没写端口，MinIO S3 API 在 9000，必须补上；实验把副本降到 1，生产建议至少 3。
-
-**步骤 3 · 部署 Promtail**
 
 ```bash
-helm upgrade --install promtail grafana/promtail -n loki \
-  --set 'config.clients[0].url=http://loki-gateway/loki/api/v1/push' \
-  --set 'config.clients[0].tenant_id=tenant1'
+kubectl -n loki get pods -l app.kubernetes.io/name=loki
 ```
 
-**步骤 4 · 部署 Grafana 并查询**
+```text
+NAME             READY   STATUS    RESTARTS   AGE
+loki-backend-0   2/2     Running   0          2m
+loki-read-0      1/1     Running   0          2m
+loki-write-0     1/1     Running   0          2m
+```
+
+三类组件对应 Loki 的读写路径：`write`（distributor + ingester）接收日志并写对象存储，`read`（querier）执行查询，`backend`（compactor、index gateway、ruler）做压缩、索引和告警。另有一个 `loki-gateway`（nginx）把请求按路径分发给它们。
+
+**步骤 3 · 采集器 Alloy**
+
+Promtail 已结束支持，用 Alloy 采集所有 Pod 的日志，并以租户 `tenant1` 写入：
+
+```yaml [alloy-values.yaml]
+# Grafana Alloy 采集所有 Pod 日志，以租户 tenant1 写入 Loki（Promtail 已结束支持）
+# helm upgrade --install alloy grafana/alloy -n loki -f alloy-values.yaml
+controller:
+  type: deployment
+  replicas: 1
+alloy:
+  configMap:
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+      }
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.default.receiver]
+      }
+      loki.write "default" {
+        endpoint {
+          url       = "http://loki-gateway.loki.svc.cluster.local/loki/api/v1/push"
+          tenant_id = "tenant1"
+        }
+      }
+```
+
+```bash
+helm upgrade --install alloy grafana/alloy -n loki -f alloy-values.yaml
+```
+
+制造一些日志：
+
+```bash
+kubectl create deploy logger --image=busybox:1.36 -- sh -c 'i=0; while true; do i=$((i+1)); echo "level=info msg=\"order created\" id=$i"; [ $((i % 5)) -eq 0 ] && echo "level=error msg=\"payment failed\" id=$i"; sleep 2; done'
+```
+
+**步骤 4 · 直接查询 Loki API**
+
+```bash
+kubectl -n loki port-forward svc/loki-gateway 3100:80 &
+```
+
+```bash
+curl -s -G -H 'X-Scope-OrgID: tenant1' http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode 'query={namespace="default", container="logger"} |= "error"' --data-urlencode 'limit=3' | jq -r '.data.result[].values[][1]'
+```
+
+```text
+level=error msg="payment failed" id=40
+level=error msg="payment failed" id=35
+level=error msg="payment failed" id=30
+```
+
+不带租户头会被拒绝，这就是多租户隔离：
+
+```bash
+curl -s -G http://127.0.0.1:3100/loki/api/v1/labels
+```
+
+```text
+no org id
+```
+
+用 LogQL 把日志变成指标——每分钟的错误数：
+
+```bash
+curl -s -G -H 'X-Scope-OrgID: tenant1' http://127.0.0.1:3100/loki/api/v1/query --data-urlencode 'query=sum(count_over_time({container="logger"} |= "error" [1m]))' | jq -r '.data.result[0].value[1]'
+```
+
+```text
+6
+```
+
+每 10 秒一条错误日志，1 分钟正好 6 条。确认数据确实写进了对象存储：
+
+```bash
+kubectl -n loki run s3ls --rm -it --restart=Never --image=amazon/aws-cli:2.43.0 --env=AWS_ACCESS_KEY_ID=loki --env=AWS_SECRET_ACCESS_KEY=ChangeMe-loki-secret --env=AWS_DEFAULT_REGION=us-east-1 -- --endpoint-url http://seaweedfs:8333 s3 ls s3://chunks --recursive | head -3
+```
+
+日志块会在 ingester 刷盘后出现（默认几分钟到 1 小时），刚部署时可能还是空的。
+
+**步骤 5 · Grafana**
 
 ```yaml [grafana-values.yaml]
+# 独立的 Grafana，预置 Loki 数据源（租户 tenant1）
 adminUser: admin
-adminPassword: magedu.com
+adminPassword: ChangeMe-grafana
 datasources:
   datasources.yaml:
     apiVersion: 1
     datasources:
-    - name: loki
-      type: loki
-      url: http://loki-gateway
-      jsonData: {httpHeaderName1: X-Scope-OrgID}
-      secureJsonData: {httpHeaderValue1: tenant1}
+      - name: loki
+        type: loki
+        url: http://loki-gateway.loki.svc.cluster.local
+        jsonData:
+          httpHeaderName1: X-Scope-OrgID
+        secureJsonData:
+          httpHeaderValue1: tenant1
 ```
 
 ```bash
 helm upgrade --install grafana grafana/grafana -n loki -f grafana-values.yaml
-kubectl -n loki port-forward svc/loki-gateway 3100:80 &
-curl -s -H 'X-Scope-OrgID: tenant1' \
-  'http://127.0.0.1:3100/loki/api/v1/query_range?query=%7Bnamespace%3D%22default%22%7D&limit=2' \
-  | jq -r '.data.result[].values[][1]'
-```
-
-```console
-10.244.1.5 - - [07/Nov/2026:10:00:01 +0000] "GET / HTTP/1.1" 200
-10.244.2.7 - - [07/Nov/2026:10:00:02 +0000] "GET /healthz HTTP/1.1" 200
-```
-
-Grafana 用 `kubectl -n loki port-forward svc/grafana 3000:80` 打开，账号 `admin/magedu.com`；401 `no org id` 表示请求漏了 `X-Scope-OrgID`。
-
-**步骤 5 · 部署 ECK 与 Elasticsearch**
-
-```bash
-helm repo add elastic https://helm.elastic.co
-helm install elastic-operator elastic/eck-operator \
-  -n elastic-system --create-namespace
 ```
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/eck-operator/elasticsearch-myes-cluster.yaml
-kubectl -n elastic-system get elasticsearch
-PASSWORD=$(kubectl -n elastic-system get secret myes-es-elastic-user \
-  -o go-template='{{.data.elastic | base64decode}}')
-kubectl -n elastic-system port-forward svc/myes-es-http 9200:9200 &
-curl -sk -u "elastic:$PASSWORD" https://127.0.0.1:9200 | jq -r '.version.number'
+kubectl -n loki port-forward svc/grafana 3000:80
 ```
 
-`kubectl -n elastic-system get elasticsearch` 应显示 `HEALTH=green`、`VERSION=8.14.0`，curl 返回 `8.14.0`。仓库 YAML 用 3 个节点，实验环境按资源情况调整；版本以 YAML 的 8.14.0 为准。
+浏览器打开 `http://localhost:3000`，用 `admin / ChangeMe-grafana` 登录，进入 Explore，选择数据源 `loki`，输入 `{container="logger"} |= "error"`。
 
-**步骤 6 · 部署 Kibana 与 Filebeat，查看索引**
+### 实验二：ECK 部署 Elasticsearch + Kibana + Filebeat
+
+**目标**：用 Operator 方式部署 Elastic 栈，对比 Loki「只索引标签」与 Elasticsearch「全文索引」的区别。
+
+**步骤 1 · 安装 ECK Operator**
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/eck-operator/kibana-myes.yaml
-kubectl apply -f https://raw.githubusercontent.com/iKubernetes/learning-k8s/master/eck-operator/beats-filebeat.yaml
-curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/_cat/indices/.ds-filebeat-*?v'
+helm install elastic-operator elastic/eck-operator -n elastic-system --create-namespace
 ```
 
-输出中应出现 `.ds-filebeat-8.14.0-YYYY.MM.DD-000001` 索引。Filebeat 以 DaemonSet 采集节点日志，`elasticsearchRef` 指向 `myes`，`kibanaRef` 指向 `kibana`；Kibana 会自动加载 `filebeat-*` pattern。清单会丢弃 `kube-system`、`logging`、`elastic-system` 等命名空间，别在那里找应用日志。
+```bash
+kubectl -n elastic-system get pods
+```
+
+```text
+NAME                 READY   STATUS    RESTARTS   AGE
+elastic-operator-0   1/1     Running   0          40s
+```
+
+**步骤 2 · 部署整套栈**
+
+[`eck-stack.yaml`](https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/platform/logging/eck-stack.yaml) 取自 ECK 官方示例，包含 `Elasticsearch`（1 个节点）、`Kibana` 和以 DaemonSet 运行的 `Beat`（Filebeat，按 Pod 自动发现日志文件）：
+
+```bash
+kubectl create namespace eck && kubectl apply -n eck -f eck-stack.yaml
+```
+
+```bash
+kubectl -n eck get elasticsearch,kibana,beat
+```
+
+```text
+NAME                                                       HEALTH   NODES   VERSION   PHASE   AGE
+elasticsearch.elasticsearch.k8s.elastic.co/elasticsearch   green    1       9.4.3     Ready   4m
+
+NAME                                     HEALTH   NODES   VERSION   AGE
+kibana.kibana.k8s.elastic.co/kibana      green    1       9.4.3     4m
+
+NAME                                 HEALTH   AVAILABLE   EXPECTED   TYPE       VERSION   AGE
+beat.beat.k8s.elastic.co/filebeat    green    4           4          filebeat   9.4.3     4m
+```
+
+Operator 自动生成了证书和 `elastic` 用户的密码：
+
+```bash
+PASSWORD=$(kubectl -n eck get secret elasticsearch-es-elastic-user -o go-template='{{.data.elastic | base64decode}}')
+```
+
+```bash
+kubectl -n eck port-forward svc/elasticsearch-es-http 9200 &
+```
+
+```bash
+curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/_cat/indices/.ds-filebeat-*?v&h=index,docs.count,store.size'
+```
+
+```text
+index                                        docs.count store.size
+.ds-filebeat-9.4.3-2026.12.01-000001              48213     21.3mb
+```
+
+全文检索 logger 的错误日志：
+
+```bash
+curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/filebeat-*/_search?size=1&q=message:payment' | jq -r '.hits.total.value, .hits.hits[0]._source.message'
+```
+
+```text
+412
+level=error msg="payment failed" id=410
+```
+
+Kibana：
+
+```bash
+kubectl -n eck port-forward svc/kibana-kb-http 5601
+```
+
+浏览器打开 `https://localhost:5601`（自签名证书），用 `elastic` 和上面的密码登录，在 Discover 中查看 `filebeat-*`。
+
+注意对比两套系统的存储量：同样的日志，Elasticsearch 为全文建了索引，体积明显更大，但可以任意字段检索；Loki 只索引标签，存储小、写入快，查询时再扫描内容。
+
+### 清理
+
+```bash
+kill %1 %2 2>/dev/null; kubectl delete deploy logger
+```
+
+```bash
+kubectl delete namespace eck && helm uninstall elastic-operator -n elastic-system && kubectl delete namespace elastic-system
+```
+
+```bash
+helm uninstall grafana alloy loki -n loki && kubectl delete namespace loki
+```
 
 ### 验证清单
 

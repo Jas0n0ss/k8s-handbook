@@ -77,11 +77,17 @@ PrometheusRule 里的 `alert` 规则在 `expr` 为真并持续 `for` 指定时�
 
 **目标**：用 Helm 安装 Operator 体系，创建 ServiceMonitor 抓取 demoapp，验证 custom metrics API，安装 adapter 并创建一个 Probe。
 
+**环境**：1.30+ 集群，有默认 StorageClass；清单位于 [`labs/platform/prometheus/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/prometheus)。生产化的完整配置（持久化、告警规则、Grafana 入口）见 [kube-prometheus-stack 实战](./prometheus-stack)。
+
+```bash
+cd k8s-handbook/labs/platform/prometheus
+```
+
 **步骤 1 · 安装 kube-prometheus-stack**
 
 ```yaml [kube-prometheus-values.yaml]
 grafana:
-  adminPassword: admin
+  adminPassword: ChangeMe-grafana   # 实验用，部署前修改
 prometheus:
   prometheusSpec:
     serviceMonitorSelectorNilUsesHelmValues: false
@@ -97,6 +103,24 @@ helm install prometheus prometheus-community/kube-prometheus-stack \
   -n monitoring --create-namespace -f kube-prometheus-values.yaml
 kubectl -n monitoring get pod -l app.kubernetes.io/name=prometheus
 ```
+
+```bash
+kubectl -n monitoring get pods
+```
+
+```text
+NAME                                                     READY   STATUS    RESTARTS   AGE
+alertmanager-prometheus-kube-prometheus-alertmanager-0   2/2     Running   0          2m
+prometheus-grafana-6d8f7c9b5d-x2k8p                      3/3     Running   0          2m
+prometheus-kube-prometheus-operator-7c9d8b6f5d-q4r7m     1/1     Running   0          2m
+prometheus-kube-state-metrics-5b8c7d9f6d-z6n2c           1/1     Running   0          2m
+prometheus-prometheus-kube-prometheus-prometheus-0       2/2     Running   0          2m
+prometheus-prometheus-node-exporter-4xk2p                1/1     Running   0          2m
+prometheus-prometheus-node-exporter-8wqzl                1/1     Running   0          2m
+...
+```
+
+Operator 自身是一个 Deployment；Prometheus 和 Alertmanager 是它根据 `Prometheus`、`Alertmanager` 自定义资源生成的 StatefulSet；node-exporter 是每个节点一个的 DaemonSet。
 
 **步骤 2 · 创建 ServiceMonitor 抓取 demoapp**
 
@@ -125,13 +149,18 @@ spec:
 
 ```bash
 kubectl apply -f demoapp-servicemonitor.yaml
-kubectl -n monitoring get servicemonitor demoapp
+kubectl get servicemonitor demoapp
 kubectl -n monitoring port-forward svc/prometheus-kube-prometheus-prometheus 9090:9090 &
 curl -s 'http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22demoapp%22%7D' \
   | jq -r '.data.result[].value[1]'
 ```
 
-预期输出 `1`，表示两个 demoapp Pod 都在被成功抓取。打开 Prometheus UI 的 Status → Targets，能看到 `demoapp` 这个 job。
+```text
+1
+1
+```
+
+两行 `1` 对应两个 demoapp Pod，都在被成功抓取。ServiceMonitor 建在 `default` 命名空间，Operator 仍然能发现它，因为 values 中的 `serviceMonitorSelectorNilUsesHelmValues: false` 让 Prometheus 选择所有命名空间、不要求 `release` 标签。打开 Prometheus UI 的 Status → Targets，能看到 `demoapp` 这个 job。
 
 **步骤 3 · 安装并验证 prometheus-adapter**
 
@@ -200,7 +229,77 @@ curl -s 'http://127.0.0.1:9090/api/v1/query?query=probe_success%7Bjob%3D%22demoa
   | jq -r '.data.result[].value[1]'
 ```
 
-预期输出 `1`。把 `targets` 改成一个不存在的域名，再查询会得到 `0`，这就是黑盒探测的价值：从集群外部视角验证“服务是否真的可访问”。Grafana 可用 `kubectl -n monitoring port-forward svc/prometheus-grafana 3000:80` 打开，`admin/admin`；告警规则用 PrometheusRule 声明，默认 Alertmanager 是 null 接收器，需要另配路由。
+```text
+1
+```
+
+把 `targets` 改成一个不存在的域名，再查询会得到 `0`，这就是黑盒探测的价值：从集群外部视角验证“服务是否真的可访问”。Grafana 可用 `kubectl -n monitoring port-forward svc/prometheus-grafana 3000:80` 打开，`admin/admin`；告警规则用 PrometheusRule 声明，默认 Alertmanager 是 null 接收器，需要另配路由。
+
+**步骤 5 · 用自定义指标驱动 HPA**
+
+adapter 把 Prometheus 中的 `rate(http_requests_total[1m])` 变成了 Kubernetes 能理解的 `http_requests_per_second`，现在让 HPA 按它扩缩容：
+
+```yaml [demoapp-custom-hpa.yaml]
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: demoapp-rps
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: demoapp
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Pods
+      pods:
+        metric:
+          name: http_requests_per_second
+        target:
+          type: AverageValue
+          averageValue: "5"
+```
+
+```bash
+kubectl apply -f demoapp-custom-hpa.yaml
+```
+
+制造每秒约 20 次请求：
+
+```bash
+kubectl run rps-load --image=busybox:1.36 --restart=Never -- sh -c 'while true; do wget -qO- http://demoapp >/dev/null; sleep 0.05; done'
+```
+
+```bash
+kubectl get hpa demoapp-rps -w
+```
+
+```text
+NAME          REFERENCE            TARGETS    MINPODS   MAXPODS   REPLICAS   AGE
+demoapp-rps   Deployment/demoapp   200m/5     2         6         2          30s
+demoapp-rps   Deployment/demoapp   9800m/5    2         6         2          90s
+demoapp-rps   Deployment/demoapp   9800m/5    2         6         4          2m
+demoapp-rps   Deployment/demoapp   4900m/5    2         6         4          3m
+```
+
+`9800m` 即每个 Pod 每秒 9.8 个请求，超过目标 5，于是扩到 4 个，平均值回落到目标附近。这条链路是：应用暴露 `/metrics` → ServiceMonitor 让 Prometheus 抓取 → adapter 转换成 custom metrics API → HPA 读取。
+
+**步骤 6 · 清理**
+
+```bash
+kubectl delete pod rps-load --ignore-not-found && kubectl delete hpa demoapp-rps && kubectl delete -f demoapp-servicemonitor.yaml
+```
+
+```bash
+kubectl -n monitoring delete -f demoapp-probe.yaml && kubectl delete deploy,svc demoapp
+```
+
+```bash
+helm uninstall blackbox prometheus-adapter -n monitoring
+```
+
+kube-prometheus-stack 本身留着，后面的日志、Ingress 等章节都会用它观察指标。
 
 ### 验证清单
 

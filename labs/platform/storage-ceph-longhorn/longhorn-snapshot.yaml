@@ -1,0 +1,19 @@
+# Longhorn 的 CSI 快照类与一次快照
+# 前置：已安装 external-snapshotter 的 CRD 与 snapshot-controller（见文章步骤 6）
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: longhorn-snapshot
+driver: driver.longhorn.io
+deletionPolicy: Delete
+parameters:
+  type: snap            # snap：卷内快照；bak：备份到 Backup Target（S3/NFS）
+---
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshot
+metadata:
+  name: pvc-dyn-longhorn-snap1
+spec:
+  volumeSnapshotClassName: longhorn-snapshot
+  source:
+    persistentVolumeClaimName: pvc-dyn-longhorn-demo

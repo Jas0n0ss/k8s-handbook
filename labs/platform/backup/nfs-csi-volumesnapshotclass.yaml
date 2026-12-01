@@ -1,0 +1,10 @@
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: nfs-csi
+  labels: {velero.io/csi-volumesnapshot-class: "true"}   # 全集群只能标一个
+driver: nfs.csi.k8s.io
+parameters:
+  server: nfs-server.nfs.svc.cluster.local   # 存储扩展一章部署的集群内 NFS
+  share: /
+deletionPolicy: Delete

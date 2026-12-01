@@ -1,0 +1,26 @@
+# 使用 Rook 创建的 ceph-block StorageClass 动态申请 RBD 卷
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-ceph-rbd
+spec:
+  storageClassName: ceph-block
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ceph-rbd-demo
+spec:
+  containers:
+    - name: redis
+      image: redis:7-alpine
+      volumeMounts:
+        - {name: data, mountPath: /data}
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: pvc-ceph-rbd

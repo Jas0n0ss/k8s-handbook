@@ -24,7 +24,7 @@ prereq: "核心对象、集群部署"
 | 能力 | 没有它会发生什么 | 典型组件 |
 | --- | --- | --- |
 | Pod 网络 | Pod 之间无法互通，CoreDNS 起不来 | Calico、Cilium、Flannel |
-| 服务入口 | 集群外无法访问，LoadBalancer 一直 Pending | MetalLB、OpenELB、ingress-nginx |
+| 服务入口 | 集群外无法访问，LoadBalancer 一直 Pending | MetalLB、OpenELB、Traefik / Gateway API |
 | 持久存储 | 数据库 Pod 重建即丢数据 | OpenEBS、NFS CSI、云盘 CSI |
 | 指标 | 无法 `kubectl top`，HPA 没有数据 | metrics-server、Prometheus Adapter |
 | 日志 | 容器重建后日志消失，无法检索 | Loki、Elasticsearch + Filebeat |
@@ -49,10 +49,10 @@ prereq: "核心对象、集群部署"
 | 2 | metrics-server | CNI、kubelet 证书 | `kubectl top nodes` | [调度与弹性](scheduling) |
 | 3 | StorageClass | 磁盘 / NFS / LVM | PVC 变为 `Bound` | [存储扩展](storage-addons) |
 | 4 | MetalLB / OpenELB | CNI、可用 IP 段 | Service 获得 `EXTERNAL-IP` | [负载均衡](loadbalancer) |
-| 5 | ingress-nginx | MetalLB 或 NodePort | `curl` 命中后端 | [负载均衡](loadbalancer) |
+| 5 | Traefik | MetalLB 或 NodePort | `curl` 命中后端 | [负载均衡](loadbalancer) |
 | 6 | Prometheus / Grafana | StorageClass | Target 全部 `UP` | [Prometheus](prometheus) |
 | 7 | Loki 或 ECK | StorageClass、对象存储 | Grafana 能查到日志 | [日志与 ELK](logging) |
-| 8 | cert-manager | ingress-nginx | Certificate 变为 `Ready` | [证书管理](cert-manager) |
+| 8 | cert-manager | Traefik | Certificate 变为 `Ready` | [证书管理](cert-manager) |
 | 9 | Velero | 对象存储、快照能力 | Backup 状态 `Completed` | [备份与恢复](backup) |
 | 10 | Karmada | 多个可用集群 | 资源被分发到成员集群 | [多集群](karmada) |
 
@@ -83,7 +83,7 @@ prereq: "核心对象、集群部署"
 - **单机学习**：OpenEBS hostpath 或 local-path-provisioner。
 - **需要跨节点共享**：NFS CSI（RWX），但要接受 NFS 的单点与性能边界。
 - **需要块存储 / 快照**：OpenEBS LVM 或云盘 CSI。
-- **对象存储**：MinIO 用于实验与 S3 兼容场景，生产要评估租户隔离与纠删码。
+- **对象存储**：实验中用 SeaweedFS 提供 S3 兼容存储（MinIO 社区版镜像已停止公开发布），生产要评估租户隔离与纠删码。
 
 ### 可观测性怎么选
 

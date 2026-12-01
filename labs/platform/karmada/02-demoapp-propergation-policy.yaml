@@ -1,0 +1,9 @@
+apiVersion: policy.karmada.io/v1alpha1
+kind: PropagationPolicy
+metadata: {name: propagationpolicy-demo}
+spec:
+  resourceSelectors:
+    - {apiVersion: apps/v1, kind: Deployment, name: demoapp}
+  placement:
+    clusterAffinity: {clusterNames: [member1, member2]}   # 目标成员集群
+  propagateDeps: true

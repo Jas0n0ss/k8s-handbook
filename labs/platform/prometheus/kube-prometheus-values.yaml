@@ -1,0 +1,8 @@
+grafana:
+  adminPassword: ChangeMe-grafana   # 实验用，部署前修改
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    # 实验环境用 emptyDir；生产用 storageSpec 挂 PVC

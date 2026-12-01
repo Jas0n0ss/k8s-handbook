@@ -36,7 +36,7 @@ prereq: "Helm 基础、PV/PVC 与日志采集模型"
 
 > 图：Pod 日志与 kubelet 日志在节点侧汇入 Fluent Bit，coordinating 只做路由与聚合，数据落在 data 节点，Kibana 通过 9200 检索。
 
-原书用 bitnami 的 `elasticsearch` Chart，release 名为 `es`，因此 Service 是 `es-elasticsearch-coordinating-only`（fullname 规则为 `<release>-<chart>`）。Fluent Bit 与 Kibana 都指向这个名字，换 release 名要同步改两处 values。
+原书用 bitnami 的 `elasticsearch` Chart，release 名为 `es`，因此 Service 是 `es-elasticsearch-coordinating-only`（fullname 规则为 `<release>-<chart>`）。Fluent Bit 与 Kibana 都指向这个名字，换 release 名要同步改两处 values。下面的实验改用 ECK 部署（Bitnami 已停止提供免费公共镜像），对应的 Service 是 `elasticsearch-es-http`，道理相同：采集端和 Kibana 都要指向这个名字。
 
 ### values 里的关键配置
 
@@ -51,7 +51,7 @@ Elasticsearch 的 values 决定拓扑与容量，最该看懂的是这几项：
 | `ingest.enabled` | false | 需要 ingest pipeline 时才开 |
 | `metrics.enabled` | true | 用 Pod 注解暴露指标；有 Operator 时改开 `serviceMonitor` |
 
-Kibana 的 values 只有三件事值得记：`persistence.storageClass: longhorn`、`ingress.hosts[0].name: kibana.ilinux.io`（class 为 nginx），以及 `elasticsearch.hosts` 指向 `es-elasticsearch-coordinating-only.logging.svc.cluster.local.`、端口 9200。末尾那个点是绝对 FQDN 写法，能解析，但与其他清单风格不一致，排错时容易被误认为域名写错。
+Kibana 的 values 只有三件事值得记：`persistence.storageClass: longhorn`、`ingress.hosts[0].name: kibana.home.arpa`，以及 `elasticsearch.hosts` 指向 `es-elasticsearch-coordinating-only.logging.svc.cluster.local.`、端口 9200。末尾那个点是绝对 FQDN 写法，能解析，但与其他清单风格不一致，排错时容易被误认为域名写错。
 
 Fluent Bit 的 values 全部是「一段段配置文本」，拼进 ConfigMap 后成为 `fluent-bit.conf`：
 
@@ -119,74 +119,236 @@ curl -s 'http://127.0.0.1:9200/_cat/indices/k8s-cluster-*?v&h=index,docs.count,s
 
 ## 动手实验
 
-### 实验：Helm 部署 Elasticsearch + Kibana + Fluent Bit
+### 实验：ECK + Fluent Bit 搭建 EFK
 
-**前置**：Kubernetes v1.31；有 `longhorn` 或 `nfs-csi` StorageClass；Helm 3；节点内存 ≥ 8GiB。
+**目标**：Elasticsearch 存储与检索、Fluent Bit 以 DaemonSet 采集每个节点的容器日志、Kibana 展示，验证 JSON 日志被展开成字段。
 
-### 步骤 1 · 准备命名空间与仓库
+**环境**：1.30+ 集群，有默认 StorageClass，至少一个节点有 3 GB 以上空闲内存；清单位于 [`labs/platform/efk/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/efk)。
+
+::: warning 与原书方案的差异
+原书使用 Bitnami 的 Elasticsearch / Kibana chart 和本地的 Fluent Bit 1.5 chart 包。Bitnami 已于 2025 年停止免费提供公共镜像，旧 chart 拉不到镜像；这里改用官方的 ECK Operator 部署 Elasticsearch 与 Kibana，用 Fluent Bit 官方 chart 采集。
+:::
+
+```bash
+cd k8s-handbook/labs/platform/efk
+```
+
+**步骤 1 · 安装 ECK Operator 与 Fluent Bit 仓库**
+
+```bash
+helm repo add elastic https://helm.elastic.co && helm repo add fluent https://fluent.github.io/helm-charts && helm repo update
+```
+
+```bash
+helm upgrade --install elastic-operator elastic/eck-operator -n elastic-system --create-namespace
+```
 
 ```bash
 kubectl create namespace logging
-helm repo add bitnami https://charts.bitnami.com/bitnami && helm repo update
-kubectl get sc   # 确认 values 里的 storageClass 真实存在
 ```
 
-### 步骤 2 · 部署 Elasticsearch
+**步骤 2 · 部署 Elasticsearch 与 Kibana**
 
-```yaml [es-values.yaml]
-master:
-  replicas: 3
-  heapSize: 512m
-  persistence: {enabled: true, storageClass: longhorn, size: 8Gi}
-coordinating:
-  replicas: 2
-  service: {type: ClusterIP, port: 9200}
-data:
-  replicas: 2
-  heapSize: 1024m
-  persistence: {enabled: true, storageClass: longhorn, size: 10Gi}
+```yaml [es-kibana.yaml]
+# 由 ECK Operator 管理的 Elasticsearch（1 节点）与 Kibana
+# 前置：helm install elastic-operator elastic/eck-operator -n elastic-system --create-namespace
+apiVersion: elasticsearch.k8s.elastic.co/v1
+kind: Elasticsearch
+metadata:
+  name: elasticsearch
+  namespace: logging
+spec:
+  version: 9.4.3
+  nodeSets:
+    - name: default
+      count: 1                       # 实验环境 1 个节点；生产至少 3 个
+      config:
+        node.store.allow_mmap: false # 不要求节点调大 vm.max_map_count
+      podTemplate:
+        spec:
+          containers:
+            - name: elasticsearch
+              resources:
+                requests: {cpu: 500m, memory: 2Gi}
+                limits: {memory: 2Gi}
+      volumeClaimTemplates:
+        - metadata:
+            name: elasticsearch-data
+          spec:
+            accessModes: [ReadWriteOnce]
+            resources:
+              requests:
+                storage: 10Gi
+---
+apiVersion: kibana.k8s.elastic.co/v1
+kind: Kibana
+metadata:
+  name: kibana
+  namespace: logging
+spec:
+  version: 9.4.3
+  count: 1
+  elasticsearchRef:
+    name: elasticsearch
 ```
 
 ```bash
-helm install es bitnami/elasticsearch -n logging -f es-values.yaml
-kubectl -n logging get sts,pvc
-kubectl -n logging port-forward svc/es-elasticsearch-coordinating-only 9200:9200 &
-curl -s 'http://127.0.0.1:9200/_cluster/health?pretty' | jq '{status,number_of_nodes}'
+kubectl apply -f es-kibana.yaml
 ```
 
-`status` 为 `green` 再继续；`yellow` 表示副本没分够，单节点实验环境正常，但说明副本数大于可用节点数。
-
-### 步骤 3 · 部署 Kibana
-
 ```bash
-helm install kibana bitnami/kibana -n logging \
-  --set persistence.storageClass=longhorn \
-  --set 'elasticsearch.hosts[0]=es-elasticsearch-coordinating-only.logging.svc.cluster.local'
-kubectl -n logging port-forward svc/kibana 5601:5601
+kubectl -n logging get elasticsearch,kibana -w
 ```
 
-打开 `http://127.0.0.1:5601`，进 Stack Management → Index Patterns 建 `k8s-cluster-*`，时间字段选 `@timestamp`；此时还没有数据，下一步补上采集端。
+```text
+NAME                                                       HEALTH    NODES   VERSION   PHASE             AGE
+elasticsearch.elasticsearch.k8s.elastic.co/elasticsearch   unknown           9.4.3     ApplyingChanges   10s
+elasticsearch.elasticsearch.k8s.elastic.co/elasticsearch   green     1       9.4.3     Ready             2m
 
-### 步骤 4 · 部署 Fluent Bit
+NAME                                  HEALTH   NODES   VERSION   AGE
+kibana.kibana.k8s.elastic.co/kibana   green    1       9.4.3     3m
+```
+
+ECK 自动完成了三件事：签发 TLS 证书、生成 `elastic` 用户密码（Secret `elasticsearch-es-elastic-user`）、创建 HTTP Service `elasticsearch-es-http`。验证集群健康：
 
 ```bash
-helm install fluent-bit ./fluent-bit-0.6.2.tgz -n logging -f fluent-bit-values.yaml
+PASSWORD=$(kubectl -n logging get secret elasticsearch-es-elastic-user -o go-template='{{.data.elastic | base64decode}}')
+```
+
+```bash
+kubectl -n logging port-forward svc/elasticsearch-es-http 9200 &
+```
+
+```bash
+curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/_cluster/health' | jq '{status, number_of_nodes, active_shards}'
+```
+
+```json
+{
+  "status": "green",
+  "number_of_nodes": 1,
+  "active_shards": 4
+}
+```
+
+单节点时，副本分片无处分配，有副本的索引会让状态变成 `yellow`，这在实验环境中是正常的。
+
+**步骤 3 · 部署 Fluent Bit**
+
+```yaml [fluent-bit-values.yaml]
+# Fluent Bit 官方 chart：沿用默认的 tail 输入（解析 CRI 格式）与 kubernetes 过滤器，
+# 只把输出改为 ECK 管理的 Elasticsearch。
+# helm upgrade --install fluent-bit fluent/fluent-bit -n logging -f fluent-bit-values.yaml
+env:
+  - name: ES_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: elasticsearch-es-elastic-user   # ECK 自动生成的 elastic 用户密码
+        key: elastic
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+config:
+  outputs: |
+    [OUTPUT]
+        Name               es
+        Match              kube.*
+        Host               elasticsearch-es-http.logging.svc
+        Port               9200
+        HTTP_User          elastic
+        HTTP_Passwd        ${ES_PASSWORD}
+        tls                On
+        tls.verify         Off
+        Logstash_Format    On
+        Logstash_Prefix    k8s-cluster
+        Suppress_Type_Name On
+        Replace_Dots       On
+        Retry_Limit        False
+```
+
+chart 默认的配置已经包含：`tail` 输入读取 `/var/log/containers/*.log` 并用 `cri` 解析器去掉容器运行时的日志前缀，`kubernetes` 过滤器补充 Pod 元数据并用 `Merge_Log On` 展开 JSON。这里只改输出：
+
+| 输出参数 | 作用 |
+| --- | --- |
+| `HTTP_Passwd ${ES_PASSWORD}` | 从 ECK 生成的 Secret 注入的环境变量读取密码 |
+| `tls.verify Off` | ECK 使用自签名 CA，实验中跳过校验；生产应挂载 CA 并开启校验 |
+| `Logstash_Format` / `Logstash_Prefix` | 按天生成 `k8s-cluster-YYYY.MM.DD` 索引 |
+| `Suppress_Type_Name On` | Elasticsearch 8 起移除了 type，必须开启 |
+
+```bash
+helm upgrade --install fluent-bit fluent/fluent-bit -n logging -f fluent-bit-values.yaml
+```
+
+```bash
 kubectl -n logging get ds fluent-bit
-kubectl -n logging logs ds/fluent-bit --tail=20
 ```
 
-仓库自带的 Chart 是 `fluent-bit-0.6.2.tgz`（对应 Fluent Bit 1.5.2）。values 里要确认三处：`Parser cri`（不是 `docker`）、outputs 的 `Host` 指向 coordinating Service、`tolerations` 让 DaemonSet 能落到控制平面节点。日志里出现 `[output:es]` 的连接失败会重试，先解决 ES 再排查采集。
+```text
+NAME         DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR   AGE
+fluent-bit   4         4         4       4            4           <none>          40s
+```
 
-### 步骤 5 · 造日志并检索
+4 个节点各一个，包括控制面（values 中加了容忍）。检查有没有写入错误：
 
 ```bash
-kubectl run loggen --image=busybox:1.36 --restart=Never -- \
-  sh -c 'for i in $(seq 1 50); do echo "{\"level\":\"info\",\"msg\":\"hello-efk\",\"i\":$i}"; sleep 1; done'
-sleep 20 && curl -s 'http://127.0.0.1:9200/_cat/indices/k8s-cluster-*?v'
-curl -s 'http://127.0.0.1:9200/k8s-cluster-*/_search?q=hello-efk&size=1' | jq '.hits.hits[0]._source'
+kubectl -n logging logs ds/fluent-bit --tail=5
 ```
 
-输出应形如 `{"level": "info", "msg": "hello-efk", "i": 50}`。能查到 `msg` 与 `level` 两个字段，说明 `Merge_Log` 生效、JSON 被展开；只能查到整行字符串就回去检查 `Merge_Log On` 与 `Merge_Parser`。Kibana 的 Discover 里按 `kubernetes.namespace_name: default` 过滤，应能看到同一个 Pod 的日志。
+日志中没有 `[output:es:es.0] HTTP status=401` 或 `connection refused` 就说明连接正常。
+
+**步骤 4 · 制造 JSON 日志并检索**
+
+```bash
+kubectl run loggen --image=busybox:1.36 --restart=Never -- sh -c 'for i in $(seq 1 50); do echo "{\"level\":\"info\",\"msg\":\"hello-efk\",\"i\":$i}"; sleep 1; done'
+```
+
+```bash
+sleep 30 && curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/_cat/indices/k8s-cluster-*?v&h=index,docs.count'
+```
+
+```text
+index                   docs.count
+k8s-cluster-2026.12.01       18342
+```
+
+```bash
+curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/k8s-cluster-*/_search?q=msg:hello-efk&size=1&sort=@timestamp:desc' | jq '.hits.hits[0]._source | {level, msg, i, pod: .kubernetes.pod_name, ns: .kubernetes.namespace_name}'
+```
+
+```json
+{
+  "level": "info",
+  "msg": "hello-efk",
+  "i": 50,
+  "pod": "loggen",
+  "ns": "default"
+}
+```
+
+`level`、`msg`、`i` 成了独立字段，说明 `Merge_Log` 生效；`kubernetes.*` 字段来自 kubernetes 过滤器。只能查到一整行字符串时，检查过滤器的 `Merge_Log` 和输入的 `cri` 解析器。
+
+**步骤 5 · Kibana**
+
+```bash
+kubectl -n logging port-forward svc/kibana-kb-http 5601
+```
+
+浏览器打开 `https://localhost:5601`（自签名证书），用 `elastic` 和上面的密码登录。在 Stack Management → Data Views 创建 `k8s-cluster-*`，时间字段选 `@timestamp`，然后在 Discover 中按 `kubernetes.pod_name : loggen` 过滤。
+
+**步骤 6 · 清理**
+
+```bash
+kill %1 2>/dev/null; kubectl delete pod loggen --ignore-not-found
+```
+
+```bash
+helm uninstall fluent-bit -n logging && kubectl delete -f es-kibana.yaml && kubectl delete namespace logging
+```
+
+```bash
+helm uninstall elastic-operator -n elastic-system && kubectl delete namespace elastic-system
+```
 
 ### 验证清单
 

@@ -60,9 +60,15 @@ stacked etcd 与 control-plane 同机部署，3 个节点容忍 1 个故障，5 
 
 ## 动手实验
 
+**环境**：任意 1.30+ 集群；清单位于 [`labs/platform/extension/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/extension)。
+
+```bash
+cd k8s-handbook/labs/platform/extension
+```
+
 ### 实验一：定义 User CRD、状态子资源与打印列
 
-**目标**：注册 `users.auth.ilinux.io`，创建自定义资源，用 schema 拒绝非法输入，并通过 status 子资源更新状态。
+**目标**：注册 `users.auth.example.com`，创建自定义资源，用 schema 拒绝非法输入，并通过 status 子资源更新状态。
 
 **步骤 1 · 创建 CRD**
 
@@ -70,9 +76,9 @@ stacked etcd 与 control-plane 同机部署，3 个节点容忍 1 个故障，5 
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
-  name: users.auth.ilinux.io
+  name: users.auth.example.com
 spec:
-  group: auth.ilinux.io
+  group: auth.example.com
   scope: Namespaced
   names:
     kind: User
@@ -91,6 +97,9 @@ spec:
             type: object
             required: ["userID", "groups"]
             properties:
+              email:
+                type: string
+                format: email
               userID:
                 type: integer
                 minimum: 1
@@ -111,78 +120,198 @@ spec:
 ```
 
 ```bash
-kubectl apply -f crd-user.yaml
-kubectl wait --for=condition=Established crd/users.auth.ilinux.io --timeout=60s
+kubectl apply -f crd-user.yaml && kubectl wait --for=condition=Established crd/users.auth.example.com --timeout=60s
+```
+
+```text
+customresourcedefinition.apiextensions.k8s.io/users.auth.example.com created
+customresourcedefinition.apiextensions.k8s.io/users.auth.example.com condition met
+```
+
+CRD 一注册，API Server 立刻多出一组 REST 端点，`kubectl` 也能识别：
+
+```bash
+kubectl api-resources --api-group=auth.example.com
+```
+
+```text
+NAME    SHORTNAMES   APIVERSION                  NAMESPACED   KIND
+users   u            auth.example.com/v1alpha1   true         User
+```
+
+```bash
+kubectl explain user.spec
+```
+
+```text
+GROUP:      auth.example.com
+KIND:       User
+VERSION:    v1alpha1
+
+FIELD: spec <Object>
+
+FIELDS:
+  email	<string>
+  groups	<[]string> -required-
+  userID	<integer> -required-
 ```
 
 **步骤 2 · 创建自定义资源**
 
 ```yaml [user-admin.yaml]
-apiVersion: auth.ilinux.io/v1alpha1
+apiVersion: auth.example.com/v1alpha1
 kind: User
 metadata:
   name: admin
   namespace: default
 spec:
   userID: 1
-  email: mage@magedu.com
+  email: admin@example.com
   groups: ["superusers", "administrators"]
 ```
 
 ```bash
-kubectl apply -f user-admin.yaml
-kubectl get users
-kubectl get u admin -o yaml
+kubectl apply -f user-admin.yaml && kubectl get users
 ```
 
-`kubectl get users` 的表头就是 printer columns。创建 `userID: 0` 的对象会被 schema 拒绝，错误里会指出 `minimum` 约束。
+```text
+NAME    USERID   GROUPS                                PHASE
+admin   1        ["superusers","administrators"]
+```
 
-**步骤 3 · 写 status 子资源**
+表头就是 CRD 里的 `additionalPrinterColumns`；`PHASE` 为空，因为还没有控制器写 status。
+
+**步骤 3 · schema 拒绝非法输入**
+
+```yaml [user-invalid.yaml]
+# userID 超出 schema 允许的范围（1–65535），会被 API Server 拒绝
+apiVersion: auth.example.com/v1alpha1
+kind: User
+metadata:
+  name: bad
+  namespace: default
+spec:
+  userID: 0
+  groups: ["guests"]
+```
 
 ```bash
-kubectl patch user admin --subresource=status --type=merge \
-  -p '{"status":{"phase":"Active"}}'
+kubectl apply -f user-invalid.yaml
+```
+
+```text
+The User "bad" is invalid: spec.userID: Invalid value: 0: spec.userID in body should be greater than or equal to 1
+```
+
+再试一个 schema 里没有定义的字段：
+
+```bash
+kubectl patch user admin --type=merge -p '{"spec":{"nickname":"boss"}}'
+```
+
+```text
+Error from server (BadRequest): .spec.nickname: field not declared in schema
+```
+
+kubectl 默认开启严格字段校验（`--validate=strict`），未声明的字段直接报错。这也是原书示例要在 schema 中补上 `email` 字段的原因。
+
+**步骤 4 · 写 status 子资源**
+
+```bash
+kubectl patch user admin --subresource=status --type=merge -p '{"status":{"phase":"Active"}}'
+```
+
+```bash
 kubectl get u admin
 ```
 
-直接改 spec 不会影响 status，反之亦然；控制器应使用 `/status` 端点，否则并发更新会互相覆盖。
+```text
+NAME    USERID   GROUPS                                PHASE
+admin   1        ["superusers","administrators"]       Active
+```
+
+开启 `subresources.status` 后，对主资源的更新会忽略 status，对 `/status` 的更新会忽略 spec。控制器只写 `/status`，用户只写 spec，两者互不覆盖；同时可以用 RBAC 分别授权（`users` 与 `users/status`）。
 
 ### 实验二：用 APIService 接入示例 apiserver
 
-**目标**：部署原书的 sample-apiserver，把 `wardle.example.com/v1alpha1` 注册进集群，并通过聚合层访问 `Flunder` 资源。
+**目标**：部署 Kubernetes 官方的 sample-apiserver，把 `wardle.example.com/v1alpha1` 注册进集群，并通过聚合层访问 `Flunder` 资源。
 
-**步骤 1 · 应用全部清单**
+[`sample-apiserver/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/platform/extension/sample-apiserver) 目录取自 [kubernetes/sample-apiserver](https://github.com/kubernetes/sample-apiserver/tree/master/artifacts/example)，只把需要本地构建的镜像换成了 Kubernetes e2e 测试使用的预构建镜像。
+
+| 文件 | 作用 |
+| --- | --- |
+| `ns.yaml`、`sa.yaml` | 命名空间 `wardle` 与 ServiceAccount |
+| `auth-delegator.yaml` | 绑定 `system:auth-delegator`：允许它把认证请求委托给主 API Server |
+| `auth-reader.yaml` | 允许读取 kube-system 中的认证配置（`extension-apiserver-authentication`） |
+| `rbac.yaml`、`rbac-bind.yaml` | 访问准入相关资源的权限 |
+| `deployment.yaml`、`service.yaml` | 扩展 apiserver 与它自己的 etcd |
+| `apiservice.yaml` | 告诉主 API Server：`wardle.example.com/v1alpha1` 的请求转发给 `wardle/api` Service |
+
+**步骤 1 · 部署**
 
 ```bash
-kubectl apply -f book-repo/chapter12/sample-apiserver/
+kubectl apply -f sample-apiserver/ns.yaml && kubectl apply -f sample-apiserver/
+```
+
+```bash
 kubectl -n wardle rollout status deploy/wardle-server
+```
+
+**步骤 2 · 检查聚合注册**
+
+```bash
 kubectl get apiservice v1alpha1.wardle.example.com
-kubectl api-resources | grep wardle
-kubectl get flunders
 ```
 
-目录里的 01–08 依次创建命名空间、ServiceAccount、RBAC、Service、Deployment 与 APIService。05 把 SA 绑定到 `system:auth-delegator`，06 让它读取 kube-system 的认证配置；少了任何一个，扩展 apiserver 都无法完成认证委托，聚合层会返回 401/403。
-
-**步骤 2 · 检查 APIService**
-
-```yaml [apiservice-wardle.yaml]
-apiVersion: apiregistration.k8s.io/v1
-kind: APIService
-metadata:
-  name: v1alpha1.wardle.example.com
-spec:
-  group: wardle.example.com
-  version: v1alpha1
-  groupPriorityMinimum: 1000
-  versionPriority: 15
-  insecureSkipTLSVerify: true
-  service:
-    name: api
-    namespace: wardle
-    port: 443
+```text
+NAME                          SERVICE      AVAILABLE   AGE
+v1alpha1.wardle.example.com   wardle/api   True        60s
 ```
 
-`Available` 应为 True，`kubectl get flunders` 应返回示例 server 里的数据。若显示 `ServiceUnavailable`，先看 `kubectl -n wardle logs deploy/wardle-server` 和 Endpoints；若返回 401/403，回到步骤 1 检查两个委托绑定。`insecureSkipTLSVerify` 只用于实验，生产应准备 CA 并写 `caBundle`。
+```bash
+kubectl api-resources --api-group=wardle.example.com
+```
+
+```text
+NAME        SHORTNAMES   APIVERSION                    NAMESPACED   KIND
+fischers                 wardle.example.com/v1alpha1   false        Fischer
+flunders                 wardle.example.com/v1alpha1   true         Flunder
+```
+
+**步骤 3 · 创建并读取 Flunder**
+
+```bash
+kubectl apply -f sample-apiserver/flunder.yaml && kubectl get flunders
+```
+
+```text
+NAME               AGE
+my-first-flunder   5s
+```
+
+这个对象**不在**集群的 etcd 里，而是存在 wardle 命名空间那个独立的 etcd 中：主 API Server 只负责认证、授权，然后把请求代理给扩展 apiserver。对比 CRD：CRD 的数据存在主 etcd 中，由主 API Server 直接处理。
+
+```bash
+kubectl get --raw /apis/wardle.example.com/v1alpha1/namespaces/default/flunders | jq -r '.items[].metadata.name'
+```
+
+```text
+my-first-flunder
+```
+
+`AVAILABLE` 为 `False` 时，原因写在 `kubectl get apiservice v1alpha1.wardle.example.com -o yaml` 的 `status.conditions` 中：`ServiceUnavailable` 看 Pod 和 Endpoints，`FailedDiscoveryCheck` 多为 401/403，回头检查两个认证委托绑定。`insecureSkipTLSVerify` 只用于实验，生产应提供 `caBundle`。
+
+### 清理
+
+```bash
+kubectl delete -f sample-apiserver/flunder.yaml && kubectl delete -f sample-apiserver/
+```
+
+```bash
+kubectl delete -f user-admin.yaml && kubectl delete -f crd-user.yaml
+```
+
+删除 CRD 会同时删除它的所有自定义资源；删除 APIService 后，聚合进来的资源类型立即从 `kubectl api-resources` 中消失。
 
 ### 验证清单
 

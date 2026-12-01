@@ -1,0 +1,13 @@
+# 使用节点上名为 lvmvg 的卷组，按需创建逻辑卷；支持在线扩容
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: openebs-lvmpv
+provisioner: local.csi.openebs.io
+parameters:
+  storage: lvm
+  volgroup: lvmvg
+  fsType: ext4
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
