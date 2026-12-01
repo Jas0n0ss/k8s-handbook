@@ -1,0 +1,99 @@
+# 在 basics/collector-values.yaml 基础上增加 Tempo 导出器：同一份数据扇出给 Jaeger 和 Tempo
+# helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 \
+#   -n observability -f collector-values.yaml
+fullnameOverride: otel-collector
+mode: deployment
+replicaCount: 1
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+  tag: 0.166.0
+command:
+  name: otelcol-contrib
+
+presets:
+  kubernetesAttributes:
+    enabled: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+ports:
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+alternateConfig:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    attributes/scrub:
+      actions:
+        - key: http.request.header.authorization
+          action: delete
+        - key: user.email
+          action: hash
+    tail_sampling:
+      decision_wait: 10s
+      num_traces: 50000
+      policies:
+        - name: keep-errors
+          type: status_code
+          status_code:
+            status_codes: [ERROR]
+        - name: keep-slow
+          type: latency
+          latency:
+            threshold_ms: 500
+        - name: sample-rest
+          type: probabilistic
+          probabilistic:
+            sampling_percentage: 20
+    batch:
+      send_batch_size: 1024
+      timeout: 5s
+  exporters:
+    otlp_grpc/jaeger:
+      endpoint: jaeger.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+    otlp_grpc/tempo:
+      endpoint: tempo.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+    debug:
+      verbosity: basic
+  extensions:
+    health_check:
+      endpoint: ${env:MY_POD_IP}:13133
+  service:
+    extensions: [health_check]
+    pipelines:
+      # 采样前的全量数据给 Tempo：service graph 与 span metrics 要基于全量才准确
+      traces/all:
+        receivers: [otlp]
+        processors: [memory_limiter, attributes/scrub, batch]
+        exporters: [otlp_grpc/tempo]
+      # 尾部采样后的数据给 Jaeger
+      traces/sampled:
+        receivers: [otlp]
+        processors: [memory_limiter, attributes/scrub, tail_sampling, batch]
+        exporters: [otlp_grpc/jaeger, debug]

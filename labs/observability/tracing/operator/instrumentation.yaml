@@ -1,0 +1,28 @@
+# 告诉 Operator：在 demo-tracing 里注入自动埋点时用什么配置
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: default
+  namespace: demo-tracing
+spec:
+  exporter:
+    # Python / Node 默认走 OTLP HTTP（4318），Java 也支持 HTTP
+    endpoint: http://otel-collector.observability.svc.cluster.local:4318
+  propagators:
+    - tracecontext
+    - baggage
+  sampler:
+    # 有父 span 就跟随父 span 的决定；根 span 100% 采样（尾部采样交给 Collector）
+    type: parentbased_traceidratio
+    argument: "1"
+  resource:
+    addK8sUIDAttributes: true
+  python:
+    env:
+      # 把 trace_id / span_id 注入 logging 记录，日志里就能带上 trace_id
+      - name: OTEL_PYTHON_LOG_CORRELATION
+        value: "true"
+      - name: OTEL_PYTHON_LOG_FORMAT
+        value: "%(asctime)s %(levelname)s [trace_id=%(otelTraceID)s span_id=%(otelSpanID)s] %(message)s"
+      - name: OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED
+        value: "true"

@@ -1,0 +1,10 @@
+# 追加到 kube-prometheus-stack：
+# helm upgrade prometheus prometheus-community/kube-prometheus-stack -n monitoring \
+#   --reuse-values -f prometheus-values-tempo.yaml
+prometheus:
+  prometheusSpec:
+    # 允许 Tempo metrics-generator 通过 /api/v1/write 推送指标
+    enableRemoteWriteReceiver: true
+    # 存储 exemplar：指标点上带 trace_id，Grafana 图表上可以点进 trace
+    enableFeatures:
+      - exemplar-storage

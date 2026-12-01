@@ -53,8 +53,9 @@ prereq: "核心对象、集群部署"
 | 6 | Prometheus / Grafana | StorageClass | Target 全部 `UP` | [Prometheus](prometheus) |
 | 7 | Loki 或 ECK | StorageClass、对象存储 | Grafana 能查到日志 | [日志与 ELK](logging) |
 | 8 | cert-manager | Traefik | Certificate 变为 `Ready` | [证书管理](cert-manager) |
-| 9 | Velero | 对象存储、快照能力 | Backup 状态 `Completed` | [备份与恢复](backup) |
-| 10 | Karmada | 多个可用集群 | 资源被分发到成员集群 | [多集群](karmada) |
+| 9 | OTel Collector + Jaeger / Tempo | Prometheus（Tempo 指标）、cert-manager（Operator） | Jaeger / Grafana 能查到 trace | [链路追踪](tracing) |
+| 10 | Velero | 对象存储、快照能力 | Backup 状态 `Completed` | [备份与恢复](backup) |
+| 11 | Karmada | 多个可用集群 | 资源被分发到成员集群 | [多集群](karmada) |
 
 ::: warning 不要一次装完
 

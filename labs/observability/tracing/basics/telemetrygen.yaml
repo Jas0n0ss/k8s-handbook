@@ -1,0 +1,68 @@
+# 用 telemetrygen 造三类流量：正常、慢、出错，用来观察尾部采样的效果
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gen-normal
+  namespace: observability
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: telemetrygen
+          image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.162.0
+          args:
+            - traces
+            - --otlp-endpoint=otel-collector.observability.svc.cluster.local:4317
+            - --otlp-insecure
+            - --service=checkout
+            - --duration=60s
+            - --rate=20
+            - --child-spans=3
+            - --span-duration=50ms
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gen-slow
+  namespace: observability
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: telemetrygen
+          image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.162.0
+          args:
+            - traces
+            - --otlp-endpoint=otel-collector.observability.svc.cluster.local:4317
+            - --otlp-insecure
+            - --service=report
+            - --duration=60s
+            - --rate=2
+            - --child-spans=2
+            - --span-duration=800ms
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gen-error
+  namespace: observability
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: telemetrygen
+          image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.162.0
+          args:
+            - traces
+            - --otlp-endpoint=otel-collector.observability.svc.cluster.local:4317
+            - --otlp-insecure
+            - --service=payment
+            - --duration=60s
+            - --rate=2
+            - --status-code=Error

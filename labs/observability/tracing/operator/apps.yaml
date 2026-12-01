@@ -1,0 +1,227 @@
+# 两个 Python 服务：frontend /checkout 调 backend /price 和 /stock
+# 代码里没有任何 OpenTelemetry 依赖，埋点全靠 Operator 注入
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-tracing
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-code
+  namespace: demo-tracing
+data:
+  backend.py: |
+    import logging, os, random, time
+    from flask import Flask, request, jsonify
+    logging.basicConfig(level=logging.INFO)
+    app = Flask(__name__)
+    ERROR_RATE = float(os.environ.get("ERROR_RATE", "0"))
+    SLOW_MS = int(os.environ.get("SLOW_MS", "0"))
+
+    @app.get("/price")
+    def price():
+        time.sleep(random.uniform(0.01, 0.05) + SLOW_MS / 1000)
+        if random.random() < ERROR_RATE:
+            logging.error("price lookup failed")
+            return jsonify(error="price service unavailable"), 503
+        logging.info("price ok")
+        return jsonify(price=round(random.uniform(10, 100), 2))
+
+    @app.get("/stock")
+    def stock():
+        time.sleep(random.uniform(0.005, 0.02))
+        logging.info("stock ok")
+        return jsonify(stock=random.randint(0, 50))
+
+    @app.get("/headers")
+    def headers():
+        # 回显收到的上下文传播头，用来观察 traceparent
+        return jsonify(traceparent=request.headers.get("traceparent"),
+                       baggage=request.headers.get("baggage"))
+
+    @app.get("/healthz")
+    def healthz():
+        return "ok"
+
+    app.run(host="0.0.0.0", port=8080)
+  frontend.py: |
+    import logging, os
+    import requests
+    from flask import Flask, jsonify
+    logging.basicConfig(level=logging.INFO)
+    app = Flask(__name__)
+    BACKEND = os.environ.get("BACKEND_URL", "http://backend")
+
+    @app.get("/checkout")
+    def checkout():
+        logging.info("checkout start")
+        p = requests.get(f"{BACKEND}/price", timeout=3)
+        s = requests.get(f"{BACKEND}/stock", timeout=3)
+        if p.status_code != 200:
+            logging.error("checkout failed: price status %s", p.status_code)
+            return jsonify(error="checkout failed"), 502
+        return jsonify(price=p.json()["price"], stock=s.json()["stock"])
+
+    @app.get("/propagation")
+    def propagation():
+        return requests.get(f"{BACKEND}/headers", timeout=3).json()
+
+    @app.get("/healthz")
+    def healthz():
+        return "ok"
+
+    app.run(host="0.0.0.0", port=8080)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: demo-tracing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+      annotations:
+        # 这一行就是全部的埋点工作
+        instrumentation.opentelemetry.io/inject-python: "true"
+    spec:
+      containers:
+        - name: app
+          image: python:3.12-slim
+          command: ["sh", "-c", "pip install --no-cache-dir -q flask==3.1.* && exec python /code/backend.py"]
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: backend
+            - name: ERROR_RATE
+              value: "0"
+            - name: SLOW_MS
+              value: "0"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          volumeMounts:
+            - name: code
+              mountPath: /code
+      volumes:
+        - name: code
+          configMap:
+            name: app-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: demo-tracing
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: demo-tracing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+      annotations:
+        instrumentation.opentelemetry.io/inject-python: "true"
+    spec:
+      containers:
+        - name: app
+          image: python:3.12-slim
+          command: ["sh", "-c", "pip install --no-cache-dir -q flask==3.1.* requests==2.32.* && exec python /code/frontend.py"]
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: frontend
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          volumeMounts:
+            - name: code
+              mountPath: /code
+      volumes:
+        - name: code
+          configMap:
+            name: app-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: demo-tracing
+spec:
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: frontend
+  namespace: demo-tracing
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: trace-demo.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http
+---
+# 持续制造流量
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: demo-tracing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      containers:
+        - name: curl
+          image: curlimages/curl:8.17.0
+          command: ["sh", "-c", "while true; do curl -s -o /dev/null http://frontend/checkout; sleep 0.5; done"]

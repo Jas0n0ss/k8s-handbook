@@ -1,0 +1,10 @@
+# helm install opentelemetry-operator open-telemetry/opentelemetry-operator --version 0.130.0 \
+#   -n opentelemetry-operator-system --create-namespace -f operator-values.yaml
+# 前提：已安装 cert-manager（webhook 证书由它签发）
+manager:
+  collectorImage:
+    repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+    tag: 0.164.0
+admissionWebhooks:
+  certManager:
+    enabled: true

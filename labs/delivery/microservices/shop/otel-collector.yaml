@@ -19,7 +19,7 @@ data:
         check_interval: 1s
         limit_mib: 200
     exporters:
-      otlp:
+      otlp_grpc:
         # 跨 namespace 必须写全 <svc>.<ns>.svc
         endpoint: jaeger.tracing.svc.cluster.local:4317
         tls:
@@ -35,7 +35,7 @@ data:
         traces:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [otlp, debug]
+          exporters: [otlp_grpc, debug]
 ---
 apiVersion: apps/v1
 kind: Deployment

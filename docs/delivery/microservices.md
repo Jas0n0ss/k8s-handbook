@@ -202,7 +202,7 @@ processors:
     check_interval: 1s
     limit_mib: 200
 exporters:
-  otlp:
+  otlp_grpc:
     endpoint: jaeger.tracing.svc.cluster.local:4317
     tls:
       insecure: true
@@ -217,10 +217,10 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [otlp, debug]
+      exporters: [otlp_grpc, debug]
 ```
 
-一条 pipeline 由 receivers → processors → exporters 组成。`debug` exporter 把收到的 span 数量打到 Collector 日志里，排查「应用到底有没有发数据」时很有用。
+一条 pipeline 由 receivers → processors → exporters 组成。Collector 0.16x 起 OTLP gRPC 导出器的名字是 `otlp_grpc`（旧名 `otlp` 仍能用但已弃用），HTTP 版是 `otlp_http`。`debug` exporter 把收到的 span 数量打到 Collector 日志里，排查「应用到底有没有发数据」时很有用。
 
 **步骤 4 · 看懂 Kustomize 叠加**
 

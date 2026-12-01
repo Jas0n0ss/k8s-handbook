@@ -1,0 +1,54 @@
+# kube-prometheus-stack 自带的 Grafana 会通过 sidecar 自动加载带 grafana_datasource 标签的 ConfigMap
+# Grafana provisioning 里 $ 要写成 $$ 才能保留字面量 $
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tracing-datasources
+  namespace: monitoring
+  labels:
+    grafana_datasource: "1"
+data:
+  tracing-datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        access: proxy
+        url: http://tempo.observability.svc.cluster.local:3200
+        jsonData:
+          # trace -> 日志：按 trace_id 跳到 Loki
+          tracesToLogsV2:
+            datasourceUid: loki-tracing
+            filterByTraceID: true
+            spanStartTimeShift: "-5m"
+            spanEndTimeShift: "5m"
+          # trace -> 指标：从 span 跳到对应服务的 RED 指标
+          tracesToMetrics:
+            datasourceUid: prometheus
+            tags:
+              - key: service.name
+                value: service
+            queries:
+              - name: 请求速率
+                query: 'sum(rate(traces_spanmetrics_calls_total{$$__tags}[5m]))'
+          # Service Graph 页签：数据来自 metrics-generator 推给 Prometheus 的 traces_service_graph_*
+          serviceMap:
+            datasourceUid: prometheus
+          nodeGraph:
+            enabled: true
+      # 带 trace_id 正则的 Loki 数据源：日志行里的 trace_id 变成跳到 Tempo 的链接
+      - name: Loki (tracing)
+        uid: loki-tracing
+        type: loki
+        access: proxy
+        url: http://loki-gateway.loki.svc.cluster.local
+        jsonData:
+          httpHeaderName1: X-Scope-OrgID
+          derivedFields:
+            - name: TraceID
+              matcherRegex: 'trace_id=([0-9a-f]{32})'
+              datasourceUid: tempo
+              url: '$${__value.raw}'
+        secureJsonData:
+          httpHeaderValue1: tenant1

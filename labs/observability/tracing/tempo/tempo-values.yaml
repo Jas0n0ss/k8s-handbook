@@ -1,0 +1,46 @@
+# helm install tempo grafana-community/tempo --version 3.2.1 -n observability -f tempo-values.yaml
+# Tempo 3.1 单二进制模式：接收 OTLP，trace 落本地 PVC，metrics-generator 把 span 转成指标推给 Prometheus
+tempo:
+  retention: 72h
+  reportingEnabled: false
+  # 只开 OTLP，关掉 chart 默认的 jaeger 各协议接收器
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+  storage:
+    trace:
+      backend: local
+      local:
+        path: /var/tempo/traces
+      wal:
+        path: /var/tempo/wal
+  metricsGenerator:
+    enabled: true
+    # kube-prometheus-stack（release prometheus，namespace monitoring）的 Prometheus，需开启 remote write receiver
+    remoteWriteUrl: http://prometheus-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/write
+    processor:
+      service_graphs:
+        dimensions: [k8s.namespace.name]
+      span_metrics:
+        dimensions: [k8s.namespace.name, http.response.status_code]
+    storage:
+      path: /var/tempo/generator
+  overrides:
+    defaults:
+      metrics_generator:
+        # service-graphs：服务拓扑；span-metrics：RED 指标；local-blocks：TraceQL metrics 查询需要
+        processors: [service-graphs, span-metrics, local-blocks]
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+persistence:
+  enabled: true
+  size: 10Gi

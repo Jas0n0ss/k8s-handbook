@@ -14,7 +14,7 @@
 
 - 配置 requests/limits、HPA 与 KEDA，并解释扩容为什么没触发
 - 用节点亲和、Pod 亲和、污点、拓扑分布与优先级控制调度结果
-- 用 Prometheus、Grafana、Loki / ELK 建立指标与日志闭环
+- 用 Prometheus、Grafana、Loki / ELK 建立指标与日志闭环，用 OpenTelemetry + Jaeger / Tempo 补上链路追踪
 - 在 Calico 与 Cilium 之间做选型，配置 NetworkPolicy 与 Hubble
 - 用 MetalLB + Traefik 暴露服务，并做灰度发布
 - 用 OpenEBS / NFS CSI / Rook-Ceph / Longhorn 提供持久存储
@@ -43,6 +43,9 @@
 - [kube-prometheus-stack](platform/prometheus-stack)
 - [日志与 ELK / Loki](platform/logging)
 - [Loki + Alloy：集群日志](platform/loki-alloy)
+- [链路追踪：原理、OpenTelemetry 与 Jaeger](platform/tracing)
+- [OpenTelemetry Operator：零代码自动埋点](platform/otel-operator)
+- [Tempo 与 Grafana：trace、指标、日志三者联动](platform/tempo)
 - [集群日志系统：EFK 与 Fluent Bit](platform/efk)
 - [CNI 网络：Calico 与 Cilium](platform/cni)
 - [Kubernetes 网络指南](platform/network-quickref)

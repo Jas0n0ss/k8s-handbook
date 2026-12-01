@@ -57,6 +57,7 @@ export const STRUCTURE: Part[] = [
       'platform/scheduling-policy',
       { page: 'platform/prometheus', children: ['platform/prometheus-stack'] },
       { page: 'platform/logging', children: ['platform/loki-alloy'] },
+      { page: 'platform/tracing', children: ['platform/otel-operator', 'platform/tempo'] },
       'platform/efk',
       { page: 'platform/cni', children: ['platform/network-quickref'] },
       {

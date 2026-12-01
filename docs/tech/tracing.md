@@ -9,6 +9,10 @@ prereq: "Prometheus 监控、日志与 ELK / Loki"
 
 > 指标告诉你错误率涨了，日志告诉你哪台机器在报错，只有链路能指出是哪个服务、哪次调用把延迟放大。本章用 OpenTelemetry 统一采集，用 Tempo 或 Jaeger 存储与查询，再把 trace 与日志、指标串起来，最后落到 SLO 告警。
 
+::: tip 动手实验在平台能力篇
+本文是技术栈视角的概览与 SLO 方法。完整的分步实验见平台能力篇的「链路追踪」三章：[原理与 Jaeger](/platform/tracing)、[OpenTelemetry Operator 自动埋点](/platform/otel-operator)、[Tempo 与 Grafana 联动](/platform/tempo)。
+:::
+
 ## 你将学到
 
 - 区分 Metrics、Logs、Traces 三类信号，理解 trace_id 与 span 树如何还原一次请求。
