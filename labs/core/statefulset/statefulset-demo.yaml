@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: demoapp-sts
+spec:
+  clusterIP: None
+  selector: {app: demoapp}
+  ports: [{name: http, port: 80}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: sts-demo
+spec:
+  serviceName: demoapp-sts
+  replicas: 2
+  selector: {matchLabels: {app: demoapp}}
+  template:
+    metadata: {labels: {app: demoapp}}
+    spec:
+      containers:
+        - name: demoapp
+          image: ikubernetes/demoapp:v1.0
+          volumeMounts: [{name: appdata, mountPath: /app/data}]
+  volumeClaimTemplates:
+    - metadata: {name: appdata}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        # 不写 storageClassName：使用集群默认 StorageClass（local-path、nfs-client 等）
+        resources: {requests: {storage: 2Gi}}

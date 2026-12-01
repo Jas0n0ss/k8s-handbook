@@ -32,7 +32,6 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: pod-demo
-  namespace: default
   labels:
     app: demoapp
 spec:
@@ -398,9 +397,223 @@ spec:
 
 对应原书第 4 章的 `lifecycle-demo.yaml`、`pod-using-hostnetwork.yaml`、`pod-using-hostport.yaml` 与 `securitycontext-sysctls-demo.yaml`。
 
-## 实验：制造一次探针故障
+## 动手实验
 
-### 1. 部署一个 readiness 永远失败的 Pod
+**环境**：任意 1.29+ 集群（原生 Sidecar 需要 1.29 起默认开启的特性）；清单位于 [`labs/core/pod/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/core/pod)。所有 Pod 建在 `pod-lab` 命名空间，最后一起删除。
+
+```bash
+cd k8s-handbook/labs/core/pod
+```
+
+```bash
+kubectl create namespace pod-lab && kubectl config set-context --current --namespace=pod-lab
+```
+
+### 实验一：一个裸 Pod 的一生
+
+**目标**：看清 Pod 从创建到删除的阶段变化，以及「没有控制器管的 Pod 删了就没了」。
+
+```bash
+kubectl apply -f pod-basic.yaml
+```
+
+```bash
+kubectl get pod pod-demo -o wide -w
+```
+
+```text
+NAME       READY   STATUS              RESTARTS   AGE   IP           NODE
+pod-demo   0/1     Pending             0          0s    <none>       <none>
+pod-demo   0/1     Pending             0          0s    <none>       worker-2
+pod-demo   0/1     ContainerCreating   0          0s    <none>       worker-2
+pod-demo   1/1     Running             0          3s    10.244.2.15  worker-2
+```
+
+`Pending` 包含两段：等待调度（`NODE` 为 `<none>`）和已调度但容器未建好。按 `Ctrl+C` 退出观察，再查看阶段和条件：
+
+```bash
+kubectl get pod pod-demo -o jsonpath='{.status.phase}{"\n"}{range .status.conditions[*]}{.type}={.status}{"\n"}{end}'
+```
+
+```text
+Running
+PodReadyToStartContainers=True
+Initialized=True
+Ready=True
+ContainersReady=True
+PodScheduled=True
+```
+
+进入容器、看日志：
+
+```bash
+kubectl exec pod-demo -- wget -qO- http://localhost/
+```
+
+```text
+iKubernetes demoapp v1.0 !! ClientIP: 127.0.0.1, ServerName: pod-demo, ServerIP: 10.244.2.15!
+```
+
+```bash
+kubectl logs pod-demo --tail=3
+```
+
+删除它，确认不会自动重建：
+
+```bash
+kubectl delete pod pod-demo
+```
+
+```bash
+kubectl get pods
+```
+
+```text
+No resources found in pod-lab namespace.
+```
+
+裸 Pod 没有控制器负责维持，所以生产中总是通过 Deployment、StatefulSet 等控制器来创建 Pod。
+
+### 实验二：Init Container 让主容器等待依赖
+
+**目标**：观察 initContainer 未完成时主容器不会启动，依赖就绪后自动继续。
+
+```yaml [init-container.yaml]
+apiVersion: v1
+kind: Pod
+metadata:
+  name: init-demo
+spec:
+  initContainers:
+    - name: wait-for-db
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          until nc -z mysql 3306; do
+            echo "waiting for mysql..."
+            sleep 2
+          done
+  containers:
+    - name: app
+      image: ikubernetes/demoapp:v1.0
+```
+
+```bash
+kubectl apply -f init-container.yaml
+```
+
+```bash
+kubectl get pod init-demo
+```
+
+```text
+NAME        READY   STATUS     RESTARTS   AGE
+init-demo   0/1     Init:0/1   0          15s
+```
+
+`Init:0/1` 表示 1 个 initContainer 中完成了 0 个。看看它在做什么：
+
+```bash
+kubectl logs init-demo -c wait-for-db --tail=3
+```
+
+```text
+nc: bad address 'mysql'
+waiting for mysql...
+waiting for mysql...
+```
+
+现在让「mysql」出现。`mysql-stub.yaml` 用 nginx 冒充一个监听 3306 的服务：
+
+```bash
+kubectl apply -f mysql-stub.yaml
+```
+
+```bash
+kubectl get pod init-demo -w
+```
+
+```text
+NAME        READY   STATUS            RESTARTS   AGE
+init-demo   0/1     Init:0/1          0          50s
+init-demo   0/1     PodInitializing   0          58s
+init-demo   1/1     Running           0          60s
+```
+
+initContainer 一旦退出码为 0，主容器才开始启动。多个 initContainer 按顺序逐个执行，任何一个失败，kubelet 都会按 `restartPolicy` 重试它。
+
+### 实验三：原生 Sidecar 收集日志
+
+**目标**：用两个容器共享 `emptyDir`，主容器写日志、Sidecar 读日志；理解原生 Sidecar 的启动顺序。
+
+```yaml [native-sidecar.yaml]
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sidecar-demo
+spec:
+  initContainers:
+    - name: log-shipper
+      image: busybox:1.36
+      restartPolicy: Always
+      command: ["sh", "-c", "touch /var/log/app/app.log; tail -F /var/log/app/app.log"]
+      volumeMounts:
+        - name: logs
+          mountPath: /var/log/app
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "i=0; while true; do i=$((i+1)); echo \"$(date +%T) request $i handled\" >> /var/log/app/app.log; sleep 2; done"]
+      volumeMounts:
+        - name: logs
+          mountPath: /var/log/app
+  volumes:
+    - name: logs
+      emptyDir: {}
+```
+
+`initContainers` 里带 `restartPolicy: Always` 的容器就是原生 Sidecar：它先于主容器启动，但不需要「执行完毕」，会和主容器一起一直运行。
+
+```bash
+kubectl apply -f native-sidecar.yaml
+```
+
+```bash
+kubectl get pod sidecar-demo
+```
+
+```text
+NAME           READY   STATUS    RESTARTS   AGE
+sidecar-demo   2/2     Running   0          10s
+```
+
+`READY 2/2` 把 Sidecar 也计算在内。从 Sidecar 读出主容器写的日志：
+
+```bash
+kubectl logs sidecar-demo -c log-shipper --tail=3
+```
+
+```text
+10:20:01 request 4 handled
+10:20:03 request 5 handled
+10:20:05 request 6 handled
+```
+
+两个容器看到的是同一个 `emptyDir` 卷。同一个 Pod 内的容器还共享网络命名空间：
+
+```bash
+kubectl exec sidecar-demo -c app -- hostname -i && kubectl exec sidecar-demo -c log-shipper -- hostname -i
+```
+
+两条命令输出同一个 IP。教材中基于 Envoy 的 [`sidecar-demo.yaml`](https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/core/pod/sidecar-demo.yaml) 展示的是同一个模式（代理型 Sidecar），运行它需要另外准备 `envoy-config` ConfigMap。
+
+### 实验四：就绪探针与存活探针
+
+**目标**：区分两种探针失败的后果——就绪失败只摘流量，存活失败会重启容器。
+
+**就绪探针失败**
 
 ```yaml [bad-readiness.yaml]
 apiVersion: v1
@@ -421,26 +634,70 @@ spec:
 ```
 
 ```bash
-kubectl apply -f bad-readiness.yaml
-kubectl get pod bad-readiness -w
+kubectl apply -f bad-readiness.yaml && kubectl expose pod bad-readiness --name=bad-svc --port=80
 ```
-
-预期 `READY` 一直是 `0/1`，但 `STATUS` 是 `Running`。这说明容器活着，只是不接收流量。
 
 ```bash
-kubectl describe pod bad-readiness | grep -A3 -i readiness
+kubectl get pod bad-readiness
 ```
 
-### 2. 用 Service 验证流量被摘除
+```text
+NAME            READY   STATUS    RESTARTS   AGE
+bad-readiness   0/1     Running   0          30s
+```
+
+`Running` 但 `0/1`：容器活着，只是不接收流量。Service 没有任何后端：
 
 ```bash
-kubectl expose pod bad-readiness --name=bad-svc --port=80
-kubectl get endpoints bad-svc
+kubectl get endpointslice -l kubernetes.io/service-name=bad-svc -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]} ready={.conditions.ready}{"\n"}{end}'
 ```
 
-预期 Endpoints 为空（或没有 `bad-readiness` 的 IP）。
+```text
+10.244.1.21 ready=false
+```
 
-### 3. 制造 OOM
+EndpointSlice 记录了这个地址，但标记为 `ready=false`，kube-proxy 不会把流量转给它。
+
+```bash
+kubectl describe pod bad-readiness | grep -m1 'Readiness probe failed'
+```
+
+```text
+  Warning  Unhealthy  2s (x12 over 35s)  kubelet  Readiness probe failed: HTTP probe failed with statuscode: 404
+```
+
+**存活探针失败**
+
+```bash
+kubectl apply -f liveness-fail.yaml
+```
+
+```bash
+kubectl get pod liveness-fail -w
+```
+
+```text
+NAME            READY   STATUS    RESTARTS      AGE
+liveness-fail   1/1     Running   0             10s
+liveness-fail   1/1     Running   1 (1s ago)    16s
+liveness-fail   1/1     Running   2 (1s ago)    32s
+liveness-fail   0/1     CrashLoopBackOff   2 (0s ago)   47s
+```
+
+```bash
+kubectl describe pod liveness-fail | grep -E 'Liveness probe failed|will be restarted' | head -2
+```
+
+```text
+  Warning  Unhealthy  10s (x6 over 40s)  kubelet  Liveness probe failed: HTTP probe failed with statuscode: 404
+  Normal   Killing    10s (x3 over 35s)  kubelet  Container app failed liveness probe, will be restarted
+```
+
+重启间隔按 10s、20s、40s…指数退避，最长 5 分钟，这就是 `CrashLoopBackOff`。存活探针写错会把一个健康的应用反复杀掉，所以它应该只检查「进程是否卡死」，不要依赖数据库等外部服务。
+
+### 实验五：OOM 与 QoS
+
+**目标**：观察超出内存 limit 被内核 OOM Kill 的现象，并看懂三种 QoS 等级。
 
 ```yaml [oom-demo.yaml]
 apiVersion: v1
@@ -460,19 +717,140 @@ spec:
 
 ```bash
 kubectl apply -f oom-demo.yaml
-kubectl get pod oom-demo -w
-kubectl describe pod oom-demo | grep -E 'OOMKilled|Reason|Exit Code'
 ```
 
-预期容器反复重启，`Last State` 显示 `OOMKilled`，退出码 137。
+```bash
+kubectl get pod oom-demo -w
+```
 
-### 4. 用临时容器调试
+```text
+NAME       READY   STATUS      RESTARTS     AGE
+oom-demo   0/1     OOMKilled   0            4s
+oom-demo   0/1     OOMKilled   1 (2s ago)   6s
+oom-demo   0/1     CrashLoopBackOff   1 (3s ago)   8s
+```
+
+```bash
+kubectl get pod oom-demo -o jsonpath='{.status.containerStatuses[0].lastState.terminated}' | jq '{reason, exitCode}'
+```
+
+```json
+{ "reason": "OOMKilled", "exitCode": 137 }
+```
+
+退出码 137 = 128 + 9（SIGKILL）。进程想用 200M，limit 只有 64Mi，cgroup 触发 OOM Kill。
+
+对比三种 QoS：
+
+```bash
+kubectl apply -f qos-guaranteed.yaml
+```
+
+```bash
+kubectl get pods -o custom-columns=NAME:.metadata.name,QOS:.status.qosClass
+```
+
+```text
+NAME             QOS
+bad-readiness    BestEffort
+init-demo        BestEffort
+liveness-fail    BestEffort
+mysql-stub-7d9c8b6f5d-q2x7k   BestEffort
+oom-demo         Burstable
+qos-guaranteed   Guaranteed
+sidecar-demo     BestEffort
+```
+
+| QoS | 条件 | 节点内存紧张时 |
+| --- | --- | --- |
+| `Guaranteed` | 每个容器 CPU、内存的 requests 都等于 limits | 最后被驱逐 |
+| `Burstable` | 至少一个容器设置了 requests 或 limits | 其次 |
+| `BestEffort` | 完全没有设置 | 最先被驱逐 |
+
+`oom-demo` 只写了内存 limit，Kubernetes 自动把内存 request 设成同样的值，但缺少 CPU，所以是 `Burstable`。
+
+### 实验六：生命周期钩子与优雅终止
+
+```yaml [lifecycle-demo.yaml]
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lifecycle-demo
+spec:
+  terminationGracePeriodSeconds: 30
+  containers:
+    - name: demo
+      image: ikubernetes/demoapp:v1.0
+      lifecycle:
+        postStart:
+          exec:
+            command: ["/bin/sh", "-c", "echo started > /tmp/started"]
+        preStop:
+          exec:
+            command: ["/bin/sh", "-c", "sleep 5"]
+```
+
+```bash
+kubectl apply -f lifecycle-demo.yaml && kubectl wait --for=condition=Ready pod/lifecycle-demo
+```
+
+postStart 在容器启动后立即执行：
+
+```bash
+kubectl exec lifecycle-demo -- cat /tmp/started
+```
+
+```text
+started
+```
+
+删除时 preStop 先执行（`sleep 5`），然后才向进程发 SIGTERM：
+
+```bash
+time kubectl delete pod lifecycle-demo
+```
+
+```text
+pod "lifecycle-demo" deleted
+
+real	0m6.3s
+```
+
+删除大约耗时 5 秒多，正是 preStop 的执行时间。生产中常用 `preStop: sleep` 等待负载均衡把这个 Pod 摘掉，避免删除瞬间的请求失败。整个过程（preStop + 收到 SIGTERM 后的退出）不能超过 `terminationGracePeriodSeconds`，超时会被 SIGKILL。
+
+### 实验七：用临时容器调试
+
+业务镜像里通常没有调试工具。`kubectl debug` 往运行中的 Pod 里临时加一个容器：
 
 ```bash
 kubectl debug -it bad-readiness --image=busybox:1.36 --target=app -- sh
 ```
 
-在临时容器里可以共享进程命名空间（`--target`），用 `wget`、`netstat` 等工具排查，而不用改应用镜像。
+在临时容器里：
+
+```bash
+wget -qO- -S http://localhost/not-exist 2>&1 | head -1
+```
+
+```text
+  HTTP/1.1 404 NOT FOUND
+```
+
+```bash
+ps aux | head -3
+```
+
+`--target=app` 让临时容器加入 `app` 容器的进程命名空间，所以能看到应用进程。输入 `exit` 退出；临时容器无法删除，会随 Pod 一起消失。
+
+### 清理
+
+```bash
+kubectl config set-context --current --namespace=default
+```
+
+```bash
+kubectl delete namespace pod-lab
+```
 
 ## 排错表
 

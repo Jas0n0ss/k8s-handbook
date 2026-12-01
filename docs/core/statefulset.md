@@ -58,7 +58,7 @@ spec:
     - metadata: {name: appdata}
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: standard
+        # 不写 storageClassName：使用集群默认 StorageClass（local-path、nfs-client 等）
         resources: {requests: {storage: 2Gi}}
 ```
 
@@ -200,6 +200,199 @@ kubectl exec etcd-0 -- etcdctl --endpoints=http://127.0.0.1:2379 snapshot save /
 - 删除 StatefulSet 不会删 PVC，但删除 PVC 就等于删数据；恢复时用 `etcdutl snapshot restore` 把快照还原到**新的**数据目录，并换一个新的 `--initial-cluster-token`，先以单成员启动验证数据，再用 `member add` 把其他成员逐个加回；
 - `--force-new-cluster` 只用于「只剩一个成员且无法恢复多数派」的灾难场景，它会让该成员成为唯一成员，之后必须手工补齐副本；
 - 副本数缩到低于多数派（3 副本只剩 1 个）时集群只读不可写，这不是故障，是 quorum 在起作用。
+
+## 动手实验：稳定身份与独立存储
+
+**目标**：亲手验证 StatefulSet 的三个承诺——有序创建、稳定的网络名、跟着 Pod 走的独立存储。
+
+**环境**：集群中有一个**默认 StorageClass**；清单位于 [`labs/core/statefulset/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/core/statefulset)。
+
+```bash
+kubectl get storageclass
+```
+
+```text
+NAME                   PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      AGE
+local-path (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   2d
+```
+
+名字后面没有 `(default)` 时，先按 [local-path](../platform/local-path) 安装并设为默认，或者在清单的 `volumeClaimTemplates` 中写上 `storageClassName`。
+
+```bash
+cd k8s-handbook/labs/core/statefulset
+```
+
+```bash
+kubectl create namespace sts-lab && kubectl config set-context --current --namespace=sts-lab
+```
+
+### 步骤 1 · 有序创建
+
+一个终端观察：
+
+```bash
+kubectl get pods -l app=demoapp -w
+```
+
+另一个终端创建：
+
+```bash
+kubectl apply -f statefulset-demo.yaml
+```
+
+```text
+NAME         READY   STATUS              RESTARTS   AGE
+sts-demo-0   0/1     Pending             0          0s
+sts-demo-0   0/1     ContainerCreating   0          2s
+sts-demo-0   1/1     Running             0          5s
+sts-demo-1   0/1     Pending             0          0s
+sts-demo-1   0/1     ContainerCreating   0          2s
+sts-demo-1   1/1     Running             0          5s
+```
+
+`sts-demo-1` 在 `sts-demo-0` 就绪之后才创建。名字是固定的序号，而不是随机后缀。每个 Pod 有自己的 PVC：
+
+```bash
+kubectl get pvc
+```
+
+```text
+NAME                  STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   AGE
+appdata-sts-demo-0    Bound    pvc-1f2e3d4c-...                           2Gi        RWO            local-path     40s
+appdata-sts-demo-1    Bound    pvc-5a6b7c8d-...                           2Gi        RWO            local-path     35s
+```
+
+PVC 名字 = 模板名 `appdata` + Pod 名，这就是 Pod 与存储之间的固定对应关系。
+
+### 步骤 2 · 稳定的网络名
+
+Headless Service（`clusterIP: None`）不分配虚拟 IP，而是为每个 Pod 生成一条 DNS 记录：`<pod名>.<service名>.<命名空间>.svc.cluster.local`。
+
+```bash
+kubectl run dns --image=busybox:1.36 --rm -it --restart=Never -- sh -c 'nslookup sts-demo-0.demoapp-sts; nslookup demoapp-sts'
+```
+
+```text
+Name:	sts-demo-0.demoapp-sts.sts-lab.svc.cluster.local
+Address: 10.244.1.41
+
+Name:	demoapp-sts.sts-lab.svc.cluster.local
+Address: 10.244.1.41
+Name:	demoapp-sts.sts-lab.svc.cluster.local
+Address: 10.244.2.33
+```
+
+查询单个 Pod 名得到一个 IP；查询 Service 名得到所有 Pod 的 IP（没有负载均衡的虚拟 IP）。数据库集群就是靠这种固定名字互相发现的。
+
+### 步骤 3 · 存储跟着身份走
+
+往 0 号写一个文件：
+
+```bash
+kubectl exec sts-demo-0 -- sh -c 'echo "written by sts-demo-0 at $(date +%T)" > /app/data/id.txt; cat /app/data/id.txt'
+```
+
+```text
+written by sts-demo-0 at 11:02:13
+```
+
+删除 0 号，记下它的 IP 变化：
+
+```bash
+kubectl get pod sts-demo-0 -o jsonpath='{.status.podIP}{"\n"}'
+```
+
+```bash
+kubectl delete pod sts-demo-0 && kubectl wait --for=condition=Ready pod/sts-demo-0 --timeout=120s
+```
+
+```bash
+kubectl get pod sts-demo-0 -o jsonpath='{.status.podIP}{"\n"}' && kubectl exec sts-demo-0 -- cat /app/data/id.txt
+```
+
+```text
+10.244.1.52
+written by sts-demo-0 at 11:02:13
+```
+
+IP 变了，但名字还是 `sts-demo-0`，数据也还在——新 Pod 重新挂上了 `appdata-sts-demo-0`。DNS 记录会自动指向新 IP，所以客户端应当用名字而不是 IP 连接。
+
+### 步骤 4 · 缩容不删数据
+
+```bash
+kubectl scale sts sts-demo --replicas=1
+```
+
+```bash
+kubectl get pods,pvc
+```
+
+```text
+NAME             READY   STATUS    RESTARTS   AGE
+pod/sts-demo-0   1/1     Running   0          2m
+
+NAME                                       STATUS   VOLUME          CAPACITY   ACCESS MODES   STORAGECLASS   AGE
+persistentvolumeclaim/appdata-sts-demo-0   Bound    pvc-1f2e3d4c-   2Gi        RWO            local-path     6m
+persistentvolumeclaim/appdata-sts-demo-1   Bound    pvc-5a6b7c8d-   2Gi        RWO            local-path     6m
+```
+
+缩容从序号最大的 Pod 开始删，PVC 保留。再扩回 2 个，`sts-demo-1` 会重新挂上原来的 PVC。（Kubernetes 1.32 起可以用 `persistentVolumeClaimRetentionPolicy` 改变这个行为。）
+
+```bash
+kubectl scale sts sts-demo --replicas=3 && kubectl rollout status sts/sts-demo
+```
+
+### 步骤 5 · 分区滚动更新（金丝雀）
+
+`partition: 2` 表示只更新序号 ≥ 2 的 Pod：
+
+```bash
+kubectl patch sts sts-demo -p '{"spec":{"updateStrategy":{"type":"RollingUpdate","rollingUpdate":{"partition":2}}}}'
+```
+
+```bash
+kubectl set image sts/sts-demo demoapp=ikubernetes/demoapp:v1.1
+```
+
+```bash
+kubectl get pods -l app=demoapp -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+```
+
+```text
+NAME         IMAGE
+sts-demo-0   ikubernetes/demoapp:v1.0
+sts-demo-1   ikubernetes/demoapp:v1.0
+sts-demo-2   ikubernetes/demoapp:v1.1
+```
+
+只有 2 号升级了。确认没问题后把 partition 降到 0，其余 Pod 按**从大到小**的顺序逐个更新：
+
+```bash
+kubectl patch sts sts-demo -p '{"spec":{"updateStrategy":{"rollingUpdate":{"partition":0}}}}' && kubectl rollout status sts/sts-demo
+```
+
+```text
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 3 new pods have been updated...
+```
+
+### 步骤 6 · 清理
+
+删除 StatefulSet 不会删除 PVC，要单独删：
+
+```bash
+kubectl delete -f statefulset-demo.yaml
+```
+
+```bash
+kubectl delete pvc -l app=demoapp --ignore-not-found; kubectl delete pvc --all
+```
+
+```bash
+kubectl config set-context --current --namespace=default && kubectl delete namespace sts-lab
+```
+
+前面的 etcd 案例在同样的机制上运行了一个真实的三节点集群，可以作为进阶练习。
 
 ## 验证清单
 

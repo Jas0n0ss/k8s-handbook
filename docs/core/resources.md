@@ -138,7 +138,17 @@ spec:
 
 ## 动手实验
 
-### 实验一：命名空间、标签与配额
+**环境**：任意 1.28+ 集群；清单位于 [`labs/core/resources/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/core/resources)。
+
+```bash
+cd k8s-handbook/labs/core/resources
+```
+
+### 实验一：命名空间、标签、LimitRange 与配额
+
+**目标**：亲眼看到 LimitRange 给没写 `resources` 的容器补默认值、拒绝超出上限的 Pod，以及 ResourceQuota 卡住超额的副本。
+
+**步骤 1 · 创建带标签的命名空间**
 
 ```yaml [ns-with-labels.yaml]
 apiVersion: v1
@@ -152,38 +162,278 @@ metadata:
 
 ```bash
 kubectl apply -f ns-with-labels.yaml
+```
+
+```bash
 kubectl get ns eshop --show-labels
+```
+
+```text
+NAME    STATUS   AGE   LABELS
+eshop   Active   5s    app=eshop,env=dev,kubernetes.io/metadata.name=eshop
+```
+
+`kubernetes.io/metadata.name` 是 API Server 自动加的标签，NetworkPolicy 用它按名字选择命名空间。修改标签并按标签筛选：
+
+```bash
 kubectl label ns eshop env=staging --overwrite
+```
+
+```bash
+kubectl get ns -l env=staging
+```
+
+```text
+NAME    STATUS   AGE
+eshop   Active   30s
+```
+
+**步骤 2 · 设置配额与默认值**
+
+```yaml [quota-and-limits.yaml]
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: eshop-quota
+  namespace: eshop
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.memory: 4Gi
+    pods: "10"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: eshop-limits
+  namespace: eshop
+spec:
+  limits:
+    - type: Container
+      default: {cpu: 200m, memory: 256Mi}
+      defaultRequest: {cpu: 100m, memory: 128Mi}
+      max: {cpu: "1", memory: 1Gi}
+```
+
+```bash
 kubectl apply -f quota-and-limits.yaml
-kubectl run web -n eshop --image=nginx:1.27 --labels='app=web,tier=frontend'
+```
+
+```bash
 kubectl describe quota eshop-quota -n eshop
 ```
 
-再创建一个不写 `resources` 的 Pod，观察 LimitRange 补默认值、配额拒绝超额创建。
+```text
+Name:            eshop-quota
+Namespace:       eshop
+Resource         Used  Hard
+--------         ----  ----
+limits.memory    0     4Gi
+pods             0     10
+requests.cpu     0     2
+requests.memory  0     2Gi
+```
 
-### 实验二：观察 Node 对象
+**步骤 3 · 不写 resources 的 Pod 被补上默认值**
+
+```bash
+kubectl run web -n eshop --image=nginx:1.27 --labels='app=web,tier=frontend'
+```
+
+```bash
+kubectl get pod web -n eshop -o jsonpath='{.spec.containers[0].resources}' | jq
+```
+
+```json
+{
+  "limits": { "cpu": "200m", "memory": "256Mi" },
+  "requests": { "cpu": "100m", "memory": "128Mi" }
+}
+```
+
+命令里没有写任何资源，这些值是 LimitRange 准入插件在 Pod 写入 etcd 之前注入的。配额同步开始计数：
+
+```bash
+kubectl get quota eshop-quota -n eshop -o jsonpath='{.status.used}' | jq
+```
+
+```json
+{ "limits.memory": "256Mi", "pods": "1", "requests.cpu": "100m", "requests.memory": "128Mi" }
+```
+
+::: tip 为什么需要 LimitRange
+命名空间一旦设置了 `requests.cpu` 等配额，所有新 Pod 都**必须**声明对应的资源，否则直接被拒绝。LimitRange 的默认值让没写 `resources` 的 Pod 也能通过。
+:::
+
+**步骤 4 · 超过 LimitRange 上限的 Pod 被拒绝**
+
+```yaml [big-pod.yaml]
+apiVersion: v1
+kind: Pod
+metadata:
+  name: big
+  namespace: eshop
+spec:
+  containers:
+    - name: app
+      image: nginx:1.27
+      resources:
+        requests: {cpu: "1", memory: 256Mi}
+        limits: {cpu: "2", memory: 512Mi}
+```
+
+```bash
+kubectl apply -f big-pod.yaml
+```
+
+```text
+Error from server (Forbidden): error when creating "big-pod.yaml": pods "big" is forbidden: maximum cpu usage per Container is 1, but limit is 2
+```
+
+请求在准入阶段被拒绝，对象根本没有写入 etcd。
+
+**步骤 5 · 配额卡住超额副本**
+
+```yaml [quota-burst.yaml]
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: burst
+  namespace: eshop
+spec:
+  replicas: 12
+  selector:
+    matchLabels: {app: burst}
+  template:
+    metadata:
+      labels: {app: burst}
+    spec:
+      containers:
+        - name: app
+          image: nginx:1.27
+```
+
+```bash
+kubectl apply -f quota-burst.yaml
+```
+
+```bash
+kubectl get deploy burst -n eshop
+```
+
+```text
+NAME    READY   UP-TO-DATE   AVAILABLE   AGE
+burst   9/12    9            9           30s
+```
+
+配额 `pods: 10`，已有 `web` 占 1 个，所以只创建出 9 个。Deployment 对象本身创建成功了，失败发生在 ReplicaSet 创建 Pod 时，所以要去 ReplicaSet 的事件里找原因：
+
+```bash
+kubectl describe rs -n eshop -l app=burst | grep -m1 FailedCreate
+```
+
+```text
+  Warning  FailedCreate  10s (x6 over 30s)  replicaset-controller  Error creating: pods "burst-7f8d9c6b5-xxxxx" is forbidden: exceeded quota: eshop-quota, requested: pods=1, used: pods=10, limited: pods=10
+```
+
+```bash
+kubectl describe quota eshop-quota -n eshop | grep -E 'pods|requests.cpu'
+```
+
+```text
+pods             10    10
+requests.cpu     1     2
+```
+
+这是生产中很常见的现象：`kubectl apply` 成功，但副本数一直不够。排查时要沿着 Deployment → ReplicaSet → 事件查下去。
+
+**步骤 6 · 清理**
+
+```bash
+kubectl delete namespace eshop
+```
+
+### 实验二：读懂 Node 对象
+
+**目标**：理解 `capacity` 与 `allocatable` 的差额、Conditions 的含义，以及「Node 对象」和「真实节点」的区别。
+
+**步骤 1 · 查看真实节点的容量与可分配资源**
+
+```bash
+kubectl get node worker-1 -o jsonpath='{"capacity:    "}{.status.capacity}{"\n"}{"allocatable: "}{.status.allocatable}{"\n"}'
+```
+
+```text
+capacity:    {"cpu":"4","ephemeral-storage":"81106868Ki","memory":"8128112Ki","pods":"110"}
+allocatable: {"cpu":"4","ephemeral-storage":"74747931528","memory":"8025712Ki","pods":"110"}
+```
+
+`allocatable = capacity - 系统预留 - kubelet 预留 - 驱逐阈值`。调度器只看 `allocatable`。如果 kubelet 配置了 `systemReserved`、`kubeReserved`（见 [kubeadm 高可用](../start/install/kubeadm) 中的配置），差额会更明显。
+
+**步骤 2 · 看节点上已分配了多少**
+
+```bash
+kubectl describe node worker-1 | sed -n '/Allocated resources/,/Events/p'
+```
+
+```text
+Allocated resources:
+  (Total limits may be over 100 percent, i.e., overcommitted.)
+  Resource           Requests     Limits
+  --------           --------     ------
+  cpu                350m (8%)    200m (5%)
+  memory             198Mi (2%)   426Mi (5%)
+```
+
+`Requests` 总和决定还能不能调度新 Pod；`Limits` 总和可以超过 100%（超卖）。
+
+**步骤 3 · 手工创建一个 Node 对象**
 
 ```yaml [node-demo.yaml]
 apiVersion: v1
 kind: Node
 metadata:
-  name: temp-node.ilinux.io
+  name: temp-node.home.arpa
   labels:
-    kubernetes.io/hostname: temp-node.ilinux.io
+    kubernetes.io/hostname: temp-node.home.arpa
 spec:
   podCIDR: 10.244.6.0/24
 ```
 
 ```bash
 kubectl apply -f node-demo.yaml
-kubectl describe node temp-node.ilinux.io | sed -n '/Conditions/,/Addresses/p'
-kubectl delete node temp-node.ilinux.io
 ```
 
-::: warning 手工创建的 Node 不会带来 kubelet
+```bash
+kubectl get node temp-node.home.arpa
+```
 
-它只用来理解结构与状态字段：没有 kubelet 注册，会一直 `NotReady`，node controller 还会给它加污点。实验后立即删除，不要在生产集群模仿。
+```text
+NAME                  STATUS     ROLES    AGE   VERSION
+temp-node.home.arpa   NotReady   <none>   10s
+```
+
+```bash
+kubectl get node temp-node.home.arpa -o jsonpath='{.spec.taints}' | jq
+```
+
+```json
+[
+  { "effect": "NoSchedule", "key": "node.kubernetes.io/not-ready" },
+  { "effect": "NoExecute", "key": "node.kubernetes.io/unreachable" }
+]
+```
+
+没有 kubelet 来汇报心跳，节点控制器把它标记为 `NotReady` 并加上污点，所以不会有 Pod 调度过去。这说明：**Node 只是 API 里的一个对象，真正的节点是 kubelet 注册并持续汇报出来的。**
+
+::: warning 实验后立即删除
+手工创建的 Node 只用于理解结构，不要在生产集群模仿。
 :::
+
+```bash
+kubectl delete node temp-node.home.arpa
+```
 
 ## 验证清单
 

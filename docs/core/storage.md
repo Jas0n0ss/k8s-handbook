@@ -153,8 +153,8 @@ spec:
     - ReadWriteMany
   persistentVolumeReclaimPolicy: Retain
   nfs:
-    server: 192.168.10.20
-    path: /data/k8s/pv-nfs-demo
+    server: 192.168.2.101          # 实验环境的 NFS 服务器，见 /platform/nfs-provisioner
+    path: /nfs/pv-nfs-demo
 ```
 
 创建 PVC 绑定它：
@@ -296,58 +296,289 @@ spec:
 
 NFS CSI 的快照能力取决于后端；块存储通常支持得更完整。
 
-## 实验：动态 PVC + 数据持久化
+## 动手实验
 
-1. 确认有默认 StorageClass：
+**环境**：集群中有默认 StorageClass（按 [local-path](../platform/local-path) 安装即可）；实验四需要 [NFS 服务器](../platform/nfs-provisioner)。清单位于 [`labs/core/storage/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/core/storage)。
+
+```bash
+cd k8s-handbook/labs/core/storage
+```
+
+```bash
+kubectl create namespace storage-lab && kubectl config set-context --current --namespace=storage-lab
+```
+
+### 实验一：emptyDir 随 Pod 生、随 Pod 死
+
+`emptydir-demo.yaml` 中，initContainer 往卷里写 `index.html`，nginx 从同一个卷提供服务；`medium: Memory` 让卷放在内存（tmpfs）里。
+
+```bash
+kubectl apply -f emptydir.yaml && kubectl wait --for=condition=Ready pod/emptydir-demo
+```
+
+```bash
+kubectl exec emptydir-demo -c web -- sh -c 'cat /usr/share/nginx/html/index.html; df -h /usr/share/nginx/html'
+```
+
+```text
+hello
+Filesystem                Size      Used Available Use% Mounted on
+tmpfs                    16.0M      4.0K     16.0M   0% /usr/share/nginx/html
+```
+
+`Size 16.0M` 来自 `sizeLimit`。内存型 emptyDir 计入容器的内存用量，写满会触发驱逐。删除 Pod 再创建，数据会重新由 initContainer 生成——卷本身随 Pod 删除而消失：
+
+```bash
+kubectl exec emptydir-demo -c web -- sh -c 'echo extra > /usr/share/nginx/html/extra.txt'
+```
+
+```bash
+kubectl delete pod emptydir-demo && kubectl apply -f emptydir.yaml && kubectl wait --for=condition=Ready pod/emptydir-demo
+```
+
+```bash
+kubectl exec emptydir-demo -c web -- ls /usr/share/nginx/html
+```
+
+```text
+index.html
+```
+
+`extra.txt` 不见了。注意：容器重启（而不是 Pod 删除）时 emptyDir 的数据会保留。
+
+### 实验二：动态供给与数据持久化
+
+**步骤 1 · 确认默认 StorageClass**
 
 ```bash
 kubectl get storageclass
 ```
 
-2. 创建 PVC：
+```text
+NAME                   PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+local-path (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  2d
+```
+
+**步骤 2 · 创建 PVC**
+
+```yaml [pvc-dynamic.yaml]
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: app-data
+spec:
+  # 不写 storageClassName：使用集群默认 StorageClass
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+```
 
 ```bash
 kubectl apply -f pvc-dynamic.yaml
+```
+
+```bash
 kubectl get pvc app-data
 ```
 
-3. 创建 Pod 写入数据：
+```text
+NAME       STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   AGE
+app-data   Pending                                      local-path     5s
+```
 
-```yaml [writer.yaml]
-apiVersion: v1
-kind: Pod
-metadata:
-  name: writer
-spec:
-  containers:
-    - name: writer
-      image: busybox:1.36
-      command: ["sh", "-c", "echo persisted > /data/hello.txt; sleep 3600"]
-      volumeMounts:
-        - name: data
-          mountPath: /data
-  volumes:
-    - name: data
-      persistentVolumeClaim:
-        claimName: app-data
+`Pending` 不是错误：`WaitForFirstConsumer` 让绑定推迟到有 Pod 使用它时，这样才能在 Pod 被调度到的节点上创建卷。
+
+```bash
+kubectl describe pvc app-data | tail -2
+```
+
+```text
+  Normal  WaitForFirstConsumer  10s (x2 over 15s)  persistentvolume-controller  waiting for first consumer to be created before binding
+```
+
+**步骤 3 · 写入数据**
+
+```bash
+kubectl apply -f writer.yaml && kubectl wait --for=condition=Ready pod/writer --timeout=120s
 ```
 
 ```bash
-kubectl apply -f writer.yaml
-kubectl exec writer -- cat /data/hello.txt
+kubectl get pvc app-data && kubectl get pv
 ```
 
-4. 删除 Pod，重建一个 reader：
+```text
+NAME       STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   AGE
+app-data   Bound    pvc-8e2c4a1b-5d6f-4e3a-9b7c-1a2b3c4d5e6f   2Gi        RWO            local-path     40s
+
+NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                   STORAGECLASS
+pvc-8e2c4a1b-5d6f-4e3a-9b7c-1a2b3c4d5e6f   2Gi        RWO            Delete           Bound    storage-lab/app-data    local-path
+```
+
+provisioner 自动创建了 PV 并绑定。数据实际存放在哪里：
+
+```bash
+kubectl get pv -o jsonpath='{.items[0].spec.hostPath.path}{"  on "}{.items[0].spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]}{"\n"}'
+```
+
+```text
+/opt/local-path-provisioner/pvc-8e2c4a1b-..._storage-lab_app-data  on worker-2
+```
+
+**步骤 4 · 删除 Pod，数据还在**
 
 ```bash
 kubectl delete pod writer
-kubectl run reader --image=busybox:1.36 --restart=Never --overrides='
-{"spec":{"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"app-data"}}],
-"containers":[{"name":"reader","image":"busybox:1.36","command":["cat","/data/hello.txt"],
-"volumeMounts":[{"name":"data","mountPath":"/data"}]}]}}'
 ```
 
-预期仍然输出 `persisted`，证明数据独立于 Pod。
+```bash
+kubectl run reader --image=busybox:1.36 --restart=Never --overrides='{"spec":{"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"app-data"}}],"containers":[{"name":"reader","image":"busybox:1.36","command":["cat","/data/hello.txt"],"volumeMounts":[{"name":"data","mountPath":"/data"}]}]}}'
+```
+
+```bash
+kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/reader --timeout=60s && kubectl logs reader
+```
+
+```text
+persisted
+```
+
+`reader` 一定会被调度到 worker-2：PV 上的 `nodeAffinity` 把它限制在数据所在的节点。这也是本地盘的代价——节点坏了，数据就不可用。
+
+### 实验三：回收策略 Delete 与 Retain
+
+**Delete**：删除 PVC，PV 和后端数据一起删除。
+
+```bash
+kubectl delete pod reader && kubectl delete pvc app-data
+```
+
+```bash
+kubectl get pv
+```
+
+```text
+No resources found
+```
+
+**Retain**：重新创建一次，这次在删除前把 PV 改成 `Retain`：
+
+```bash
+kubectl apply -f pvc-dynamic.yaml -f writer.yaml && kubectl wait --for=condition=Ready pod/writer --timeout=120s
+```
+
+```bash
+PV=$(kubectl get pvc app-data -o jsonpath='{.spec.volumeName}')
+```
+
+```bash
+kubectl patch pv $PV -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
+```
+
+```bash
+kubectl delete pod writer && kubectl delete pvc app-data && kubectl get pv $PV
+```
+
+```text
+NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS     CLAIM                  STORAGECLASS
+pvc-3c4d5e6f-...                           2Gi        RWO            Retain           Released   storage-lab/app-data   local-path
+```
+
+PV 变为 `Released`，数据还在节点上，但它**不会**自动被新的 PVC 绑定（`claimRef` 仍指向旧 PVC）。要重新使用，需清除 `claimRef`：
+
+```bash
+kubectl patch pv $PV --type json -p '[{"op":"remove","path":"/spec/claimRef"}]'
+```
+
+```bash
+kubectl get pv $PV -o jsonpath='{.status.phase}{"\n"}'
+```
+
+```text
+Available
+```
+
+生产中的数据库卷建议使用 `Retain`，误删 PVC 时还有机会找回数据。用完后手工删除：
+
+```bash
+kubectl delete pv $PV
+```
+
+local-path 的 Retain 卷删除 PV 后，节点上的目录不会自动清理，需要到节点上手工删除。
+
+### 实验四：静态 PV 与 ReadWriteMany（NFS）
+
+**目标**：管理员先创建 PV，用户的 PVC 按容量和访问模式匹配它；两个 Pod 在不同节点同时读写。
+
+在 NFS 服务器（192.168.2.101）上准备目录：
+
+```bash
+sudo mkdir -p /nfs/pv-nfs-demo && sudo chmod 777 /nfs/pv-nfs-demo
+```
+
+```yaml [pv-nfs.yaml]
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-nfs-demo
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: 192.168.2.101          # 实验环境的 NFS 服务器，见 /platform/nfs-provisioner
+    path: /nfs/pv-nfs-demo
+```
+
+```bash
+kubectl apply -f pv-nfs.yaml -f pvc-nfs.yaml
+```
+
+```bash
+kubectl get pv pv-nfs-demo && kubectl get pvc pvc-nfs-demo
+```
+
+```text
+NAME          CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                      STORAGECLASS
+pv-nfs-demo   5Gi        RWX            Retain           Bound    storage-lab/pvc-nfs-demo
+
+NAME           STATUS   VOLUME        CAPACITY   ACCESS MODES   STORAGECLASS   AGE
+pvc-nfs-demo   Bound    pv-nfs-demo   5Gi        RWX                           5s
+```
+
+`pvc-nfs.yaml` 写了 `storageClassName: ""`，表示「不要动态供给，只绑定已有的 PV」。不写这一行，默认 StorageClass 会抢先创建一个新卷。
+
+两个 Pod 分别写入，再互相读取：
+
+```bash
+for i in 1 2; do kubectl run nfs-$i --image=busybox:1.36 --overrides='{"spec":{"volumes":[{"name":"d","persistentVolumeClaim":{"claimName":"pvc-nfs-demo"}}],"containers":[{"name":"c","image":"busybox:1.36","command":["sh","-c","echo from $(hostname) >> /d/shared.log; sleep 3600"],"volumeMounts":[{"name":"d","mountPath":"/d"}]}]}}'; done
+```
+
+```bash
+kubectl wait --for=condition=Ready pod/nfs-1 pod/nfs-2 && kubectl get pods -o wide -l run && kubectl exec nfs-1 -- cat /d/shared.log
+```
+
+```text
+from nfs-1
+from nfs-2
+```
+
+两个 Pod（往往在不同节点上）看到同一个文件，这就是 `ReadWriteMany`。本地盘做不到这一点。
+
+### 清理
+
+```bash
+kubectl config set-context --current --namespace=default
+```
+
+```bash
+kubectl delete namespace storage-lab && kubectl delete pv pv-nfs-demo --ignore-not-found
+```
+
+`pv-nfs-demo` 是集群级资源，不会随命名空间删除；它的回收策略是 `Retain`，NFS 上的 `/nfs/pv-nfs-demo` 目录需要手工清理。
 
 ## 排错表
 

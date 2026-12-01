@@ -1,0 +1,16 @@
+# 存活探针失败：kubelet 会反复重启容器
+apiVersion: v1
+kind: Pod
+metadata:
+  name: liveness-fail
+spec:
+  containers:
+    - name: app
+      image: ikubernetes/demoapp:v1.0
+      livenessProbe:
+        httpGet:
+          path: /not-exist
+          port: 80
+        initialDelaySeconds: 5
+        periodSeconds: 5
+        failureThreshold: 2

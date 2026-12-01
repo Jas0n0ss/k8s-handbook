@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Node
+metadata:
+  name: temp-node.home.arpa
+  labels:
+    kubernetes.io/hostname: temp-node.home.arpa
+spec:
+  podCIDR: 10.244.6.0/24

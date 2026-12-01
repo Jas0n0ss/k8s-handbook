@@ -1,0 +1,17 @@
+# 期望 12 个副本，但配额只允许 10 个 Pod：观察 ReplicaSet 创建到上限后报 exceeded quota
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: burst
+  namespace: eshop
+spec:
+  replicas: 12
+  selector:
+    matchLabels: {app: burst}
+  template:
+    metadata:
+      labels: {app: burst}
+    spec:
+      containers:
+        - name: app
+          image: nginx:1.27

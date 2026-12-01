@@ -156,6 +156,8 @@ kubectl auth can-i --list -n demo \
 Pod 级与容器级的安全配置：
 
 ```yaml [secure-pod.yaml]
+# 满足 Pod Security Standards「restricted」级别的 Pod
+# 官方 nginx 镜像需要 root 绑定 80 端口，这里改用 nginx-unprivileged（监听 8080，可以非 root 运行）
 apiVersion: v1
 kind: Pod
 metadata:
@@ -170,21 +172,19 @@ spec:
       type: RuntimeDefault
   containers:
     - name: app
-      image: nginx:1.27
+      image: nginxinc/nginx-unprivileged:1.27-alpine
+      ports:
+        - containerPort: 8080
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
         capabilities:
           drop: ["ALL"]
       volumeMounts:
-        - name: cache
-          mountPath: /var/cache/nginx
-        - name: run
-          mountPath: /var/run
+        - name: tmp
+          mountPath: /tmp          # pid 文件和各类缓存都写在 /tmp
   volumes:
-    - name: cache
-      emptyDir: {}
-    - name: run
+    - name: tmp
       emptyDir: {}
 ```
 
@@ -265,12 +265,39 @@ spec:
 ```
 
 ```bash
-kubectl create namespace demo
-kubectl apply -f quota-and-limitrange.yaml
-kubectl run p1 --image=nginx:1.27 -n demo
-kubectl run p2 --image=nginx:1.27 -n demo
-kubectl run p3 --image=nginx:1.27 -n demo   # 预期被 ResourceQuota 拒绝
-kubectl describe resourcequota demo-quota -n demo
+kubectl create namespace quota-demo
+```
+
+```bash
+sed 's/namespace: demo/namespace: quota-demo/' quota-and-limitrange.yaml | kubectl apply -f -
+```
+
+```bash
+for p in p1 p2 p3; do kubectl run $p --image=nginx:1.27 -n quota-demo; done
+```
+
+```text
+pod/p1 created
+pod/p2 created
+Error from server (Forbidden): pods "p3" is forbidden: exceeded quota: demo-quota, requested: pods=1, used: pods=2, limited: pods=2
+```
+
+```bash
+kubectl describe resourcequota demo-quota -n quota-demo
+```
+
+```text
+Resource         Used   Hard
+--------         ----   ----
+pods             2      2
+requests.cpu     200m   1
+requests.memory  128Mi  1Gi
+```
+
+`p1`、`p2` 都没有写资源，`requests.cpu` 却记了 200m：LimitRange 给每个容器补了 100m 的默认 request。
+
+```bash
+kubectl delete namespace quota-demo
 ```
 
 `LimitRange` 负责给未写 requests/limits 的容器补默认值，`ResourceQuota` 负责限制命名空间总量。两者经常一起使用：没有 LimitRange 时，未设置 requests 的 Pod 可能绕过配额计算。
@@ -369,42 +396,260 @@ kubectl auth can-i get secrets -n demo
 - **准入**：用 Kyverno / OPA Gatekeeper 强制「禁止 latest」「必须设置 resources」等策略。
 - **运行时**：启用 seccomp、AppArmor，限制 hostPath 与 hostNetwork。
 
-## 实验：创建一个只读用户
+## 动手实验
 
-### 1. 创建 SA、Role、RoleBinding
-
-```bash
-kubectl create namespace demo --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f serviceaccount.yaml
-kubectl apply -f rbac.yaml
-```
-
-### 2. 验证权限
+**环境**：任意集群，当前 kubectl 为集群管理员；清单和脚本位于 [`labs/core/security/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/core/security)。
 
 ```bash
-kubectl auth can-i get pods -n demo --as=system:serviceaccount:demo:reader
-# yes
-kubectl auth can-i delete pods -n demo --as=system:serviceaccount:demo:reader
-# no
+cd k8s-handbook/labs/core/security
 ```
-
-### 3. 用 Token 实际请求
 
 ```bash
-TOKEN=$(kubectl create token reader -n demo)
-kubectl get pods -n demo --token="$TOKEN" \
-  --server=https://k8s-master01.magedu.com:6443 \
-  --certificate-authority=/etc/kubernetes/pki/ca.crt
+kubectl create namespace demo && kubectl run web -n demo --image=nginx:1.27
 ```
 
-### 4. 启用 restricted 策略
+### 实验一：给应用一个只读的 ServiceAccount
+
+**步骤 1 · 创建 ServiceAccount、Role、RoleBinding**
 
 ```bash
-kubectl label namespace demo pod-security.kubernetes.io/enforce=restricted --overwrite
-kubectl run bad --image=nginx:1.27 -n demo
+kubectl apply -f serviceaccount.yaml -f rbac.yaml
 ```
 
-预期被拒绝，错误信息会指出违反了哪条 restricted 规则。给 Pod 补上 `runAsNonRoot`、`seccompProfile`、`drop ALL` 后再试。
+```text
+serviceaccount/reader created
+role.rbac.authorization.k8s.io/pod-reader created
+rolebinding.rbac.authorization.k8s.io/pod-reader-binding created
+```
+
+**步骤 2 · 用 `auth can-i` 预演权限**
+
+管理员可以「扮演」任何身份来检查权限，不需要拿到它的凭据：
+
+```bash
+SA=system:serviceaccount:demo:reader
+```
+
+```bash
+for check in "get pods" "list pods" "get pods/log" "delete pods" "get secrets" "get pods -n default"; do printf '%-22s %s\n' "$check" "$(kubectl auth can-i $check -n demo --as=$SA 2>/dev/null)"; done
+```
+
+```text
+get pods               yes
+list pods              yes
+get pods/log           yes
+delete pods            no
+get secrets            no
+get pods -n default    no
+```
+
+最后一行：`-n default` 覆盖了 `-n demo`，Role 是命名空间级的，在别的命名空间里没有任何权限。列出这个身份的全部权限：
+
+```bash
+kubectl auth can-i --list -n demo --as=$SA | head -5
+```
+
+```text
+Resources                                       Non-Resource URLs   Resource Names   Verbs
+selfsubjectreviews.authentication.k8s.io        []                  []               [create]
+selfsubjectaccessreviews.authorization.k8s.io   []                  []               [create]
+pods/log                                        []                  []               [get list watch]
+pods                                            []                  []               [get list watch]
+```
+
+**步骤 3 · 用它的 Token 真正发起请求**
+
+```bash
+TOKEN=$(kubectl create token reader -n demo --duration=1h)
+```
+
+Token 是短期的 JWT，解码可以看到身份和过期时间：
+
+```bash
+echo "$TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | jq '{sub, exp, aud}'
+```
+
+```json
+{
+  "sub": "system:serviceaccount:demo:reader",
+  "exp": 1764590400,
+  "aud": ["https://kubernetes.default.svc.cluster.local"]
+}
+```
+
+用这个 Token 访问 API（`--kubeconfig=/dev/null` 确保不会混用管理员凭据）：
+
+```bash
+SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+```
+
+```bash
+kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > ca.crt
+```
+
+```bash
+kubectl --kubeconfig=/dev/null --server="$SERVER" --certificate-authority=ca.crt --token="$TOKEN" get pods -n demo
+```
+
+```text
+NAME   READY   STATUS    RESTARTS   AGE
+web    1/1     Running   0          3m
+```
+
+```bash
+kubectl --kubeconfig=/dev/null --server="$SERVER" --certificate-authority=ca.crt --token="$TOKEN" delete pod web -n demo
+```
+
+```text
+Error from server (Forbidden): pods "web" is forbidden: User "system:serviceaccount:demo:reader" cannot delete resource "pods" in API group "" in the namespace "demo"
+```
+
+错误信息完整说明了「谁、对什么、做什么」被拒绝，这正是排查 RBAC 问题时要读的那一行。
+
+### 实验二：给一个「人」签发证书并授权
+
+**目标**：用 CSR API 为用户 `mason`（组 `dev`）签发客户端证书，生成独立的 kubeconfig，通过**组**授权。
+
+**步骤 1 · 签发证书**
+
+`create-user.sh` 依次完成：生成私钥 → 生成 CSR（CN=用户名，O=组）→ 提交 CertificateSigningRequest → 批准 → 取回证书 → 生成 kubeconfig。
+
+```bash
+./create-user.sh mason dev
+```
+
+```text
+certificatesigningrequest.certificates.k8s.io/mason created
+certificatesigningrequest.certificates.k8s.io/mason approved
+subject=CN=mason, O=dev
+notAfter=Dec  2 10:00:00 2026 GMT
+已生成 mason.kubeconfig
+```
+
+Kubernetes 没有「用户」对象：用户名和组都来自证书的 CN 和 O 字段，API Server 只校验证书是否由集群 CA 签发。
+
+**步骤 2 · 没授权之前**
+
+```bash
+kubectl --kubeconfig=mason.kubeconfig get pods -n demo
+```
+
+```text
+Error from server (Forbidden): pods is forbidden: User "mason" cannot list resource "pods" in API group "" in the namespace "demo"
+```
+
+认证通过了（API Server 认出了 `mason`），授权没有通过。
+
+**步骤 3 · 授权给 dev 组**
+
+```yaml [rbac-group.yaml]
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dev-pod-reader
+  namespace: demo
+subjects:
+  - kind: Group
+    name: dev
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pod-reader
+```
+
+```bash
+kubectl apply -f rbac-group.yaml
+```
+
+```bash
+kubectl --kubeconfig=mason.kubeconfig get pods -n demo
+```
+
+```text
+NAME   READY   STATUS    RESTARTS   AGE
+web    1/1     Running   0          8m
+```
+
+```bash
+kubectl --kubeconfig=mason.kubeconfig auth whoami
+```
+
+```text
+ATTRIBUTE                                           VALUE
+Username                                            mason
+Groups                                              [dev system:authenticated]
+Extra: authentication.kubernetes.io/credential-id   [X509SHA256=...]
+```
+
+按组授权的好处：新同事签发 `O=dev` 的证书即可获得同样权限，不用逐个改 RoleBinding。
+
+::: warning 证书无法吊销
+Kubernetes 不支持吊销客户端证书。证书泄露后只能等它过期（脚本里设置了 1 天），或者删除对应的 RoleBinding。生产中给人用的身份应接入 OIDC（如 Keycloak、Dex），证书只留给组件和紧急管理员。
+:::
+
+### 实验三：Pod Security Admission
+
+**目标**：给命名空间启用 `restricted` 级别，看不合规的 Pod 被拒绝，再用合规的 Pod 通过。
+
+先用 `dry-run` 评估现有 Pod 会不会违规：
+
+```bash
+kubectl label --dry-run=server --overwrite ns demo pod-security.kubernetes.io/enforce=restricted
+```
+
+```text
+Warning: existing pods in namespace "demo" violate the new PodSecurity enforce level "restricted:latest"
+Warning: web: allowPrivilegeEscalation != false, unrestricted capabilities, runAsNonRoot != true, seccompProfile
+namespace/demo labeled (server dry run)
+```
+
+确认后真正启用：
+
+```bash
+kubectl label --overwrite ns demo pod-security.kubernetes.io/enforce=restricted
+```
+
+已运行的 Pod 不受影响，新 Pod 才会被检查：
+
+```bash
+kubectl run bad -n demo --image=nginx:1.27
+```
+
+```text
+Error from server (Forbidden): pods "bad" is forbidden: violates PodSecurity "restricted:latest": allowPrivilegeEscalation != false (container "bad" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "bad" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "bad" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "bad" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+```
+
+错误信息逐条列出了缺少的设置。`secure-pod.yaml` 把它们全部补齐：
+
+```bash
+kubectl apply -n demo -f secure-pod.yaml && kubectl -n demo wait --for=condition=Ready pod/secure-demo
+```
+
+```bash
+kubectl -n demo exec secure-demo -- sh -c 'id; touch /etc/test 2>&1; wget -qO- localhost:8080 | head -4'
+```
+
+```text
+uid=1000 gid=3000 groups=2000
+touch: /etc/test: Read-only file system
+<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to nginx!</title>
+```
+
+进程以非 root 运行，根文件系统只读，服务正常。官方 `nginx` 镜像要以 root 绑定 80 端口，所以这里换成了监听 8080 的 `nginx-unprivileged`——满足 restricted 往往需要镜像本身支持非 root 运行。
+
+### 清理
+
+```bash
+kubectl delete namespace demo
+```
+
+```bash
+kubectl delete csr mason --ignore-not-found && rm -f mason.* ca.crt
+```
 
 ## 排错表
 

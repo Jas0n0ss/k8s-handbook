@@ -1,0 +1,14 @@
+# 把 pod-reader 角色授予 dev 组（证书中 O=dev 的所有用户）
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dev-pod-reader
+  namespace: demo
+subjects:
+  - kind: Group
+    name: dev
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pod-reader

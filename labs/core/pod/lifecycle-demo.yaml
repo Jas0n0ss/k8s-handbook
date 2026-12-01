@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lifecycle-demo
+spec:
+  terminationGracePeriodSeconds: 30
+  containers:
+    - name: demo
+      image: ikubernetes/demoapp:v1.0
+      lifecycle:
+        postStart:
+          exec:
+            command: ["/bin/sh", "-c", "echo started > /tmp/started"]
+        preStop:
+          exec:
+            command: ["/bin/sh", "-c", "sleep 5"]

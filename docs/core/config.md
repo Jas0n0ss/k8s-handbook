@@ -247,6 +247,7 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: downward-demo
+  namespace: demo
   labels:
     app: demo
 spec:
@@ -323,80 +324,269 @@ spec:
               audience: api
 ```
 
-## 实验：配置热更新验证
+## 动手实验
 
-### 1. 创建 ConfigMap 并挂载
+**环境**：任意集群；清单位于 [`labs/core/config/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/core/config)。
 
 ```bash
-kubectl create namespace demo --dry-run=client -o yaml | kubectl apply -f -
-kubectl create configmap web-config \
-  --from-literal=index.html='version 1' \
-  -n demo
+cd k8s-handbook/labs/core/config
 ```
 
-```yaml [web.yaml]
+```bash
+kubectl create namespace demo
+```
+
+### 实验一：ConfigMap 与 Secret 注入为环境变量
+
+**步骤 1 · 创建 ConfigMap 和 Secret**
+
+```bash
+kubectl apply -f configmap.yaml -f secret.yaml
+```
+
+```bash
+kubectl get cm app-config -n demo -o jsonpath='{.data}' | jq
+```
+
+```json
+{
+  "APP_MODE": "prod",
+  "LOG_LEVEL": "info",
+  "application.yaml": "server:\n  port: 8080\nlogging:\n  level: info\n"
+}
+```
+
+Secret 的值只是 base64 编码，任何能读取 Secret 的人都能还原：
+
+```bash
+kubectl get secret mysql-secret -n demo -o jsonpath='{.data.MYSQL_ROOT_PASSWORD}' | base64 -d; echo
+```
+
+```text
+S3cure!Pass
+```
+
+所以保护 Secret 靠的是 RBAC（谁能 `get secrets`）和 etcd 静态加密，而不是 base64。
+
+**步骤 2 · 注入到 Pod**
+
+```yaml [env-demo.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
-  name: web
+  name: env-demo
   namespace: demo
 spec:
   containers:
-    - name: nginx
-      image: nginx:1.27
-      volumeMounts:
-        - name: html
-          mountPath: /usr/share/nginx/html
-  volumes:
-    - name: html
-      configMap:
-        name: web-config
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"]
+      envFrom:
+        - configMapRef:
+            name: app-config
+      env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: MYSQL_PASSWORD
 ```
 
 ```bash
-kubectl apply -f web.yaml
-kubectl exec -n demo web -- cat /usr/share/nginx/html/index.html
+kubectl apply -f env-demo.yaml && kubectl wait -n demo --for=condition=Ready pod/env-demo
 ```
-
-### 2. 更新 ConfigMap
 
 ```bash
-kubectl create configmap web-config \
-  --from-literal=index.html='version 2' \
-  -n demo --dry-run=client -o yaml | kubectl apply -f -
+kubectl exec -n demo env-demo -- env | grep -E 'APP_MODE|LOG_LEVEL|DB_PASSWORD|application'
 ```
 
-等待 30–60 秒，再查看：
+```text
+APP_MODE=prod
+LOG_LEVEL=info
+DB_PASSWORD=appPass
+```
+
+`application.yaml` 没有出现：它不是合法的环境变量名（含 `.`），`envFrom` 会跳过并记录事件：
 
 ```bash
-kubectl exec -n demo web -- cat /usr/share/nginx/html/index.html
+kubectl get events -n demo --field-selector involvedObject.name=env-demo | grep -i invalid
 ```
 
-预期变成 `version 2`。如果用的是 `subPath`，这里仍然是 `version 1`。
+```text
+Warning   InvalidEnvironmentVariableNames   pod/env-demo   Keys [application.yaml] from the EnvFrom configMap demo/app-config were skipped since they are considered invalid environment variable names.
+```
 
-### 3. 环境变量对比
+这类配置文件应该用卷挂载，见实验二。
 
-给 Pod 加一个 `env` 引用 `web-config`，更新 ConfigMap 后检查环境变量，确认不会变化。
+**步骤 3 · 引用不存在的 key 会怎样**
 
-### 4. 不可变 ConfigMap
+```bash
+kubectl run broken -n demo --image=busybox:1.36 --overrides='{"spec":{"containers":[{"name":"broken","image":"busybox:1.36","command":["sleep","3600"],"env":[{"name":"X","valueFrom":{"configMapKeyRef":{"name":"app-config","key":"NOT_THERE"}}}]}]}}'
+```
 
-```yaml
+```bash
+kubectl get pod broken -n demo
+```
+
+```text
+NAME     READY   STATUS                       RESTARTS   AGE
+broken   0/1     CreateContainerConfigError   0          10s
+```
+
+```bash
+kubectl describe pod broken -n demo | grep -m1 'couldn'
+```
+
+```text
+  Warning  Failed  5s (x3 over 10s)  kubelet  Error: couldn't find key NOT_THERE in ConfigMap demo/app-config
+```
+
+```bash
+kubectl delete pod broken -n demo
+```
+
+### 实验二：三种挂载方式谁会热更新
+
+**目标**：同一个 ConfigMap 用目录挂载、`subPath` 挂载、环境变量三种方式注入，更新后比较结果。
+
+```yaml [hot-reload.yaml]
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: immutable-config
+  name: reload-config
+  namespace: demo
 data:
-  key: value
-immutable: true
+  greeting: "version 1"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: reload-demo
+  namespace: demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"]
+      env:
+        - name: GREETING
+          valueFrom:
+            configMapKeyRef:
+              name: reload-config
+              key: greeting
+      volumeMounts:
+        - name: cfg
+          mountPath: /config-dir          # 目录挂载：会热更新
+        - name: cfg
+          mountPath: /config-file/greeting
+          subPath: greeting               # subPath：不会热更新
+  volumes:
+    - name: cfg
+      configMap:
+        name: reload-config
 ```
 
-修改会被拒绝：
-
-```console
-The ConfigMap "immutable-config" is invalid: data: Forbidden: field is immutable
+```bash
+kubectl apply -f hot-reload.yaml && kubectl wait -n demo --for=condition=Ready pod/reload-demo
 ```
 
-只能删除重建。
+写一个小函数，一次看三处：
+
+```bash
+check() { kubectl exec -n demo reload-demo -- sh -c 'echo "dir:     $(cat /config-dir/greeting)"; echo "subPath: $(cat /config-file/greeting)"; echo "env:     $GREETING"'; }
+```
+
+```bash
+check
+```
+
+```text
+dir:     version 1
+subPath: version 1
+env:     version 1
+```
+
+更新 ConfigMap：
+
+```bash
+kubectl patch cm reload-config -n demo -p '{"data":{"greeting":"version 2"}}'
+```
+
+kubelet 定期同步卷内容，通常 1 分钟内生效：
+
+```bash
+sleep 60; check
+```
+
+```text
+dir:     version 2
+subPath: version 1
+env:     version 1
+```
+
+只有目录挂载更新了。原理：目录挂载里的文件其实是指向 `..data` 的符号链接，kubelet 写好新版本后原子地切换链接；`subPath` 是把单个文件直接绑定挂载进容器，环境变量在进程启动时就固定了，两者都要重启 Pod 才能拿到新值：
+
+```bash
+kubectl exec -n demo reload-demo -- ls -la /config-dir
+```
+
+```text
+lrwxrwxrwx    1 root root  31 Dec  1 11:20 ..data -> ..2026_12_01_11_20_05.123456789
+drwxr-xr-x    2 root root  60 Dec  1 11:20 ..2026_12_01_11_20_05.123456789
+lrwxrwxrwx    1 root root  15 Dec  1 11:18 greeting -> ..data/greeting
+```
+
+文件更新了，应用是否重新读取是另一回事：nginx 要 `nginx -s reload`，很多应用只在启动时读配置。所以生产中更常见的做法是：配置变化时触发一次滚动更新（例如 Deployment 上的 checksum 注解，或 `kubectl rollout restart`）。
+
+### 实验三：Downward API 让 Pod 知道自己是谁
+
+```bash
+kubectl apply -f downward-api.yaml && kubectl wait -n demo --for=condition=Ready pod/downward-demo
+```
+
+```bash
+kubectl logs -n demo downward-demo | grep -E 'POD_|NODE_NAME|CPU_LIMIT'
+```
+
+```text
+POD_NAME=downward-demo
+POD_NAMESPACE=demo
+NODE_NAME=worker-2
+CPU_LIMIT=4
+```
+
+容器没有设置 CPU limit，所以 `limits.cpu` 取的是节点可分配的 CPU 数。标签以文件形式挂载，修改标签后文件会更新：
+
+```bash
+kubectl label pod downward-demo -n demo tier=backend && sleep 60 && kubectl exec -n demo downward-demo -- cat /etc/podinfo/labels
+```
+
+```text
+app="demo"
+tier="backend"
+```
+
+### 实验四：不可变 ConfigMap
+
+```bash
+kubectl apply -f immutable-cm.yaml
+```
+
+```bash
+kubectl patch cm immutable-config -n demo -p '{"data":{"key":"changed"}}'
+```
+
+```text
+The ConfigMap "immutable-config" is invalid: data: Forbidden: field is immutable when `immutable` is set
+```
+
+不可变的 ConfigMap 只能删除重建。好处是 kubelet 不再监听它的变化，大量 Pod 引用时能显著降低 API Server 压力，也防止误改生产配置。
+
+### 清理
+
+```bash
+kubectl delete namespace demo
+```
 
 ## 排错表
 

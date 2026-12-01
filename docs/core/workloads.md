@@ -450,26 +450,357 @@ spec:
 
 HPA 需要 metrics-server 或自定义指标适配器，详见 [调度与弹性](../platform/scheduling)。
 
-## 实验：一次失败的滚动发布
+## 动手实验
 
-1. 部署 `deployment-demo`，确认 4 个副本 Ready；
-2. 执行：
+**环境**：3 个工作节点的集群；清单位于 [`labs/core/workloads/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/core/workloads)。
+
+```bash
+cd k8s-handbook/labs/core/workloads
+```
+
+```bash
+kubectl create namespace wl-lab && kubectl config set-context --current --namespace=wl-lab
+```
+
+### 实验一：一次失败的滚动发布
+
+**目标**：把镜像改成一个不存在的版本，观察 `maxSurge` / `maxUnavailable` 如何保护在线服务，然后回滚。
+
+`deployment-demo.yaml` 的关键设置：`replicas: 4`、`maxSurge: 1`、`maxUnavailable: 1`，即更新期间最多 5 个 Pod、至少 3 个可用。
+
+```bash
+kubectl apply -f deployment-demo.yaml && kubectl rollout status deploy/deployment-demo
+```
+
+```text
+deployment "deployment-demo" successfully rolled out
+```
+
+```bash
+kubectl annotate deploy/deployment-demo kubernetes.io/change-cause="v1.0 baseline" --overwrite
+```
+
+改成不存在的镜像：
 
 ```bash
 kubectl set image deploy/deployment-demo demoapp=ikubernetes/demoapp:v9.9
+```
+
+```bash
 kubectl rollout status deploy/deployment-demo --timeout=60s
 ```
 
-3. 观察 `kubectl get pods`：新 Pod 处于 `ImagePullBackOff`，旧 Pod 仍然可用（取决于 `maxUnavailable`）。
-
-4. 回滚：
-
-```bash
-kubectl rollout undo deploy/deployment-demo
-kubectl rollout status deploy/deployment-demo
+```text
+Waiting for deployment "deployment-demo" rollout to finish: 2 out of 4 new replicas have been updated...
+error: timed out waiting for the condition
 ```
 
-5. 记录：发布过程中 `kubectl get rs` 出现了几个 ReplicaSet？各自副本数是多少？
+```bash
+kubectl get rs,pods -l app=demoapp
+```
+
+```text
+NAME                                         DESIRED   CURRENT   READY   AGE
+replicaset.apps/deployment-demo-5d4f8b7c9d   3         3         3       3m
+replicaset.apps/deployment-demo-7c6b9f8d4e   2         2         0       70s
+
+NAME                                   READY   STATUS             RESTARTS   AGE
+pod/deployment-demo-5d4f8b7c9d-4hw2k   1/1     Running            0          3m
+pod/deployment-demo-5d4f8b7c9d-9qpzx   1/1     Running            0          3m
+pod/deployment-demo-5d4f8b7c9d-tj6vr   1/1     Running            0          3m
+pod/deployment-demo-7c6b9f8d4e-b2m8n   0/1     ImagePullBackOff   0          70s
+pod/deployment-demo-7c6b9f8d4e-x5r7q   0/1     ImagePullBackOff   0          70s
+```
+
+读懂这组数字：新 ReplicaSet 先多建 1 个（`maxSurge`），同时旧的缩掉 1 个（`maxUnavailable`），于是旧 3 + 新 2 = 5。新 Pod 永远不会就绪，滚动停在这里，**3 个旧 Pod 一直在服务**。
+
+等待超过 `progressDeadlineSeconds`（300 秒）后，Deployment 会把这次发布标记为失败，便于监控发现：
+
+```bash
+kubectl get deploy deployment-demo -o jsonpath='{.status.conditions[?(@.type=="Progressing")].reason}'; echo
+```
+
+```text
+ProgressDeadlineExceeded
+```
+
+回滚：
+
+```bash
+kubectl rollout undo deploy/deployment-demo && kubectl rollout status deploy/deployment-demo
+```
+
+```bash
+kubectl get rs -l app=demoapp
+```
+
+```text
+NAME                         DESIRED   CURRENT   READY   AGE
+deployment-demo-5d4f8b7c9d   4         4         4       8m
+deployment-demo-7c6b9f8d4e   0         0         0       6m
+```
+
+回滚并没有新建 ReplicaSet，而是把旧的重新扩到 4、新的缩到 0。
+
+### 实验二：用 ReplicaSet 和 Service 做蓝绿切换
+
+**目标**：两套版本同时在线，靠修改 Service 的 selector 一次性切换流量，回切同样只需要改回 selector。
+
+```bash
+kubectl apply -f replicaset-blue-green.yaml -f bluegreen-svc.yaml
+```
+
+```bash
+kubectl get pods -l app=demoapp -L track,version
+```
+
+```text
+NAME                   READY   STATUS    RESTARTS   AGE   TRACK    VERSION
+demoapp-canary-6fxk2   1/1     Running   0          20s   canary   v2.0
+demoapp-canary-lz8wq   1/1     Running   0          20s   canary   v2.0
+demoapp-canary-t4n9v   1/1     Running   0          20s   canary   v2.0
+demoapp-stable-2wq8r   1/1     Running   0          20s   stable   v1.0
+demoapp-stable-8kjcz   1/1     Running   0          20s   stable   v1.0
+demoapp-stable-mv7xp   1/1     Running   0          20s   stable   v1.0
+...
+```
+
+（实验一的 deployment-demo 也带 `app=demoapp` 标签，会一起列出来，不影响本实验，因为 Service 还要求 `track` 标签。）
+
+另开终端持续访问：
+
+```bash
+kubectl run bg-client --image=curlimages/curl:8.10.1 --restart=Never -- sh -c 'while true; do curl -s http://demoapp-bg/ | cut -c1-30; sleep 1; done'
+```
+
+```bash
+kubectl logs -f bg-client
+```
+
+```text
+iKubernetes demoapp v1.0 !! Cl
+iKubernetes demoapp v1.0 !! Cl
+```
+
+切到新版本：
+
+```bash
+kubectl patch svc demoapp-bg -p '{"spec":{"selector":{"app":"demoapp","track":"canary"}}}'
+```
+
+`bg-client` 的输出在 1 秒内全部变成 `v2.0`。回切：
+
+```bash
+kubectl patch svc demoapp-bg -p '{"spec":{"selector":{"app":"demoapp","track":"stable"}}}'
+```
+
+蓝绿的代价是两套资源同时在线；好处是切换和回切都是瞬间完成的。
+
+```bash
+kubectl delete pod bg-client && kubectl delete -f replicaset-blue-green.yaml -f bluegreen-svc.yaml
+```
+
+### 实验三：PodDisruptionBudget 阻止驱逐
+
+**目标**：看到 PDB 如何让 `kubectl drain` 停下来，保护服务的最少可用副本。
+
+`pdb.yaml` 要求 `app=demoapp` 的 Pod 至少保持 2 个可用。先把 deployment-demo 缩到 2 个，并找出它们所在的节点：
+
+```bash
+kubectl apply -f pdb.yaml && kubectl scale deploy deployment-demo --replicas=2
+```
+
+```bash
+kubectl get pdb demoapp-pdb
+```
+
+```text
+NAME          MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+demoapp-pdb   2               N/A               0                     10s
+```
+
+`ALLOWED DISRUPTIONS` 为 0：一个都不能驱逐。
+
+```bash
+NODE=$(kubectl get pods -l app=demoapp -o jsonpath='{.items[0].spec.nodeName}'); echo $NODE
+```
+
+```bash
+kubectl drain $NODE --ignore-daemonsets --delete-emptydir-data --timeout=30s
+```
+
+```text
+node/worker-1 cordoned
+evicting pod wl-lab/deployment-demo-5d4f8b7c9d-4hw2k
+error when evicting pods/"deployment-demo-5d4f8b7c9d-4hw2k" -n "wl-lab" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
+...
+error: unable to drain node "worker-1" due to error: global timeout reached: 30s
+```
+
+解决方法是先扩容，让驱逐之后仍满足 PDB：
+
+```bash
+kubectl scale deploy deployment-demo --replicas=3
+```
+
+```bash
+kubectl drain $NODE --ignore-daemonsets --delete-emptydir-data --timeout=120s
+```
+
+```text
+pod/deployment-demo-5d4f8b7c9d-4hw2k evicted
+node/worker-1 drained
+```
+
+```bash
+kubectl uncordon $NODE
+```
+
+PDB 只拦截「自愿中断」（drain、Eviction API）。节点宕机、OOM 这类非自愿中断不受它约束。
+
+### 实验四：DaemonSet 每个节点一个
+
+```bash
+kubectl apply -f daemonset-demo.yaml && kubectl rollout status ds/node-agent
+```
+
+```bash
+kubectl get pods -l app=node-agent -o wide
+```
+
+```text
+NAME               READY   STATUS    RESTARTS   AGE   IP            NODE
+node-agent-7wq2x   1/1     Running   0          15s   10.244.0.9    cp-1
+node-agent-b8kz4   1/1     Running   0          15s   10.244.1.30   worker-1
+node-agent-q4r7m   1/1     Running   0          15s   10.244.2.25   worker-2
+node-agent-z6n2c   1/1     Running   0          15s   10.244.3.18   worker-3
+```
+
+4 个节点 4 个 Pod，包括控制面——因为清单里容忍了 `node-role.kubernetes.io/control-plane` 污点。去掉这段 `tolerations` 再 apply，cp-1 上的 Pod 就会消失。
+
+给节点打标签，用 `nodeSelector` 限制 DaemonSet 的范围：
+
+```bash
+kubectl label node worker-1 agent=enabled
+```
+
+```bash
+kubectl patch ds node-agent --type merge -p '{"spec":{"template":{"spec":{"nodeSelector":{"agent":"enabled"}}}}}'
+```
+
+```bash
+kubectl get pods -l app=node-agent -o wide
+```
+
+只剩 worker-1 上的一个。恢复：
+
+```bash
+kubectl label node worker-1 agent-
+```
+
+### 实验五：Job 与 CronJob
+
+**并行 Job**：`job-demo.yaml` 要求完成 3 次（`completions: 3`），同时最多跑 2 个（`parallelism: 2`）。
+
+```bash
+kubectl apply -f job-demo.yaml
+```
+
+```bash
+kubectl get pods -l job-name=job-demo -w
+```
+
+```text
+NAME             READY   STATUS              RESTARTS   AGE
+job-demo-2kxq7   0/1     ContainerCreating   0          0s
+job-demo-v8wzn   0/1     ContainerCreating   0          0s
+job-demo-2kxq7   1/1     Running             0          2s
+job-demo-v8wzn   1/1     Running             0          2s
+job-demo-2kxq7   0/1     Completed           0          8s
+job-demo-k4r9m   0/1     ContainerCreating   0          0s
+job-demo-v8wzn   0/1     Completed           0          8s
+job-demo-k4r9m   0/1     Completed           0          8s
+```
+
+先起 2 个，完成一个补一个，直到累计 3 次成功。
+
+```bash
+kubectl get job job-demo
+```
+
+```text
+NAME       STATUS     COMPLETIONS   DURATION   AGE
+job-demo   Complete   3/3           17s        30s
+```
+
+**失败的 Job**：
+
+```bash
+kubectl apply -f job-fail.yaml
+```
+
+```bash
+kubectl get pods -l job-name=job-fail
+```
+
+```text
+NAME             READY   STATUS   RESTARTS   AGE
+job-fail-6tq2v   0/1     Error    0          40s
+job-fail-cr8xz   0/1     Error    0          30s
+job-fail-z9w4k   0/1     Error    0          10s
+```
+
+```bash
+kubectl get job job-fail -o jsonpath='{.status.conditions[?(@.type=="Failed")].reason}'; echo
+```
+
+```text
+BackoffLimitExceeded
+```
+
+首次运行加 `backoffLimit: 2` 次重试，共 3 个失败的 Pod，然后 Job 放弃。
+
+**CronJob**：`cronjob-demo.yaml` 每 2 分钟执行一次。不用等，手动从它创建一次 Job：
+
+```bash
+kubectl apply -f cronjob-demo.yaml
+```
+
+```bash
+kubectl create job manual-run --from=cronjob/cronjob-demo
+```
+
+```bash
+kubectl logs job/manual-run
+```
+
+```text
+Mon Dec  1 10:42:00 UTC 2026
+hello from cronjob
+```
+
+两分钟后查看自动触发的记录：
+
+```bash
+kubectl get cronjob cronjob-demo
+```
+
+```text
+NAME           SCHEDULE      TIMEZONE        SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob-demo   */2 * * * *   Asia/Shanghai   False     0        40s             3m
+```
+
+### 清理
+
+```bash
+kubectl config set-context --current --namespace=default
+```
+
+```bash
+kubectl delete namespace wl-lab
+```
+
+HPA 需要 metrics-server 提供指标，放在 [调度、资源与弹性](../platform/scheduling) 中实验。
 
 ## 排错表
 

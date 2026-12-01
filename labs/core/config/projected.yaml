@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: projected-demo
+spec:
+  containers:
+    - name: app
+      image: nginx:1.27
+      volumeMounts:
+        - name: all-in-one
+          mountPath: /etc/app
+          readOnly: true
+  volumes:
+    - name: all-in-one
+      projected:
+        sources:
+          - configMap:
+              name: app-config
+          - secret:
+              name: demo-tls
+          - downwardAPI:
+              items:
+                - path: pod-name
+                  fieldRef:
+                    fieldPath: metadata.name
+          - serviceAccountToken:
+              path: token
+              expirationSeconds: 3600
+              audience: api

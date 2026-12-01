@@ -1,0 +1,8 @@
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshot
+metadata:
+  name: app-data-snapshot
+spec:
+  volumeSnapshotClassName: nfs-csi-snapclass
+  source:
+    persistentVolumeClaimName: app-data

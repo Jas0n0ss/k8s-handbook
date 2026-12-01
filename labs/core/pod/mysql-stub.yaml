@@ -1,0 +1,28 @@
+# 让 init-demo 的 initContainer 等到「mysql:3306」：用 nginx 冒充一个监听 3306 的服务
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-stub
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: mysql-stub}
+  template:
+    metadata:
+      labels: {app: mysql-stub}
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+spec:
+  selector: {app: mysql-stub}
+  ports:
+    - port: 3306
+      targetPort: 80

@@ -1,0 +1,24 @@
+apiVersion: apps/v1        # API 组 + 版本
+kind: Deployment           # 资源类型
+metadata:
+  name: demoapp            # 命名空间内唯一
+  namespace: demo          # 命名空间级资源才需要
+  labels:                  # 用于选择、分组
+    app: demoapp
+  annotations:             # 用于附加信息，不参与选择
+    owner: platform-team
+spec:                      # 期望状态（你写）
+  replicas: 2
+  selector:
+    matchLabels:
+      app: demoapp
+  template:
+    metadata:
+      labels:
+        app: demoapp
+    spec:
+      containers:
+        - name: app
+          image: nginx:1.27
+status:                    # 实际状态（控制器写）
+  readyReplicas: 2

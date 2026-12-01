@@ -195,13 +195,13 @@ kind: Ingress
 metadata:
   name: demoapp
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   tls:
     - hosts:
-        - demo.lab
+        - demo.home.arpa
       secretName: demo-tls
   rules:
-    - host: demo.lab
+    - host: demo.home.arpa
       http:
         paths:
           - path: /api
@@ -226,7 +226,7 @@ spec:
 | `Prefix` | 按路径段前缀匹配 |
 | `ImplementationSpecific` | 由 Ingress Controller 决定 |
 
-Ingress 本身只是规则，真正生效需要 Ingress Controller（如 ingress-nginx）。没有 Controller 时，Ingress 对象不会产生任何流量。
+Ingress 本身只是规则，真正生效需要 Ingress Controller（如 [Traefik](../platform/traefik)；ingress-nginx 已退役）。没有 Controller 时，Ingress 对象不会产生任何流量。
 
 ## NetworkPolicy
 
@@ -263,7 +263,7 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: ingress-nginx
+              kubernetes.io/metadata.name: traefik-system
         - podSelector:
             matchLabels:
               app: frontend
@@ -279,49 +279,247 @@ Flannel 默认不支持 NetworkPolicy；Calico、Cilium 支持。写了策略但
 
 NetworkPolicy 是「允许列表」的叠加：一旦某个 Pod 被至少一条策略选中，未被允许的流量默认拒绝。
 
-## 实验：Service 与 NetworkPolicy
+## 动手实验
 
-### 1. 部署两个后端
-
-```bash
-kubectl create namespace demo --dry-run=client -o yaml | kubectl apply -f -
-kubectl create deploy web --image=nginx:1.27 --replicas=2 -n demo
-kubectl expose deploy web --port=80 --name=web -n demo
-kubectl get endpoints web -n demo
-```
-
-### 2. 验证 ClusterIP
+**环境**：CNI 必须支持 NetworkPolicy（Calico 或 Cilium；Flannel 不支持，实验四会「看起来不生效」）。清单位于 [`labs/core/network/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/core/network)。
 
 ```bash
-kubectl run curl --image=curlimages/curl:8.10.1 --rm -it --restart=Never -n demo -- \
-  curl -s http://web/
+cd k8s-handbook/labs/core/network
 ```
-
-### 3. 验证 Headless
 
 ```bash
-kubectl expose deploy web --port=80 --name=web-headless --clusterip=None -n demo
-kubectl run dns --image=busybox:1.36 --rm -it --restart=Never -n demo -- \
-  nslookup web-headless
+kubectl create namespace demo
 ```
 
-### 4. 默认拒绝
+```bash
+kubectl apply -f backend.yaml -f clients.yaml
+```
+
+```bash
+kubectl -n demo wait --for=condition=Ready pod --all --timeout=120s && kubectl -n demo get pods -o wide
+```
+
+```text
+NAME                       READY   STATUS    RESTARTS   AGE   IP            NODE
+demoapp-6c9f7d8b5c-2xk9p   1/1     Running   0          20s   10.244.1.44   worker-1
+demoapp-6c9f7d8b5c-9m4qz   1/1     Running   0          20s   10.244.2.38   worker-2
+frontend                   1/1     Running   0          20s   10.244.3.21   worker-3
+other                      1/1     Running   0          20s   10.244.1.45   worker-1
+```
+
+### 实验一：四种 Service
+
+**ClusterIP**：集群内的虚拟 IP。
+
+```bash
+kubectl apply -n demo -f service-clusterip.yaml
+```
+
+```bash
+kubectl -n demo get svc demoapp-svc && kubectl -n demo get endpointslice -l kubernetes.io/service-name=demoapp-svc
+```
+
+```text
+NAME          TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
+demoapp-svc   ClusterIP   10.96.45.120   <none>        80/TCP    5s
+NAME                ADDRESSTYPE   PORTS   ENDPOINTS                 AGE
+demoapp-svc-k2x8p   IPv4          80      10.244.1.44,10.244.2.38   5s
+```
+
+`targetPort: http` 引用的是容器端口的**名字**，所以 EndpointSlice 中的端口解析成了 80。
+
+```bash
+kubectl -n demo exec frontend -- sh -c 'for i in 1 2 3 4; do curl -s demoapp-svc | cut -d, -f2; done'
+```
+
+```text
+ ServerName: demoapp-6c9f7d8b5c-2xk9p
+ ServerName: demoapp-6c9f7d8b5c-9m4qz
+ ServerName: demoapp-6c9f7d8b5c-9m4qz
+ ServerName: demoapp-6c9f7d8b5c-2xk9p
+```
+
+DNS 名称的几种写法都能解析：
+
+```bash
+kubectl -n demo exec frontend -- sh -c 'cat /etc/resolv.conf; nslookup demoapp-svc.demo.svc.cluster.local | tail -2'
+```
+
+```text
+search demo.svc.cluster.local svc.cluster.local cluster.local
+nameserver 10.96.0.10
+options ndots:5
+Name:	demoapp-svc.demo.svc.cluster.local
+Address: 10.96.45.120
+```
+
+`search` 列表解释了为什么同命名空间写 `demoapp-svc`、跨命名空间写 `demoapp-svc.demo` 都能解析。
+
+**Headless**：不分配 IP，DNS 直接返回 Pod IP。
+
+```bash
+kubectl apply -n demo -f service-headless.yaml && kubectl -n demo exec frontend -- nslookup demoapp-headless | tail -4
+```
+
+```text
+Name:	demoapp-headless.demo.svc.cluster.local
+Address: 10.244.1.44
+Name:	demoapp-headless.demo.svc.cluster.local
+Address: 10.244.2.38
+```
+
+**NodePort**：每个节点的同一端口都能访问。
+
+```bash
+kubectl apply -n demo -f service-nodeport.yaml && kubectl -n demo get svc demoapp-nodeport
+```
+
+```text
+NAME               TYPE       CLUSTER-IP     EXTERNAL-IP   PORT(S)        AGE
+demoapp-nodeport   NodePort   10.96.12.200   <none>        80:30080/TCP   5s
+```
+
+从集群外（你的笔记本）访问任意节点：
+
+```bash
+curl -s http://192.168.2.21:30080/ && curl -s http://192.168.2.23:30080/
+```
+
+worker-3 上并没有 demoapp 的 Pod，访问依然成功——kube-proxy 把流量转发到了其他节点上的 Pod（并做了源地址转换，所以 `ClientIP` 是节点地址而不是你的笔记本）。
+
+**ExternalName**：只是一个 DNS CNAME，不做任何转发。
+
+```bash
+kubectl apply -n demo -f service-externalname.yaml && kubectl -n demo exec frontend -- nslookup external-db | head -6
+```
+
+```text
+Server:		10.96.0.10
+Address:	10.96.0.10:53
+
+external-db.demo.svc.cluster.local	canonical name = db.example.com
+```
+
+适合把集群外的数据库包装成集群内的名字，以后迁入集群时只改 Service，不改应用配置。
+
+### 实验二：EndpointSlice 跟随 Pod 变化
+
+一个终端观察：
+
+```bash
+kubectl -n demo get endpointslice -l kubernetes.io/service-name=demoapp-svc -w
+```
+
+另一个终端删掉一个后端 Pod：
+
+```bash
+kubectl -n demo delete pod -l app=demoapp --wait=false --field-selector=status.podIP=$(kubectl -n demo get pod -l app=demoapp -o jsonpath='{.items[0].status.podIP}')
+```
+
+```text
+NAME                ADDRESSTYPE   PORTS   ENDPOINTS                 AGE
+demoapp-svc-k2x8p   IPv4          80      10.244.1.44,10.244.2.38   3m
+demoapp-svc-k2x8p   IPv4          80      10.244.2.38               3m
+demoapp-svc-k2x8p   IPv4          80      10.244.2.38,10.244.3.22   3m
+```
+
+被删的 Pod 进入 `Terminating` 时立刻被摘掉，新 Pod 就绪后加入。Service 的 IP 自始至终没有变。
+
+### 实验三：NetworkPolicy 从默认拒绝到精确放行
+
+**步骤 1 · 基线：所有人都能访问**
+
+```bash
+for c in frontend other; do echo -n "$c: "; kubectl -n demo exec $c -- curl -s -m 3 -o /dev/null -w '%{http_code}\n' demoapp-svc || echo blocked; done
+```
+
+```text
+frontend: 200
+other: 200
+```
+
+**步骤 2 · 默认拒绝（入站和出站）**
 
 ```bash
 kubectl apply -f deny-all.yaml
-kubectl run curl --image=curlimages/curl:8.10.1 --rm -it --restart=Never -n demo -- \
-  curl -m 3 -s http://web/
 ```
-
-预期超时。然后应用 `allow-web.yaml`，再次访问。注意：策略中的 `namespaceSelector` 要匹配实际来源 namespace。
-
-### 5. 观察 EndpointSlice
 
 ```bash
-kubectl get endpointslice -n demo -w
+for c in frontend other; do echo -n "$c: "; kubectl -n demo exec $c -- curl -s -m 3 -o /dev/null -w '%{http_code}\n' demoapp-svc || echo blocked; done
 ```
 
-删除一个 Pod，观察 EndpointSlice 如何更新。
+```text
+frontend: 000
+blocked
+other: 000
+blocked
+```
+
+连 DNS 都被拦住了（出站到 CoreDNS 也属于 Egress），curl 甚至解析不出 `demoapp-svc`：
+
+```bash
+kubectl -n demo exec frontend -- nslookup -timeout=2 demoapp-svc
+```
+
+```text
+;; connection timed out; no servers could be reached
+```
+
+**步骤 3 · 放行 DNS**
+
+```bash
+kubectl apply -f allow-dns.yaml
+```
+
+```bash
+kubectl -n demo exec frontend -- nslookup demoapp-svc | tail -1
+```
+
+```text
+Address: 10.96.45.120
+```
+
+能解析了，但仍然访问不了 demoapp：出站和入站两个方向都还关着。
+
+**步骤 4 · 放行 frontend → demoapp**
+
+一次通信要两边都同意：frontend 的**出站**和 demoapp 的**入站**。
+
+```bash
+kubectl apply -f allow-frontend-egress.yaml -f allow-web.yaml
+```
+
+```bash
+for c in frontend other; do echo -n "$c: "; kubectl -n demo exec $c -- curl -s -m 3 -o /dev/null -w '%{http_code}\n' demoapp-svc || echo blocked; done
+```
+
+```text
+frontend: 200
+other: 000
+blocked
+```
+
+只有 `frontend` 能访问。`allow-web.yaml` 还放行了来自 `traefik-system` 命名空间的流量，入口控制器装好后外部流量同样能进来。
+
+```bash
+kubectl -n demo get networkpolicy
+```
+
+```text
+NAME                    POD-SELECTOR   AGE
+allow-dns               <none>         2m
+allow-frontend-egress   app=frontend   1m
+allow-web               app=demoapp    1m
+default-deny            <none>         3m
+```
+
+NetworkPolicy 是**叠加放行**的：没有「拒绝」规则，`default-deny` 只是选中所有 Pod 但不放行任何流量；后面每条策略都是在它之上打开一个口子。
+
+### 清理
+
+```bash
+kubectl delete namespace demo
+```
 
 ## 排错表
 

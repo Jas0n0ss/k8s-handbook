@@ -1,0 +1,20 @@
+# 实验后端：2 副本 demoapp，端口命名为 http（service-clusterip.yaml 用 targetPort: http 引用）
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demoapp
+  namespace: demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: demoapp}
+  template:
+    metadata:
+      labels: {app: demoapp}
+    spec:
+      containers:
+        - name: demoapp
+          image: ikubernetes/demoapp:v1.0
+          ports:
+            - name: http
+              containerPort: 80

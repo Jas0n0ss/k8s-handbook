@@ -1,0 +1,11 @@
+# 蓝绿切换：Service 先指向 track=stable，切换时只改 selector
+apiVersion: v1
+kind: Service
+metadata:
+  name: demoapp-bg
+spec:
+  selector:
+    app: demoapp
+    track: stable
+  ports:
+    - port: 80

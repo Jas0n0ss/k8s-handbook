@@ -173,49 +173,207 @@ kubectl apply --server-side -f demoapp.yaml
 
 ## 实验：追踪一次对象创建
 
-### 1. 打开详细日志
+**目标**：提交一个 Deployment，沿着「kubectl → API Server → etcd → 控制器 → 调度器 → kubelet」的链路，亲眼看到每一环留下的证据。
+
+**环境**：任意 1.28+ 集群；清单使用 [第一个应用](../start/first-app) 的 [`demoapp.yaml`](https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/start/first-app/demoapp.yaml)。
 
 ```bash
-kubectl apply -f demoapp.yaml -v=6
+cd k8s-handbook/labs/start/first-app
 ```
-
-观察输出中的请求 URL、请求体、响应码。`-v=8` 会打印完整的请求与响应，适合排查准入或序列化问题。
-
-### 2. 观察事件
 
 ```bash
-kubectl get events -n demo --sort-by=.lastTimestamp
-kubectl describe deploy demoapp -n demo
+kubectl create namespace demo
 ```
 
-`describe` 的 Events 段会显示 Deployment → ReplicaSet → Pod 的创建过程，以及调度、拉镜像、探针结果。
-
-### 3. 查看所有权
+### 1. 看 kubectl 发出了哪些 HTTP 请求
 
 ```bash
-kubectl get pod -n demo -l app=demoapp -o jsonpath='{range .items[*]}{.metadata.name}{" owner="}{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}{"\n"}{end}'
+kubectl apply -f demoapp.yaml -v=6 2>&1 | grep -E 'GET|POST|PATCH' | head -6
 ```
 
-预期看到 Pod 的 owner 是 ReplicaSet，ReplicaSet 的 owner 是 Deployment。
+```text
+I1201 10:00:00.100 round_trippers.go:560] GET https://k8s-api.home.arpa:6443/openapi/v3?timeout=32s 200 OK in 9 milliseconds
+I1201 10:00:00.130 round_trippers.go:560] GET https://k8s-api.home.arpa:6443/apis/apps/v1/namespaces/demo/deployments/demoapp 404 Not Found in 3 milliseconds
+I1201 10:00:00.140 round_trippers.go:560] POST https://k8s-api.home.arpa:6443/apis/apps/v1/namespaces/demo/deployments?fieldManager=kubectl-client-side-apply 201 Created in 12 milliseconds
+I1201 10:00:00.150 round_trippers.go:560] GET https://k8s-api.home.arpa:6443/api/v1/namespaces/demo/services/demoapp 404 Not Found in 2 milliseconds
+I1201 10:00:00.160 round_trippers.go:560] POST https://k8s-api.home.arpa:6443/api/v1/namespaces/demo/services?fieldManager=kubectl-client-side-apply 201 Created in 9 milliseconds
+```
 
-### 4. 查看 API 资源与字段文档
+`apply` 先 `GET` 查对象是否存在：404 就 `POST` 创建，存在就 `PATCH` 更新。URL 本身就说明了 API 的组织方式：
+
+| URL 片段 | 含义 |
+| --- | --- |
+| `/apis/apps/v1` | API 组 `apps`，版本 `v1`（Deployment 所在组） |
+| `/api/v1` | 核心组（Pod、Service、ConfigMap 没有组名） |
+| `/namespaces/demo/deployments/demoapp` | 命名空间 → 资源类型 → 对象名 |
+
+再执行一次，观察变成了 `PATCH`：
 
 ```bash
-kubectl api-resources | grep -E 'deployments|pods|services'
-kubectl explain deployment.spec.strategy
-kubectl explain pod.spec.containers.livenessProbe --recursive | head -40
+kubectl apply -f demoapp.yaml -v=6 2>&1 | grep -E 'PATCH' | head -2
 ```
 
-`kubectl explain` 是最被低估的学习工具。它给出的是当前集群 API 版本的真实字段，而不是某篇博客的旧版本。
+### 2. 直接调用 API，绕过 kubectl
 
-### 5. 观察控制器自愈
+kubectl 只是一个 HTTP 客户端。用 `kubectl proxy` 打开一个本地免认证代理，再用 curl 访问：
+
+```bash
+kubectl proxy --port=8001 &
+```
+
+```bash
+curl -s http://127.0.0.1:8001/apis/apps/v1/namespaces/demo/deployments/demoapp | jq '{name: .metadata.name, replicas: .spec.replicas, ready: .status.readyReplicas, generation: .metadata.generation, observed: .status.observedGeneration}'
+```
+
+```json
+{
+  "name": "demoapp",
+  "replicas": 2,
+  "ready": 2,
+  "generation": 1,
+  "observed": 1
+}
+```
+
+`generation` 是你提交的 spec 版本号，`observedGeneration` 是控制器已经处理到的版本号。两者相等，说明控制器已经「看到」了你的最新修改。
+
+```bash
+kill %1
+```
+
+### 3. 在 etcd 里找到这个对象
+
+API Server 把对象存在 etcd 的 `/registry/<资源>/<命名空间>/<名字>` 下。在控制面节点上：
+
+```bash
+sudo crictl exec "$(sudo crictl ps --name etcd -q)" etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key get /registry/deployments/demo/demoapp --keys-only
+```
+
+```text
+/registry/deployments/demo/demoapp
+```
+
+```bash
+sudo crictl exec "$(sudo crictl ps --name etcd -q)" etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key get /registry/pods/demo --prefix --keys-only
+```
+
+```text
+/registry/pods/demo/demoapp-6c9f7d8b5c-2xk9p
+/registry/pods/demo/demoapp-6c9f7d8b5c-9m4qz
+```
+
+值是 protobuf 编码，不直接可读。**生产环境不要直接读写 etcd**，这里只为了确认「API 对象最终就是 etcd 里的一条 key」。
+
+### 4. 跟着事件看控制器接力
+
+```bash
+kubectl get events -n demo --sort-by=.lastTimestamp -o custom-columns=TIME:.lastTimestamp,SOURCE:.source.component,OBJECT:.involvedObject.kind,REASON:.reason,MESSAGE:.message
+```
+
+```text
+TIME                   SOURCE                    OBJECT       REASON              MESSAGE
+2026-12-01T10:00:00Z   deployment-controller     Deployment   ScalingReplicaSet   Scaled up replica set demoapp-6c9f7d8b5c from 0 to 2
+2026-12-01T10:00:00Z   replicaset-controller     ReplicaSet   SuccessfulCreate    Created pod: demoapp-6c9f7d8b5c-2xk9p
+2026-12-01T10:00:00Z   replicaset-controller     ReplicaSet   SuccessfulCreate    Created pod: demoapp-6c9f7d8b5c-9m4qz
+2026-12-01T10:00:00Z   default-scheduler         Pod          Scheduled           Successfully assigned demo/demoapp-6c9f7d8b5c-2xk9p to worker-1
+2026-12-01T10:00:01Z   kubelet                   Pod          Pulled              Container image "ikubernetes/demoapp:v1.0" already present on machine
+2026-12-01T10:00:01Z   kubelet                   Pod          Created             Created container: demoapp
+2026-12-01T10:00:01Z   kubelet                   Pod          Started             Started container demoapp
+```
+
+按 `SOURCE` 列读，正好是一条接力链：Deployment 控制器创建 ReplicaSet → ReplicaSet 控制器创建 Pod → 调度器为 Pod 选节点 → 节点上的 kubelet 拉镜像、建容器、启动。**每个组件只做自己那一步，彼此之间只通过 API Server 上的对象通信。**
+
+### 5. 查看所有权链
+
+```bash
+kubectl get pod -n demo -l app=demoapp -o jsonpath='{range .items[*]}{.metadata.name}{" -> "}{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}{"\n"}{end}'
+```
+
+```text
+demoapp-6c9f7d8b5c-2xk9p -> ReplicaSet/demoapp-6c9f7d8b5c
+demoapp-6c9f7d8b5c-9m4qz -> ReplicaSet/demoapp-6c9f7d8b5c
+```
+
+```bash
+kubectl get rs -n demo -l app=demoapp -o jsonpath='{.items[0].metadata.ownerReferences[0].kind}/{.items[0].metadata.ownerReferences[0].name}'; echo
+```
+
+```text
+Deployment/demoapp
+```
+
+`ownerReferences` 决定了垃圾回收：删除 Deployment 时，垃圾回收器沿着这条链删除 ReplicaSet 和 Pod。
+
+### 6. 观察控制器自愈
+
+一个终端持续观察：
+
+```bash
+kubectl get pods -n demo -l app=demoapp -w
+```
+
+另一个终端删除全部 Pod：
 
 ```bash
 kubectl delete pod -n demo -l app=demoapp --wait=false
-kubectl get pods -n demo -w
 ```
 
-你会看到旧 Pod 进入 `Terminating`，新 Pod 很快被创建。删除 Pod 不会改变 Deployment 的期望副本数。
+```text
+NAME                       READY   STATUS        RESTARTS   AGE
+demoapp-6c9f7d8b5c-2xk9p   1/1     Terminating   0          5m
+demoapp-6c9f7d8b5c-9m4qz   1/1     Terminating   0          5m
+demoapp-6c9f7d8b5c-h7w2x   0/1     Pending       0          0s
+demoapp-6c9f7d8b5c-k8r4v   0/1     Pending       0          0s
+demoapp-6c9f7d8b5c-h7w2x   0/1     ContainerCreating   0    0s
+demoapp-6c9f7d8b5c-k8r4v   1/1     Running             0    4s
+```
+
+ReplicaSet 控制器发现「实际 0 个 < 期望 2 个」，立刻补建。删除 Pod 不会改变期望副本数，这就是声明式 API 与命令式脚本的本质区别。
+
+### 7. 用 kubectl explain 查字段
+
+```bash
+kubectl api-resources --api-group=apps
+```
+
+```text
+NAME                  SHORTNAMES   APIVERSION   NAMESPACED   KIND
+controllerrevisions                apps/v1      true         ControllerRevision
+daemonsets            ds           apps/v1      true         DaemonSet
+deployments           deploy       apps/v1      true         Deployment
+replicasets           rs           apps/v1      true         ReplicaSet
+statefulsets          sts          apps/v1      true         StatefulSet
+```
+
+```bash
+kubectl explain deployment.spec.strategy.rollingUpdate
+```
+
+```text
+GROUP:      apps
+KIND:       Deployment
+VERSION:    v1
+
+FIELD: rollingUpdate <RollingUpdateDeployment>
+
+DESCRIPTION:
+    Rolling update config params. Present only if DeploymentStrategyType =
+    RollingUpdate.
+
+FIELDS:
+  maxSurge	<IntOrString>
+  ...
+  maxUnavailable	<IntOrString>
+  ...
+```
+
+`kubectl explain` 给出的是**当前集群**的真实字段，比任何博客都准。
+
+### 8. 清理
+
+```bash
+kubectl delete namespace demo
+```
 
 ## 常见问题
 
