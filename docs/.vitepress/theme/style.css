@@ -50,3 +50,10 @@
 .vp-doc div[class*='language-'] pre {
   white-space: pre;
 }
+
+/* 侧边栏：一级菜单（篇）与二级菜单（章）之间缩进，并用细线表示层级 */
+.VPSidebar .VPSidebarItem.level-0 > .items {
+  margin-left: 4px;
+  padding-left: 12px;
+  border-left: 1px solid var(--vp-c-divider);
+}

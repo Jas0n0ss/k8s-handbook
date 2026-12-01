@@ -1,5 +1,5 @@
 # 覆盖 inventory/homelab/group_vars/k8s_cluster/ 下的默认值（Kubespray v2.32）
-# 用法：追加到 group_vars/k8s_cluster/k8s-cluster.yml，或作为额外变量文件 -e @k8s-cluster-overrides.yml
+# 用法：复制为 inventory/homelab/group_vars/k8s_cluster/zz-overrides.yml（文件名靠后，最后加载）
 
 # CNI：默认 calico，这里换成 cilium
 kube_network_plugin: cilium
@@ -17,6 +17,9 @@ container_manager: containerd
 # 以下来自 addons.yml
 helm_enabled: true
 metrics_server_enabled: true
+
+# 安装后把 admin.conf 复制到控制机的 inventory/homelab/artifacts/
+kubeconfig_localhost: true
 
 # 证书到期前自动续期（每月检查一次）
 auto_renew_certificates: true

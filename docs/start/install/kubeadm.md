@@ -11,7 +11,7 @@ kubeadm 是 Kubernetes 官方的集群引导工具，Kubespray、KubeKey 等工�
 | `prepare-node.sh` | 每台节点执行：swap、内核参数、containerd、kubeadm/kubelet/kubectl |
 | `kubeadm-config.yaml` | 集群配置：VIP、网段、证书 SAN、kubelet 资源预留 |
 
-目标拓扑：3 个控制面（堆叠 etcd）+ N 个工作节点，API Server 前用 kube-vip 提供 VIP `192.168.2.100`。
+目标拓扑：3 个控制面（堆叠 etcd，即 etcd 和控制面组件装在同一批机器上）+ N 个工作节点，API Server 前用 kube-vip 提供 VIP `192.168.2.100`。
 
 <ArchifyDiagram name="start-install-kubeadm-m1" title="kubeadm 高可用拓扑：堆叠 etcd + kube-vip" />
 
@@ -24,22 +24,41 @@ kubeadm 是 Kubernetes 官方的集群引导工具，Kubespray、KubeKey 等工�
 | 项 | 要求 |
 | --- | --- |
 | 节点 | 3 控制面 + N 工作节点；控制面 2C/4G 起，工作节点 2C/4G 起 |
-| 系统 | Ubuntu 22.04/24.04、Rocky/Alma 9 等 systemd 发行版 |
+| 系统 | Rocky/Alma 9（用本文 `prepare-node.sh`）；Ubuntu 22.04/24.04（用 `labs/start/environment/prepare-node-ubuntu.sh`） |
 | 网络 | 节点互通；控制面放行 6443、2379、2380、10250；VIP 不能与节点 IP 冲突 |
 | 镜像 | 能访问 `registry.k8s.io`，或配置 `imageRepository` 指向国内镜像 |
 | 时间 | 所有节点 chrony 同步，主机名唯一，swap 关闭 |
 
+## 0. 获取本文清单（所有节点）
+
+```bash
+git clone https://github.com/Jas0n0ss/k8s-handbook.git
+cd k8s-handbook/labs/install/kubeadm
+```
+
+后面的命令都在这个目录里执行。
+
 ## 1. 准备节点（所有节点）
+
+Rocky / Alma：
 
 ```bash
 sudo ./prepare-node.sh v1.37
 ```
 
-Debian / Ubuntu 的差异：containerd 用 `apt install containerd`，Kubernetes 仓库用 `https://pkgs.k8s.io/core:/stable:/v1.37/deb/`，步骤见 [官方文档](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/)。
+Ubuntu：
 
-## 2. 用 kube-vip 提供 VIP（3 台控制面）
+```bash
+sudo ../../start/environment/prepare-node-ubuntu.sh v1.37
+```
 
-kube-vip 以静态 Pod 运行在控制面节点上，通过 ARP 宣告 VIP，不需要额外的负载均衡器。在每台控制面节点生成清单（`INTERFACE` 改成实际网卡名）：
+脚本做的事：关 swap、加载内核模块、设置 sysctl、装 containerd 和 kubeadm/kubelet/kubectl。每一步的解释见 [实验环境](/start/environment)。
+
+## 2. 在 cp-1 上准备 kube-vip
+
+kube-vip 以静态 Pod（kubelet 直接读取 `/etc/kubernetes/manifests/` 里的文件运行的 Pod，不经过 API Server）运行在控制面节点上，通过 ARP 广播告诉局域网「VIP 在我这台机器上」，所以不需要额外的负载均衡器。
+
+**这一步只在 cp-1 上做**，cp-2、cp-3 要等 join 之后再做（见第 5 步）。`INTERFACE` 改成实际网卡名（`ip -br addr` 查看）：
 
 ```bash
 export VIP=192.168.2.100 INTERFACE=eth0 KVVERSION=v1.3.2
@@ -53,7 +72,7 @@ sudo ctr image pull ghcr.io/kube-vip/kube-vip:$KVVERSION
 sudo ctr run --rm --net-host ghcr.io/kube-vip/kube-vip:$KVVERSION vip /kube-vip manifest pod --interface $INTERFACE --address $VIP --controlplane --arp --leaderElection | sudo tee /etc/kubernetes/manifests/kube-vip.yaml
 ```
 
-**仅第一台控制面**：kubeadm 1.29 起 `admin.conf` 在 init 完成前没有权限，kube-vip 需要临时使用 `super-admin.conf`：
+kubeadm 1.29 起 `admin.conf` 在 init 完成前没有权限，cp-1 上的 kube-vip 要临时使用 `super-admin.conf`：
 
 ```bash
 sudo sed -i 's#path: /etc/kubernetes/admin.conf#path: /etc/kubernetes/super-admin.conf#' /etc/kubernetes/manifests/kube-vip.yaml
@@ -63,6 +82,12 @@ sudo sed -i 's#path: /etc/kubernetes/admin.conf#path: /etc/kubernetes/super-admi
 
 ```bash
 sudo kubeadm init --config kubeadm-config.yaml --upload-certs
+```
+
+VIP 什么时候生效：`kubeadm init` 启动 kubelet 后，kubelet 拉起 kube-vip 静态 Pod，VIP 才出现在 cp-1 的网卡上。init 之前 `192.168.2.100` 是 ping 不通的，这很正常。init 完成后确认：
+
+```bash
+ip -br addr | grep 192.168.2.100
 ```
 
 完成后把第一台的 kube-vip 改回 `admin.conf`：
@@ -89,7 +114,7 @@ kubeadm token create --print-join-command
 
 ## 4. 安装 CNI
 
-节点在安装 CNI 前处于 `NotReady`。以 Cilium 为例（Pod CIDR 与 `kubeadm-config.yaml` 一致）：
+节点在安装 CNI 前处于 `NotReady`。以下在 cp-1 上执行（上一步已配置好 kubectl）；没有 Helm 先装一个：`curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 | bash`。以 Cilium 为例（Pod CIDR 与 `kubeadm-config.yaml` 一致）：
 
 ```bash
 helm repo add cilium https://helm.cilium.io/ && helm repo update
@@ -103,10 +128,18 @@ helm install cilium cilium/cilium -n kube-system --set ipam.mode=kubernetes
 
 ## 5. 加入其余节点
 
-cp-2、cp-3 执行带 `--control-plane` 的 join 命令；工作节点执行不带的那条。然后：
+cp-2、cp-3：先执行带 `--control-plane` 的 join 命令，成功后再生成 kube-vip 清单（这两台不需要改 `super-admin.conf`）。join 前不要往 `/etc/kubernetes/manifests/` 放文件，kubeadm 的预检会因为目录非空而报错。
 
 ```bash
-kubectl get nodes -o wide
+export VIP=192.168.2.100 INTERFACE=eth0 KVVERSION=v1.3.2
+sudo ctr image pull ghcr.io/kube-vip/kube-vip:$KVVERSION
+sudo ctr run --rm --net-host ghcr.io/kube-vip/kube-vip:$KVVERSION vip /kube-vip manifest pod --interface $INTERFACE --address $VIP --controlplane --arp --leaderElection | sudo tee /etc/kubernetes/manifests/kube-vip.yaml
+```
+
+工作节点执行不带 `--control-plane` 的那条 join。全部加入后在 cp-1 上检查：
+
+```bash
+kubectl get nodes
 ```
 
 预期 5 台节点全部 `Ready`：
@@ -152,8 +185,16 @@ kubectl get --raw='/readyz?verbose'
 
 ## 7. 升级（一次一个小版本）
 
+以从 1.37 升到 1.38 为例。先在每台节点把软件源换到目标小版本：
+
 ```bash
-sudo dnf install -y kubeadm-1.37.* --disableexcludes=kubernetes
+sudo sed -i 's#/v1.37/#/v1.38/#' /etc/yum.repos.d/kubernetes.repo
+```
+
+第一台控制面升级 kubeadm 并查看计划：
+
+```bash
+sudo dnf install -y kubeadm-1.38.* --disableexcludes=kubernetes
 ```
 
 ```bash
@@ -163,7 +204,7 @@ sudo kubeadm upgrade plan
 第一台控制面：
 
 ```bash
-sudo kubeadm upgrade apply v1.37.3
+sudo kubeadm upgrade apply v1.38.0   # 以 upgrade plan 输出的版本为准
 ```
 
 其余控制面节点：
@@ -179,14 +220,14 @@ kubectl drain <node> --ignore-daemonsets --delete-emptydir-data
 ```
 
 ```bash
-sudo dnf install -y kubelet-1.37.* kubectl-1.37.* --disableexcludes=kubernetes && sudo systemctl restart kubelet
+sudo dnf install -y kubelet-1.38.* kubectl-1.38.* --disableexcludes=kubernetes && sudo systemctl restart kubelet
 ```
 
 ```bash
 kubectl uncordon <node>
 ```
 
-跨小版本升级时，先把 `/etc/yum.repos.d/kubernetes.repo` 中的 `v1.37` 改为目标小版本。`kubeadm upgrade` 会顺带续期所有控制面证书。
+Ubuntu 改的是 `/etc/apt/sources.list.d/kubernetes.list`，安装用 `apt-get install kubeadm=1.38.*`。`kubeadm upgrade` 会顺带续期所有控制面证书。完整流程见 [集群升级](/start/upgrade)。
 
 ## 常见问题
 
@@ -264,7 +305,7 @@ rotateCertificates: true
 ````bash [prepare-node.sh]
 #!/usr/bin/env bash
 # 在每台节点（控制面和工作节点）上执行，准备 kubeadm 所需环境。
-# 适用：RHEL / Rocky / AlmaLinux 9 及以上。Debian/Ubuntu 见 README。
+# 适用：RHEL / Rocky / AlmaLinux 9 及以上。Debian/Ubuntu 用 labs/start/environment/prepare-node-ubuntu.sh。
 # 用法：sudo ./prepare-node.sh [kubernetes 小版本，默认 v1.37]
 set -euo pipefail
 

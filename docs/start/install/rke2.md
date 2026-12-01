@@ -24,9 +24,18 @@ RKE2（又称 RKE Government）是 SUSE Rancher 的 Kubernetes 发行版：单�
 | 时间 | 所有节点 chrony 同步，主机名唯一 |
 | 版本 | 需要固定版本时设置 `INSTALL_RKE2_VERSION`，否则脚本装最新 stable |
 
-RKE2 需要一个**固定注册地址**，所有节点都通过它加入集群。实验环境可以先用 cp-1 的 IP `192.168.2.11` 代替 VIP；生产环境用 keepalived + nginx/haproxy、云负载均衡或 kube-vip 提供 `192.168.2.100`。这个地址必须写进 `tls-san`，否则证书校验会失败。**如果暂时用 cp-1 的 IP 代替 VIP，就把下面所有 `192.168.2.100` 换成 `192.168.2.11`。**
+RKE2 需要一个**固定注册地址**，所有节点都通过它加入集群。实验环境可以先用 cp-1 的 IP `192.168.2.11` 代替 VIP；生产环境用 keepalived + nginx/haproxy、云负载均衡或 kube-vip 提供 `192.168.2.100`。这个地址必须写进 `tls-san`（API Server 证书里允许的访问地址列表，即 SAN），否则证书校验会失败。**如果暂时用 cp-1 的 IP 代替 VIP，就把下面所有 `192.168.2.100` 换成 `192.168.2.11`。**
 
 ## 部署步骤
+
+### 0. 获取本文清单（所有节点）
+
+```bash
+git clone https://github.com/Jas0n0ss/k8s-handbook.git
+cd k8s-handbook/labs/install/rke2
+```
+
+后面的 `cp config-*.yaml` 都在这个目录里执行。
 
 ### 1. 第一台控制面（cp-1）
 
@@ -92,14 +101,15 @@ sudo systemctl enable --now rke2-agent
 
 ### 4. 验收
 
-在任意控制面节点：
+在任意控制面节点。RKE2 生成的 kubeconfig 只有 root 能读，先复制一份给当前用户：
 
 ```bash
-export KUBECONFIG=/etc/rancher/rke2/rke2.yaml PATH=$PATH:/var/lib/rancher/rke2/bin
+mkdir -p ~/.kube && sudo cp /etc/rancher/rke2/rke2.yaml ~/.kube/config && sudo chown $(id -u):$(id -g) ~/.kube/config
+export PATH=$PATH:/var/lib/rancher/rke2/bin   # RKE2 自带的 kubectl 在这里
 ```
 
 ```bash
-kubectl get nodes -o wide
+kubectl get nodes
 ```
 
 预期 5 台节点全部 `Ready`，控制面 `ROLES` 为 `control-plane,etcd,master`：
@@ -126,18 +136,8 @@ kubectl -n kube-system get pod
 | 第 2 台卡在 `Waiting for server` | 9345 不通，或 `server:` 地址写错 | 在节点上 `curl -k https://192.168.2.100:9345/ping` 验证 |
 | `x509: certificate is valid for ...` | `tls-san` 没有包含访问地址 | 补上 VIP/域名后重启 `rke2-server` |
 | 节点加入后又掉线 | `token` 不一致 | 所有节点使用同一个 token，改完重启服务 |
-| etcd 只剩 1 台仍可用 | 丢失多数派 | 从 etcd 快照恢复，见下方「运维要点」 |
+| 3 台控制面坏了 2 台，集群不可用 | etcd 丢失多数派（3 台至少要 2 台在线） | 从 etcd 快照恢复，见下方「运维要点」 |
 | 想换 CNI 或关闭自带 ingress | 安装后再改成本高 | 在第 1 台安装前就改好 `config.yaml` |
-
-## 使用
-
-```bash
-export KUBECONFIG=/etc/rancher/rke2/rke2.yaml PATH=$PATH:/var/lib/rancher/rke2/bin
-```
-
-```bash
-kubectl get nodes -o wide
-```
 
 ## 运维要点
 

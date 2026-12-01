@@ -21,7 +21,7 @@ Cluster API（CAPI）把「集群」本身变成 Kubernetes 资源：在一个**
 | 控制机 | 能运行 Docker；kind、kubectl、clusterctl 已安装 |
 | 资源 | 管理集群 + 工作负载集群都是容器，至少留 4C/8G |
 | 镜像 | 本地或镜像仓库里有对应版本的 `kindest/node` 镜像 |
-| 版本 | `clusterctl` 与 provider 版本匹配；本文按 v1.37.0 演示 |
+| 版本 | `clusterctl` 与 provider 版本匹配；工作负载集群按 Kubernetes v1.37.0 演示（需要 `kindest/node:v1.37.0` 镜像） |
 
 ## 本地实验：Docker provider（CAPD）
 
@@ -73,6 +73,10 @@ kubectl apply -f capi-demo.yaml
 
 ```bash
 clusterctl get kubeconfig capi-demo > capi-demo.kubeconfig
+```
+
+```bash
+helm repo add cilium https://helm.cilium.io/ && helm repo update
 ```
 
 ```bash

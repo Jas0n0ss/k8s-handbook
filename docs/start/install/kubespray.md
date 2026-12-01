@@ -29,7 +29,13 @@ Kubespray 是 Kubernetes SIG 维护的 Ansible playbook 集合，底层调用 ku
 
 ### 1. 准备控制机
 
-安装 Docker 并生成 SSH 密钥（已有可跳过）：
+控制机就是执行 Ansible 的机器，可以是你的工作机，也可以复用 cp-1。先获取本文清单：
+
+```bash
+git clone https://github.com/Jas0n0ss/k8s-handbook.git ~/k8s-handbook
+```
+
+再安装 Docker，生成 SSH 密钥（已有可跳过）并推到所有节点：
 
 ```bash
 ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
@@ -51,7 +57,14 @@ git clone --depth 1 --branch v2.32.0 https://github.com/kubernetes-sigs/kubespra
 cp -r inventory/sample inventory/homelab
 ```
 
-把本目录的 `inventory.ini` 复制到 `inventory/homelab/inventory.ini`，再把 `k8s-cluster-overrides.yml` 的内容合并进 `inventory/homelab/group_vars/k8s_cluster/k8s-cluster.yml` 和 `addons.yml`。
+复制本文的 inventory 和变量覆盖文件：
+
+```bash
+cp ~/k8s-handbook/labs/install/kubespray/inventory.ini inventory/homelab/inventory.ini
+cp ~/k8s-handbook/labs/install/kubespray/k8s-cluster-overrides.yml inventory/homelab/group_vars/k8s_cluster/zz-overrides.yml
+```
+
+Ansible 会读取 `group_vars/k8s_cluster/` 目录下的所有文件，按文件名顺序加载，后加载的覆盖先加载的。文件名用 `zz-` 开头，保证它最后加载，不用去改 Kubespray 自带的 `k8s-cluster.yml`、`addons.yml`。
 
 ### 3. 测试连通性
 
@@ -94,7 +107,7 @@ PLAY RECAP ****************************************************************
 在任意控制面节点：
 
 ```bash
-sudo kubectl get nodes -o wide
+sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
 ```
 
 预期 5 台节点全部 `Ready`：
@@ -109,12 +122,12 @@ worker-2   Ready    <none>          10m   v1.36.x
 ```
 
 ```bash
-sudo kubectl -n kube-system get pod
+sudo kubectl --kubeconfig /etc/kubernetes/admin.conf -n kube-system get pod
 ```
 
 预期 `cilium`、`coredns`、`kube-apiserver`、`etcd` 等 Pod 全部 Running（overrides 里已经把 CNI 设为 Cilium）。
 
-kubeconfig 位于控制面节点的 `/etc/kubernetes/admin.conf`。设置 `kubeconfig_localhost: true` 后会同时复制到 `inventory/homelab/artifacts/admin.conf`。
+kubeconfig 位于控制面节点的 `/etc/kubernetes/admin.conf`。overrides 里设置了 `kubeconfig_localhost: true`，安装后控制机上也会有一份 `inventory/homelab/artifacts/admin.conf`。
 
 ## 常见问题
 
@@ -179,7 +192,7 @@ ansible_user=root
 
 ````yaml [k8s-cluster-overrides.yml]
 # 覆盖 inventory/homelab/group_vars/k8s_cluster/ 下的默认值（Kubespray v2.32）
-# 用法：追加到 group_vars/k8s_cluster/k8s-cluster.yml，或作为额外变量文件 -e @k8s-cluster-overrides.yml
+# 用法：复制为 inventory/homelab/group_vars/k8s_cluster/zz-overrides.yml（文件名靠后，最后加载）
 
 # CNI：默认 calico，这里换成 cilium
 kube_network_plugin: cilium
@@ -197,6 +210,9 @@ container_manager: containerd
 # 以下来自 addons.yml
 helm_enabled: true
 metrics_server_enabled: true
+
+# 安装后把 admin.conf 复制到控制机的 inventory/homelab/artifacts/
+kubeconfig_localhost: true
 
 # 证书到期前自动续期（每月检查一次）
 auto_renew_certificates: true

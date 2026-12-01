@@ -1,0 +1,26 @@
+# kubeasz inventory：3 控制面（etcd 同机）+ 2 工作节点
+# 复制到 /etc/kubeasz/clusters/k8s-01/hosts 使用
+[etcd]
+192.168.2.11
+192.168.2.12
+192.168.2.13
+
+[kube_master]
+192.168.2.11 k8s_nodename='cp-1'
+192.168.2.12 k8s_nodename='cp-2'
+192.168.2.13 k8s_nodename='cp-3'
+
+[kube_node]
+192.168.2.21 k8s_nodename='worker-1'
+192.168.2.22 k8s_nodename='worker-2'
+
+[all:vars]
+SECURE_PORT="6443"
+CONTAINER_RUNTIME="containerd"
+CLUSTER_NETWORK="cilium"
+PROXY_MODE="ipvs"
+SERVICE_CIDR="10.96.0.0/12"
+CLUSTER_CIDR="10.244.0.0/16"
+NODE_PORT_RANGE="30000-32767"
+CLUSTER_DNS_DOMAIN="cluster.local"
+ansible_python_interpreter=/usr/bin/python3

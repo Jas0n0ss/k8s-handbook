@@ -28,9 +28,16 @@ Talos 是只为运行 Kubernetes 设计的 Linux：没有 SSH、没有 shell、�
 
 ### 1. 启动节点
 
-从 [Image Factory](https://factory.talos.dev) 下载 ISO（v1.14.x），用它启动所有节点。节点会进入维护模式，通过 DHCP 获得临时 IP；这时还没有 SSH，也没有 shell。
+以下命令都在你的**工作机**（笔记本或跳板机）上执行，Talos 节点本身没有 SSH，也没有 shell。
 
-记下每台节点的 IP，后面用 `talosctl` 下发配置。
+1. 在 DHCP 服务器（通常是路由器）上按 MAC 地址做地址保留：cp-1～cp-3 固定为 `192.168.2.11`～`.13`，worker-1、worker-2 固定为 `.21`、`.22`，并把主机名一起设好。Talos 默认用 DHCP 下发的主机名；不设的话，节点名会是 `talos-xxx-xxx` 这样的随机名字。
+2. 从 [Image Factory](https://factory.talos.dev) 下载 ISO（v1.14.x），用它启动所有节点。节点进入维护模式，控制台上会显示它拿到的 IP，核对是否和第 1 步一致。
+3. 在工作机上获取本文清单：
+
+   ```bash
+   git clone https://github.com/Jas0n0ss/k8s-handbook.git
+   cd k8s-handbook/labs/install/talos
+   ```
 
 ### 2. 生成配置
 
@@ -80,8 +87,17 @@ talosctl bootstrap -n 192.168.2.11
 
 ### 5. 取 kubeconfig 并安装 CNI
 
+`talosctl kubeconfig` 会把集群凭据合并进工作机的 `~/.kube/config`，并切换到这个集群，之后直接用 `kubectl` 即可：
+
 ```bash
 talosctl kubeconfig -n 192.168.2.11
+kubectl config current-context
+```
+
+在工作机上装 Cilium（需要先装好 Helm）：
+
+```bash
+helm repo add cilium https://helm.cilium.io/ && helm repo update
 ```
 
 ```bash
@@ -93,10 +109,10 @@ helm install cilium cilium/cilium -n kube-system --set ipam.mode=kubernetes --se
 ### 6. 验收
 
 ```bash
-kubectl get nodes -o wide
+kubectl get nodes
 ```
 
-预期 5 台节点全部 `Ready`：
+预期 5 台节点全部 `Ready`（节点名来自第 1 步 DHCP 下发的主机名）：
 
 ```text
 NAME       STATUS   ROLES           AGE   VERSION
@@ -131,9 +147,7 @@ talosctl dashboard -n 192.168.2.11
 
 | 操作 | 命令 |
 | --- | --- |
-| 看节点健康 | `talosctl health -n 192.168.2.11` |
 | 看服务日志 | `talosctl logs kubelet -n 192.168.2.21` |
-| 实时看系统状态 | `talosctl dashboard -n 192.168.2.11` |
 | 修改配置 | `talosctl edit machineconfig -n <IP>` 或 `talosctl patch mc -n <IP> --patch @patch.yaml` |
 | 升级 Talos | `talosctl upgrade -n <IP> --image <installer 镜像>`，逐台进行 |
 | 升级 Kubernetes | `talosctl upgrade-k8s -n 192.168.2.11 --to <版本>` |

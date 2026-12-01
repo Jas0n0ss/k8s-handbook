@@ -15,69 +15,57 @@ kubeasz 是国内维护的 Ansible 部署工具：用二进制方式安装 Kuber
 | `hosts` | 集群清单：3 控制面 + 2 工作节点、网段、CNI |
 | `config-overrides.yml` | 需要修改的 `config.yml` 字段 |
 
-## 适合谁
-
-| | kubeasz | Kubespray |
-| --- | --- | --- |
-| 文档 | 中文 | 英文 |
-| 网络 | 国内镜像、离线包 | 需要能访问外网或自建镜像 |
-| 上手 | `ezdown` + `ezctl` 两个命令 | 需要先理解 Ansible playbook |
-| 定制 | 改 `hosts` / `config.yml` | 改 inventory / group_vars |
-
-想先理解 Kubernetes 每个组件怎么装，仍然建议先做一遍 [kubeadm](/start/install/kubeadm)；kubeasz 负责把重复工作自动化。
-
 ## 前置条件
 
 | 项 | 要求 |
 | --- | --- |
 | 节点 | 3 控制面 + N 工作节点；控制面 2C/4G 起，工作节点 2C/4G 起 |
-| 最少节点 | 本文示例 5 台；只有 3 台时，把 cp-1～cp-3 同时写进 `[kube_node]`（这样控制面不会被 cordon），兼跑工作负载 |
+| 最少节点 | 本文示例 5 台；只有 3 台时，把 cp-1～cp-3 同时写进 `[kube_node]`，控制面就不会被 cordon（标记为不可调度），可以兼跑业务 Pod |
 | 系统 | Ubuntu 22.04/24.04、Debian 12、Rocky/Alma 8–9 等 systemd 发行版 |
 | 部署节点 | 复用 cp-1，能 SSH 免密登录所有节点（包括自己） |
 | 网络 | 所有节点互通；Pod / Service 网段不与物理网络重叠 |
 | 状态 | **干净系统**，不要用装过 kubeadm 或其他发行版的机器 |
-| 版本 | kubeasz 3.7.0 对应 Kubernetes 1.36；本仓库其他章节用 1.37，学习时以 kubeasz 支持的版本为准 |
+| 版本 | kubeasz 3.7.1 对应 Kubernetes v1.36.6；本仓库其他章节用 1.37，学习时以 kubeasz 支持的版本为准 |
 
-> kubeasz 的版本和 Kubernetes 版本是绑定的。用 3.7.0 就装 1.36，不要手动把 `K8S_VER` 改成 1.37 —— 对应的二进制没有下载，安装会在 04 步失败。
+> kubeasz 的版本和 Kubernetes 版本是绑定的。用 3.7.1 就装 1.36，不要手动把 `K8S_VER` 改成 1.37 —— 对应的二进制没有下载，安装会在 04 步失败。
 
 ## 步骤 1 · 准备节点
 
-动手之前，先在每台节点完成两件事（可以在创建虚拟机时或用控制台做）：安装 Python 3（`apt install -y python3`）；允许 root 用密钥登录（`/etc/ssh/sshd_config` 设置 `PermitRootLogin prohibit-password`，改完 `systemctl restart sshd`）。kubeasz 默认用 root 跑 Ansible。
+下面的命令都在 **cp-1** 上以 root 执行（`sudo -i`）。kubeasz 默认用 root 通过 SSH 跑 Ansible，所以要让 cp-1 能免密登录所有节点（包括它自己）。
 
-下面命令都在 **cp-1** 上以 root 执行（`sudo -i`）。
+1. 每台节点装好 Python 3（Ansible 需要）：`apt install -y python3`（Rocky 用 `dnf install -y python3`）。
+2. 在 cp-1 生成密钥（已有可跳过）：
 
-先确认主机名唯一、时间已同步：
+   ```bash
+   ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
+   ```
 
-```bash
-for ip in 192.168.2.11 192.168.2.12 192.168.2.13 192.168.2.21 192.168.2.22; do
-  echo "== $ip"; ssh root@$ip 'hostname; timedatectl | grep -i synchronized'
-done
-```
+3. 把公钥推到每台节点。这一步要输入各节点的 root 密码，所以此时节点必须还允许 root 用密码登录：
 
-预期输出：每台主机名不同，最后一行是 `System clock synchronized: yes`。
+   ```bash
+   for ip in 192.168.2.11 192.168.2.12 192.168.2.13 192.168.2.21 192.168.2.22; do
+     ssh-copy-id root@$ip
+   done
+   ```
 
-配置免密登录：
+4. 检查免密、主机名和时间同步，全部通过才继续：
 
-```bash
-for ip in 192.168.2.11 192.168.2.12 192.168.2.13 192.168.2.21 192.168.2.22; do
-  ssh-copy-id root@$ip
-done
-```
+   ```bash
+   for ip in 192.168.2.11 192.168.2.12 192.168.2.13 192.168.2.21 192.168.2.22; do
+     ssh -o BatchMode=yes root@$ip 'echo "$(hostname) $(timedatectl show -p NTPSynchronized --value)"' || echo "$ip 免密失败"
+   done
+   ```
 
-再做一次免密检查，全部返回 `ok` 才继续：
+   预期每行是不同的主机名加 `yes`。主机名重复就用 `hostnamectl set-hostname` 改掉；`no` 表示时间没同步，先装好 chrony。
 
-```bash
-for ip in 192.168.2.11 192.168.2.12 192.168.2.13 192.168.2.21 192.168.2.22; do
-  ssh -o BatchMode=yes root@$ip true && echo "$ip ok"
-done
-```
+5. （可选）推完公钥后收紧 SSH：每台节点在 `/etc/ssh/sshd_config` 设置 `PermitRootLogin prohibit-password`，然后 `systemctl restart sshd`，root 就只能用密钥登录了。
 
-kubeasz 的 `01 prepare` 会自动关闭 swap、加载内核模块、配置时间同步；但「干净系统 + 免密 + 时间同步」这三件事必须提前做好，否则后面每一步都会失败。
+swap、内核模块这些不用手动处理，后面的 `01 prepare` 会做。
 
 ## 步骤 2 · 下载 kubeasz
 
 ```bash
-export release=3.7.0
+export release=3.7.1
 wget https://github.com/easzlab/kubeasz/releases/download/${release}/ezdown
 chmod +x ./ezdown
 ```
@@ -86,10 +74,10 @@ chmod +x ./ezdown
 ./ezdown -D
 ```
 
-国内环境用默认命令；海外或下载慢时加 `-m standard`：
+`-m` 用来指定拉取镜像的加速地址，默认是 `docker.1ms.run`。这个地址不可用时换成你自己的镜像加速地址或私有仓库：
 
 ```bash
-./ezdown -D -m standard
+./ezdown -D -m <你的镜像加速地址>
 ```
 
 `ezdown -D` 会把 kubeasz 代码、kubectl/kubeadm/etcd 等二进制、容器镜像放到 `/etc/kubeasz`。本文用 Cilium，再补一次 Cilium 镜像：
@@ -98,7 +86,7 @@ chmod +x ./ezdown
 ./ezdown -X cilium
 ```
 
-只装默认的 Calico 时不需要这行。完全离线安装时，在能联网的机器上加 `./ezdown -P` 下载系统包，再把 `/etc/kubeasz` 整个目录带到目标环境。验证：
+只装默认的 Calico 时不需要这行。完全离线安装时，在能联网的机器上再执行 `./ezdown -P ubuntu_24`（按目标系统换成 `rocky_9`、`debian_12` 等）下载系统包，然后把 `/etc/kubeasz` 整个目录带到目标环境。验证：
 
 ```bash
 ls /etc/kubeasz/bin
@@ -197,29 +185,21 @@ kubeasz 默认在每个节点上运行 kube-lb（本地 nginx），把请求转�
 vi /etc/kubeasz/clusters/k8s-01/config.yml
 ```
 
-只需要动这几项，其余保持默认：
-
-| 字段 | 改成 | 原因 |
-| --- | --- | --- |
-| `CLUSTER_NAME` | `k8s-01` | kubeconfig 的 context 名 |
-| `MASTER_CERT_HOSTS` | VIP、域名、节点 IP | 证书要包含以后访问 API 的地址 |
-| `ENABLE_MIRROR_REGISTRY` | `true` | 国内拉镜像加速 |
-| `KUBELET_ROOT_DIR` | `/var/lib/kubelet` | 与 [Velero](/platform/velero) 的默认路径一致 |
-| `dns_install` / `metricsserver_install` | `yes` | 安装 CoreDNS 和 metrics-server |
+只需要改下面几项，其余保持默认：
 
 ```yaml
-CLUSTER_NAME: "k8s-01"
+CLUSTER_NAME: "k8s-01"          # kubeconfig 里的集群名
 
-MASTER_CERT_HOSTS:
-  - "192.168.2.100"   # 预留：以后用外部 LB 时使用
+MASTER_CERT_HOSTS:              # 证书要包含以后访问 API 的所有地址
+  - "192.168.2.100"             # 预留：以后用外部负载均衡时使用
   - "k8s-api.home.arpa"
   - "192.168.2.11"
 
-ENABLE_MIRROR_REGISTRY: true
-KUBELET_ROOT_DIR: "/var/lib/kubelet"
+ENABLE_MIRROR_REGISTRY: true    # 国内拉镜像加速
+KUBELET_ROOT_DIR: "/var/lib/kubelet"   # 与 Velero 的默认路径一致
 
-dns_install: "yes"
-metricsserver_install: "yes"
+dns_install: "yes"              # 安装 CoreDNS
+metricsserver_install: "yes"    # 安装 metrics-server
 ```
 
 `K8S_VER` 保持 `ezctl new` 生成的值，不要手改。
@@ -257,14 +237,14 @@ PLAY RECAP ****************************************************************
 192.168.2.11 : ok=42 changed=12 unreachable=0 failed=0 skipped=8 rescued=0 ignored=0
 ```
 
-某一步失败时，修好之后重跑同一步即可，不用从头开始。
+某一步失败时，往上翻找到第一个 `fatal:`，它前面的 `TASK [...]` 就是失败的任务，后面跟着出错的节点 IP。修好之后重跑同一步即可，不用从头开始。
 
 ## 步骤 7 · 验收
 
 在 cp-1 宿主机执行（`01 prepare` 已生成 `~/.kube/config`）：
 
 ```bash
-kubectl get node -o wide
+kubectl get node
 ```
 
 预期输出：
@@ -311,12 +291,13 @@ kubectl get --raw='/readyz?verbose' | tail -3
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| `ezdown -D` 下载慢或超时 | 访问 GitHub 慢 | 配置代理后重试；海外环境可加 `-m standard` 换上游镜像源 |
+| `ezdown -D` 下载慢或超时 | 访问 GitHub 或镜像加速地址慢 | 配置代理后重试；用 `-m <地址>` 换一个可用的镜像加速地址 |
 | `Permission denied (publickey)` | 部署节点没有免密到目标节点 | 对每台节点重跑 `ssh-copy-id root@<ip>` |
 | `01 prepare` 失败 | swap、时间同步或内核模块没就绪 | 看失败任务名，逐项修好后重跑 01 |
 | 节点一直 `NotReady` | 06 network 没执行，或 CNI Pod 没 Running | `kubectl -n kube-system get pod` 看 cilium |
-| `kubectl` 连不上 | 没执行 `source ~/.bashrc`，或 kubeconfig 没生成 | 重跑 `dk ezctl setup k8s-01 01` |
+| `kubectl` 连不上 | `~/.kube/config` 没生成 | 重跑 `dk ezctl setup k8s-01 01` |
 | 04 步报版本或镜像错误 | 手动改了 `K8S_VER` | 恢复 `ezctl new` 生成的值，重新下载对应版本 |
+| 任意一步失败，不知道原因 | — | 往上翻 Ansible 输出，找第一个 `fatal:` 所在的 `TASK [...]` 和目标 IP；到那台机器上看 `journalctl -u <服务名>`（如 `kube-apiserver`、`kubelet`），修好后重跑同一步 |
 
 ## 与 Kubespray 怎么选
 

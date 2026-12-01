@@ -27,3 +27,4 @@ docs/changelog.md
 .archify/*/review-*/
 .archify/src/
 .archify/*.log
+exports/

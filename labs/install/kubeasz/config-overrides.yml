@@ -1,0 +1,19 @@
+# 把这些字段合并进 /etc/kubeasz/clusters/k8s-01/config.yml
+# K8S_VER 保留 ezctl new 生成的值，不要手改
+CLUSTER_NAME: "k8s-01"
+
+# API Server 证书要包含以后访问集群的地址：VIP、域名、第一个控制面
+MASTER_CERT_HOSTS:
+  - "192.168.2.100"   # 预留：以后用外部 LB 时使用
+  - "k8s-api.home.arpa"
+  - "192.168.2.11"
+
+# 国内环境开启镜像加速
+ENABLE_MIRROR_REGISTRY: true
+
+# 与 Velero 默认的 kubelet 目录保持一致
+KUBELET_ROOT_DIR: "/var/lib/kubelet"
+
+# 默认安装 CoreDNS 和 metrics-server
+dns_install: "yes"
+metricsserver_install: "yes"

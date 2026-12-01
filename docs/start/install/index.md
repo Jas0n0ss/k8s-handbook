@@ -16,7 +16,15 @@
 | KubeKey | KubeSphere 出品的一键部署 | 内置 | 主流发行版 | 国内网络环境、配合 KubeSphere | 见下文 |
 | Sealos | 以镜像方式打包整个集群 | 内置 | 主流发行版 | 存量离线环境（集群镜像停在 v1.33） | 见下文 |
 
-各工具当前对应的 Kubernetes 版本不同：Kubespray v2.32 和 kubeasz 3.7.0 对应 1.36，RKE2、k3s、Talos 已支持 1.37。跟着各页的版本说明走，不要混用。
+各工具装出来的 Kubernetes 版本不同，跟着各页的版本说明走，不要混用：
+
+| 工具 | 本文对应的 Kubernetes 版本 |
+| --- | --- |
+| kubeadm | v1.37.3（`kubeadm-config.yaml` 里固定） |
+| Kubespray v2.32 / kubeasz 3.7.1 | 1.36 |
+| RKE2 / k3s | 安装脚本默认装当时最新的 stable（目前是 1.37）；要固定版本用 `INSTALL_RKE2_VERSION` / `INSTALL_K3S_VERSION` |
+| Talos v1.14 | 1.37 |
+| Cluster API 本地实验 | v1.37.0 |
 
 学习用的单机集群（kind、minikube、k3d）见 [K8s 周边大全](/appendix/ecosystem#4-本地--轻量集群)。
 
@@ -24,9 +32,44 @@
 
 <ArchifyDiagram name="start-install-index-m1" title="选择部署工具" />
 
+只有 3 台机器：3 台都做控制面并兼跑业务。kubeasz 按其页面「最少节点」一行配置；k3s、RKE2 的控制面默认就能调度业务 Pod；kubeadm 需要去掉控制面的污点（`kubectl taint nodes --all node-role.kubernetes.io/control-plane-`）。
+
 建议的学习顺序：先用 kubeadm 手动搭一次（理解证书、etcd、静态 Pod、kubelet 的关系），再用 kubeasz、Kubespray 或 RKE2 做日常环境。
 
 如果主要障碍是网络：kubeasz 自带国内镜像和离线包，最省事；Kubespray 需要节点能访问 `registry.k8s.io` 和 `quay.io`，或者自己准备镜像仓库。
+
+## 部署完成后的统一验收
+
+各页的「验收」一节给的是该工具特有的检查，装完之后再跑一遍下面这组通用检查，结果都正常才算可用：
+
+1. 节点全部 `Ready`：`kubectl get nodes`
+2. 系统组件全部 Running：`kubectl -n kube-system get pods`
+3. API Server 健康：`kubectl get --raw='/readyz?verbose' | tail -1`，最后一行应是 `readyz check passed`
+4. DNS 与网络可用：
+
+   ```bash
+   kubectl run dns-test --rm -it --restart=Never --image=busybox:1.38 -- nslookup kubernetes.default
+   ```
+
+   能解析出 `kubernetes.default.svc.cluster.local` 的地址即可。
+
+5. 能跑起一个应用：按 [第一个应用](/start/first-app) 部署 demoapp 并访问成功。
+
+## 常见术语
+
+| 术语 | 一句话解释 |
+| --- | --- |
+| 控制面 / 工作节点 | 控制面运行 API Server、etcd、调度器等管理组件；工作节点运行业务 Pod |
+| 堆叠 etcd | etcd 和控制面组件装在同一批机器上，省机器，本手册默认这种拓扑 |
+| VIP | 一个不属于任何单台机器的虚拟 IP，哪台控制面活着就由哪台接管，客户端只认这个地址 |
+| 静态 Pod | kubelet 直接读取本机 `/etc/kubernetes/manifests/` 下的文件运行的 Pod，不经过 API Server |
+| ARP 宣告 | 在局域网里广播「这个 IP 在我这台机器上」，kube-vip、MetalLB 的 L2 模式靠它实现 VIP |
+| cordon / drain | cordon 把节点标记为不可调度；drain 在 cordon 之后再把节点上的 Pod 赶走，升级、维护前使用 |
+| inventory / playbook | Ansible 的两个概念：inventory 是机器清单，playbook 是要在这些机器上执行的步骤 |
+| ipvs / strictARP | ipvs 是 kube-proxy 的一种转发模式；用 ipvs 时 MetalLB 的 L2 模式要求开启 strictARP |
+| SAN（tls-san） | 证书里允许的访问地址列表，用来访问 API Server 的 IP 和域名都要写进去 |
+| CIS / FIPS | CIS 是安全加固基线，FIPS 是美国政府的加密标准，RKE2 可以直接满足 |
+| CNI | 给 Pod 分配 IP、打通 Pod 网络的插件，如 Calico、Cilium；装好之前节点是 `NotReady` |
 
 ## 生产环境检查清单
 
@@ -67,6 +110,8 @@ curl -sfL https://get-kk.kubesphere.io | sh -
 Sealos：曾以「把整个集群打成镜像」的方式流行（`sealos run labring/kubernetes:<版本> ...`），但项目已转向桌面端应用交付，`labring/kubernetes` 集群镜像停留在 v1.33。新集群不建议再用它部署 Kubernetes 本身，存量离线环境可继续参考 https://sealos.io/docs 。
 
 ## 本仓库的示例网络规划
+
+与 [实验环境约定](/appendix/lab-environment) 一致，各工具页都按这张表配置：
 
 | 项 | 值 |
 | --- | --- |

@@ -38,6 +38,13 @@ sudo k3s kubectl get nodes
 
 VIP `192.168.2.100` 可以先用第一台的 IP 代替，之后再用 kube-vip 提供。用第一台 IP 时，记得把下面配置里的 `192.168.2.100` 一起替换掉。
 
+### 0. 获取本文清单（所有控制面节点）
+
+```bash
+git clone https://github.com/Jas0n0ss/k8s-handbook.git
+cd k8s-handbook/labs/install/k3s
+```
+
 ### 1. 第一台控制面（cp-1）
 
 ```bash
@@ -65,11 +72,7 @@ curl -sfL https://get.k3s.io | sh -s - server
 sudo systemctl status k3s --no-pager
 ```
 
-服务为 `active (running)` 即启动成功。第一台的 token 在：
-
-```bash
-sudo cat /var/lib/rancher/k3s/server/node-token
-```
+服务为 `active (running)` 即启动成功。后面的节点都用 `config.yaml` 里你写的这个 token 加入。
 
 ### 2. 第 2、3 台控制面
 
@@ -99,14 +102,14 @@ curl -sfL https://get.k3s.io | K3S_URL=https://192.168.2.100:6443 K3S_TOKEN=Chan
 
 ### 4. 验收
 
-在任意控制面节点把 kubeconfig 放到默认位置：
+在任意控制面节点把 kubeconfig 放到默认位置（k3s 自带 `kubectl`，已在 PATH 里）：
 
 ```bash
-sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config && sudo chown $(id -u):$(id -g) ~/.kube/config
+mkdir -p ~/.kube && sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config && sudo chown $(id -u):$(id -g) ~/.kube/config
 ```
 
 ```bash
-kubectl get nodes -o wide
+kubectl get nodes
 ```
 
 预期 5 台节点全部 `Ready`：
@@ -132,17 +135,13 @@ kubectl get pod -A
 | --- | --- | --- |
 | `systemctl status k3s` 失败 | 端口被占用或配置写错 | `journalctl -u k3s -n 100` 看第一条错误 |
 | 第 2 台起不来 | 忘了删 `cluster-init`，或 `server:` 没填 | 改成加入模式后重启 `k3s` |
-| 工作节点一直注册失败 | `K3S_TOKEN` 不一致 | 用 `/var/lib/rancher/k3s/server/node-token` 的内容重试 |
+| 工作节点一直注册失败 | `K3S_TOKEN` 不一致 | 和 `config.yaml` 里的 `token` 核对后重试 |
 | 节点 `NotReady` | CNI 初始化失败 | `journalctl -u k3s` 搜 `cni`，确认 8472 端口未被防火墙拦截 |
 | `kubectl` 连的是 127.0.0.1 | kubeconfig 没改 server | 把 `server:` 改成 VIP 或控制面地址 |
 
-## 使用
+## 从其他机器访问
 
-```bash
-sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config && sudo chown $(id -u):$(id -g) ~/.kube/config
-```
-
-拷到其他机器使用时，把文件中的 `server: https://127.0.0.1:6443` 改为 VIP。
+把 `~/.kube/config` 拷到工作机后，把里面的 `server: https://127.0.0.1:6443` 改成 VIP（或任一控制面 IP）。
 
 ## 关闭自带组件的原因
 

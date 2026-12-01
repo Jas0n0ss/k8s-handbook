@@ -35,8 +35,8 @@
       "lane": "cp",
       "col": 1,
       "type": "security",
-      "label": "kube-vip",
-      "sublabel": "VIP 192.168.2.100"
+      "label": "kube-vip（cp-1）",
+      "sublabel": "init 后 VIP 生效"
     },
     {
       "id": "init",
@@ -60,7 +60,7 @@
       "col": 3,
       "type": "messagebus",
       "label": "加入控制面",
-      "sublabel": "--control-plane"
+      "sublabel": "join 后再装 kube-vip"
     },
     {
       "id": "j2",

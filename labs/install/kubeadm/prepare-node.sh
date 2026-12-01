@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 在每台节点（控制面和工作节点）上执行，准备 kubeadm 所需环境。
-# 适用：RHEL / Rocky / AlmaLinux 9 及以上。Debian/Ubuntu 见 README。
+# 适用：RHEL / Rocky / AlmaLinux 9 及以上。Debian/Ubuntu 用 labs/start/environment/prepare-node-ubuntu.sh。
 # 用法：sudo ./prepare-node.sh [kubernetes 小版本，默认 v1.37]
 set -euo pipefail
 
