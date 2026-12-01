@@ -1,0 +1,6 @@
+# 合并进每个节点的 /var/lib/kubelet/config.yaml（KubeletConfiguration），然后 systemctl restart kubelet
+# kubelet 会为 Pod 同步和每一次 CRI gRPC 调用生成 span，并把上下文传给 containerd
+tracing:
+  endpoint: 127.0.0.1:4317
+  # 实验用 100%；生产按节点 Pod 变更频率下调，比如 10000（1%）
+  samplingRatePerMillion: 1000000

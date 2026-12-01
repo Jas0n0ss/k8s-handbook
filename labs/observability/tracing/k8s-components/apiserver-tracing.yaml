@@ -1,0 +1,10 @@
+# kube-apiserver 的 trace 配置。放到每个控制面节点的 /etc/kubernetes/tracing/apiserver-tracing.yaml
+# 并给 kube-apiserver 加参数 --tracing-config-file=/etc/kubernetes/tracing/apiserver-tracing.yaml
+apiVersion: apiserver.config.k8s.io/v1
+kind: TracingConfiguration
+# 节点本机的 Collector agent（OTLP gRPC）
+endpoint: 127.0.0.1:4317
+# 每百万个请求采样多少个：10000 = 1%。
+# API Server 每秒要处理大量 watch、lease 续约请求，生产不要设成 100%。
+# 带着 sampled=01 的 traceparent 进来的请求会跟随上游决定，不受这个比例限制。
+samplingRatePerMillion: 10000

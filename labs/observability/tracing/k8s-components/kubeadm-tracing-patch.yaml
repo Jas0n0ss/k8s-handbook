@@ -1,0 +1,27 @@
+# 新建集群时直接在 kubeadm 配置里打开 API Server 与 etcd 的 tracing。
+# 已有集群改 /etc/kubernetes/manifests/ 下的静态 Pod 清单即可（见文章步骤 3、4）。
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+apiServer:
+  extraArgs:
+    - name: tracing-config-file
+      value: /etc/kubernetes/tracing/apiserver-tracing.yaml
+  extraVolumes:
+    - name: tracing
+      hostPath: /etc/kubernetes/tracing
+      mountPath: /etc/kubernetes/tracing
+      readOnly: true
+      pathType: DirectoryOrCreate
+etcd:
+  local:
+    extraArgs:
+      # etcd 3.6 起去掉了 experimental- 前缀；3.5 及更早要写 experimental-enable-distributed-tracing 等
+      - name: enable-distributed-tracing
+        value: "true"
+      - name: distributed-tracing-address
+        value: 127.0.0.1:4317
+      - name: distributed-tracing-service-name
+        value: etcd
+      # 每百万采样数；etcd 只在请求带着已采样的上下文时才有意义，设成 100% 也不会自己产生大量 trace
+      - name: distributed-tracing-sampling-rate
+        value: "1000000"

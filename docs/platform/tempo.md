@@ -470,4 +470,4 @@ kubectl delete -f ../basics/jaeger.yaml
 - [TraceQL](https://grafana.com/docs/tempo/latest/traceql/)
 - [metrics-generator](https://grafana.com/docs/tempo/latest/metrics-generator/)
 - [grafana-community/helm-charts](https://github.com/grafana-community/helm-charts)
-- 相关章节：[链路追踪原理](tracing)、[OpenTelemetry Operator](otel-operator)、[Loki 与 Alloy](loki-alloy)
+- 下一篇：[Kubernetes 组件链路追踪](k8s-tracing)；相关章节：[链路追踪原理](tracing)、[OpenTelemetry Operator](otel-operator)、[Loki 与 Alloy](loki-alloy)

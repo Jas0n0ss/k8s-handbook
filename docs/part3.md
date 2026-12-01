@@ -46,6 +46,7 @@
 - [链路追踪：原理、OpenTelemetry 与 Jaeger](platform/tracing)
 - [OpenTelemetry Operator：零代码自动埋点](platform/otel-operator)
 - [Tempo 与 Grafana：trace、指标、日志三者联动](platform/tempo)
+- [Kubernetes 组件链路追踪：API Server、etcd、kubelet 与 containerd](platform/k8s-tracing)
 - [集群日志系统：EFK 与 Fluent Bit](platform/efk)
 - [CNI 网络：Calico 与 Cilium](platform/cni)
 - [Kubernetes 网络指南](platform/network-quickref)

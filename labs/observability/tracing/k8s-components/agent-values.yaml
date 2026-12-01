@@ -1,0 +1,89 @@
+# 每个节点（含控制面）一个 Collector agent，监听 127.0.0.1:4317，
+# 接收 kube-apiserver / etcd / kubelet / containerd 发出的 trace，转发给 Jaeger。
+# helm install otel-agent open-telemetry/opentelemetry-collector --version 0.184.1 \
+#   -n observability -f agent-values.yaml
+fullnameOverride: otel-agent
+mode: daemonset
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+  tag: 0.166.0
+command:
+  name: otelcol-contrib
+
+# 控制面组件和 kubelet、containerd 都是宿主机网络里的进程，发往 localhost；
+# 用 hostNetwork 让 agent 直接监听节点的 127.0.0.1
+hostNetwork: true
+# hostNetwork 下仍要解析集群内 Service 名（jaeger.observability.svc）
+dnsPolicy: ClusterFirstWithHostNet
+
+# 控制面节点默认有 NoSchedule 污点
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+
+# hostNetwork 时不需要 hostPort；关掉 chart 默认的 jaeger / zipkin 端口
+ports:
+  otlp:
+    hostPort: null
+  otlp-http:
+    hostPort: null
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+alternateConfig:
+  receivers:
+    otlp:
+      protocols:
+        # 只绑本机回环地址，节点外无法往这里写数据
+        grpc:
+          endpoint: 127.0.0.1:4317
+        http:
+          endpoint: 127.0.0.1:4318
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    # 标上来自哪个节点，组件本身只报 service.name
+    resource/node:
+      attributes:
+        - key: k8s.node.name
+          value: ${env:K8S_NODE_NAME}
+          action: upsert
+    batch: {}
+  exporters:
+    otlp_grpc/jaeger:
+      endpoint: jaeger.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+  extensions:
+    health_check:
+      endpoint: ${env:MY_POD_IP}:13133
+  service:
+    extensions: [health_check]
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, resource/node, batch]
+        exporters: [otlp_grpc/jaeger]
+
+extraEnvs:
+  - name: K8S_NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
