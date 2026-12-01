@@ -39,7 +39,26 @@ Kubernetes 只承诺有限范围内的版本偏差，超出范围的行为没有
 
 ### 顺序不能变
 
-<ArchifyDiagram name="start-upgrade-1" title="kubeadm 集群升级顺序" />
+```mermaid
+%% title: kubeadm 集群升级顺序
+flowchart LR
+  subgraph L_cp["控制平面"]
+    bk[("<b>备份</b><br/>etcd 快照 + 清单")]:::database
+    apply("<b>kubeadm<br/>upgrade apply</b><br/>升级控制面组件"):::security
+    cpk("<b>升级 kubelet</b><br/>控制面节点"):::backend
+  end
+  subgraph L_wk["工作节点"]
+    drain("<b>drain worker</b><br/>逐台进行"):::messagebus
+    wup("<b>升级 kubeadm /<br/>kubelet</b><br/>upgrade node"):::backend
+    unc("<b>uncordon</b><br/>跑验证清单"):::cloud
+  end
+  bk --> apply
+  apply --> cpk
+  cpk --> drain
+  drain --> wup
+  wup --> unc
+  unc -. "下一台" .-> drain
+```
 
 > 图：一次 minor 升级的固定顺序。每个 worker 内部又是 drain → 升包 → `kubeadm upgrade node` → uncordon 的循环。
 

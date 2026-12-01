@@ -28,7 +28,39 @@ Kubernetes 的 API 是一棵可发现的树：核心组在 `/api/v1`，其他组
 | `/apis/batch/v1` | Job、CronJob |
 | `/apis/networking.k8s.io/v1` | Ingress、NetworkPolicy |
 
-<ArchifyDiagram name="core-resources-1" title="API 分组与资源" />
+```mermaid
+%% title: API 分组与资源
+flowchart LR
+  subgraph L_entry["入口"]
+    k("<b>kubectl</b>"):::external
+    api("<b>kube-apiserver</b>"):::security
+  end
+  subgraph L_group["API 组"]
+    core("<b>/api/v1</b><br/>核心组"):::backend
+    apps("<b>/apis/apps/v1</b>"):::backend
+    batch("<b>/apis/batch/v1</b>"):::backend
+    net("<b>networking.k8s.io/v1</b>"):::backend
+    crd("<b>shop.example.com/v1</b><br/>CRD"):::messagebus
+  end
+  subgraph L_res["资源"]
+    p[("<b>pods services</b><br/>namespaces nodes")]:::database
+    w[("<b>deployments</b><br/>statefulsets<br/>daemonsets")]:::database
+    j[("<b>jobs</b><br/>cronjobs")]:::database
+    i[("<b>ingresses</b><br/>networkpolicies")]:::database
+    x[("<b>自定义对象</b>")]:::database
+  end
+  k --> api
+  api --> core
+  api --> apps
+  api --> batch
+  api --> net
+  api --> crd
+  core --> p
+  apps --> w
+  batch --> j
+  net --> i
+  crd --> x
+```
 
 版本号代表稳定性：`v1alpha1` 默认关闭、随时可能删除；`v1beta1` 默认开启但字段可能变化；`v1` 向后兼容。升级集群前先查废弃清单——`extensions/v1beta1` Ingress 在 1.22 移除，`batch/v1beta1` CronJob 与 `policy/v1beta1` PDB 在 1.25 移除。
 

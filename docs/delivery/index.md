@@ -19,7 +19,32 @@ prereq: "核心对象、平台能力"
 
 ## 交付的五个阶段
 
-<ArchifyDiagram name="delivery-index-1" title="最小交付链路" />
+```mermaid
+%% title: 最小交付链路：从提交到验证
+flowchart LR
+  subgraph L_ci["构建与打包（CI）"]
+    commit("<b>代码提交</b><br/>git push / MR 合并"):::external
+    build("<b>构建镜像</b><br/>不可变 tag"):::backend
+    push[("<b>推送仓库</b><br/>Harbor /<br/>Registry")]:::database
+  end
+  subgraph L_cd["部署与验证（CD）"]
+    render("<b>渲染清单</b><br/>helm template /<br/>kustomize"):::backend
+    deploy("<b>部署到集群</b><br/>upgrade<br/>--install"):::cloud
+    verify("<b>验证与观测</b><br/>rollout status +<br/>指标"):::security
+  end
+  subgraph L_recover["失败恢复"]
+    rollback("<b>回滚</b><br/>rollout undo /<br/>helm rollback"):::security
+  end
+  class L_recover exceptionLane
+  commit --> build
+  build --> push
+  push -- "镜像地址" --> render
+  render --> deploy
+  deploy --> verify
+  verify -- "失败" --> rollback
+  rollback -- "上一版本" --> deploy
+  linkStyle 5 stroke:#e11d48,color:#e11d48
+```
 
 > 图：一条最小交付链路。每一段都可以手工执行，也可以交给流水线。
 

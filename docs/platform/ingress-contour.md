@@ -50,7 +50,25 @@ Contour 由两部分组成。控制平面是 `projectcontour/contour` Deployment
 
 两者之间还有一份证书：`contour-certgen` Job 生成 `contourcert` 与 `envoycert`，contour 在 xDS 服务端启用 mTLS，Envoy 作为客户端出示证书，避免任何人伪造配置。ConfigMap `contour` 里的 `contour.yaml` 控制访问日志格式、最低 TLS 版本、fallback 证书等全局行为。
 
-<ArchifyDiagram name="platform-ingress-contour-1" title="Contour：控制面与 Envoy 数据面" />
+```mermaid
+%% title: Contour：控制面与 Envoy 数据面
+flowchart LR
+  subgraph L_data["数据面"]
+    u("<b>客户端</b>"):::external
+    e("<b>Envoy</b><br/>DaemonSet :80/<br/>:443"):::frontend
+    s("<b>Service<br/>demoapp</b>"):::backend
+  end
+  subgraph L_ctrl["控制面"]
+    c("<b>contour 控制器</b>"):::security
+    a("<b>kube-apiserver</b><br/>Ingress /<br/>HTTPProxy"):::cloud
+    k[("<b>Secret</b><br/>TLS 证书")]:::database
+  end
+  u --> e
+  e -- "HTTP / HTTPS" --> s
+  c -- "watch" --> a
+  c -- "读取证书" --> k
+  c == "xDS :8001" ==> e
+```
 
 仓库里的 `contour.yaml` 是 v1.6.1 的整包清单，CRD 仍是 `apiextensions.k8s.io/v1beta1`，在 v1.31 上 apply 会失败。它适合阅读架构，不要直接用于新集群；安装时用官方 quickstart 或对应版本的 release manifest。
 

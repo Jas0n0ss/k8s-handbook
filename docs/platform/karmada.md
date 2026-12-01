@@ -32,7 +32,28 @@ prereq: "Deployment、Service、RBAC"
 
 控制面是一套「迷你 apiserver + etcd + 控制器」，通常跑在某个 host cluster 上，自己不运行业务 Pod，只保存资源模板和策略。
 
-<ArchifyDiagram name="platform-karmada-1" title="Karmada 多集群分发" />
+```mermaid
+%% title: Karmada 多集群分发
+flowchart LR
+  subgraph L_ctrl["Karmada 控制面"]
+    u("<b>kubectl /<br/>GitOps</b>"):::external
+    a("<b>karmada-apiserver</b><br/>+ etcd"):::security
+    cm("<b>controller-manager</b>"):::backend
+    b("<b>ResourceBinding<br/>/ Work</b>"):::messagebus
+    sch("<b>scheduler</b>"):::backend
+  end
+  subgraph L_member["成员集群"]
+    m2("<b>成员集群<br/>kube03</b>"):::cloud
+    m1("<b>成员集群<br/>kube02</b>"):::cloud
+  end
+  u --> a
+  a --> cm
+  cm --> b
+  b --> sch
+  sch -- "分发" --> m1
+  sch -- "分发" --> m2
+  m1 -. "状态回流" .-> cm
+```
 
 > 图：模板与策略进 karmada-apiserver，scheduler 决定落到哪些集群，Work 才是真正下发到成员集群的对象。
 

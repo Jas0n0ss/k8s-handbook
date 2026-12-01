@@ -28,7 +28,24 @@ spec:
 
 这句话的含义不是「帮我启动 3 个容器」，而是「无论发生什么，请让这个 Deployment 始终有 3 个可用的 Pod」。某个 Pod 挂了，控制器会补一个；节点宕机了，调度器会在别的节点重建。这个「不断比较期望状态与实际状态，并采取行动」的过程，叫 **协调循环（reconciliation loop）**。
 
-<ArchifyDiagram name="core-index-1" title="控制循环：期望状态与实际状态" />
+```mermaid
+%% title: 控制循环：期望状态与实际状态
+flowchart LR
+  subgraph L_state["状态"]
+    spec("<b>期望状态</b><br/>spec"):::frontend
+    status[("<b>实际状态</b><br/>status")]:::database
+  end
+  subgraph L_ctrl["控制器"]
+    cmp("<b>比较</b><br/>watch 变化"):::security
+    noop("<b>什么都不做</b>"):::external
+    act("<b>采取行动</b><br/>创建 / 删除 / 更新"):::backend
+  end
+  spec --> cmp
+  status --> cmp
+  cmp -- "一致" --> noop
+  cmp == "不一致" ==> act
+  act -- "改变现实" --> status
+```
 
 > 图：控制器是「水平触发」的：它不关心事件本身，只关心当前状态与期望状态的差异。
 

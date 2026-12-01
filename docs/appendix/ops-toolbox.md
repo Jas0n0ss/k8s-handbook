@@ -2,7 +2,42 @@
 
 Kubernetes 本身只是编排层。真正把一个集群用起来，需要下面这些上下游技术。每一项列出它在整体中的位置、需要掌握到什么程度，以及在本仓库里的对应内容。
 
-<ArchifyDiagram name="appendix-ops-toolbox-m1" title="运维工具全景" />
+```mermaid
+%% title: 运维工具全景
+flowchart LR
+  subgraph L_dev["开发与交付"]
+    iac("<b>IaC</b><br/>Terraform /<br/>Ansible"):::external
+    git("<b>Git</b>"):::frontend
+    ci("<b>CI 构建</b><br/>BuildKit /<br/>Kaniko"):::backend
+    go("<b>GitOps</b><br/>Argo CD"):::cloud
+    reg[("<b>镜像仓库</b><br/>Harbor")]:::database
+  end
+  subgraph L_k8s["Kubernetes 集群"]
+    etcd[("<b>etcd</b>")]:::database
+    api("<b>API Server</b>"):::security
+    kl("<b>kubelet</b>"):::backend
+    cri("<b>containerd</b><br/>CRI"):::backend
+    cni("<b>CNI / CSI</b><br/>网络与存储"):::cloud
+  end
+  subgraph L_ops["运维与安全"]
+    obs("<b>可观测性</b><br/>Prometheus /<br/>Loki / Grafana"):::backend
+    sec("<b>安全</b><br/>Kyverno / Trivy<br/>/ RBAC"):::security
+    bak[("<b>备份</b><br/>Velero / etcd 快照")]:::database
+  end
+  git --> ci
+  ci --> reg
+  git --> go
+  go -- "同步" --> api
+  iac -. "建集群" .-> etcd
+  api --> etcd
+  api --> kl
+  kl --> cri
+  kl --> cni
+  reg -. "拉镜像" .-> cri
+  kl -.-> obs
+  api -.-> sec
+  api -.-> bak
+```
 
 ## Linux 与网络基础
 

@@ -11,7 +11,36 @@ prereq: "CI/CD、Helm/Kustomize、Argo CD、Prometheus"
 
 ## 目标链路
 
-<ArchifyDiagram name="devops-golden-path-1" title="黄金路径：从提交到 SLO" />
+```mermaid
+%% title: 黄金路径：从提交到 SLO
+flowchart LR
+  subgraph L_ci["持续集成"]
+    dev("<b>应用仓库</b><br/>commit"):::external
+    ci("<b>CI</b><br/>build / test /<br/>scan / sign"):::backend
+    reg[("<b>镜像仓库</b><br/>digest + SBOM")]:::database
+  end
+  subgraph L_cd["GitOps 发布"]
+    gop("<b>GitOps 仓库</b><br/>更新 digest"):::frontend
+    argo("<b>Argo CD</b><br/>sync"):::cloud
+    roll("<b>Argo Rollouts</b><br/>canary"):::messagebus
+    abort("<b>abort + 回滚</b>"):::security
+  end
+  subgraph L_obs["验证"]
+    slo("<b>SLO / 错误预算</b>"):::security
+    prom("<b>Prometheus</b><br/>错误率 / P95"):::backend
+    prod("<b>100% 流量</b>"):::cloud
+  end
+  dev --> ci
+  ci -- "推送" --> reg
+  ci -- "提交 digest" --> gop
+  gop --> argo
+  argo --> roll
+  roll -- "分析" --> prom
+  prom -- "达标" --> prod
+  prom -- "失败" --> abort
+  prod -.-> slo
+  linkStyle 7 stroke:#e11d48,color:#e11d48
+```
 
 > 图：应用仓库负责「制品」，GitOps 仓库负责「期望状态」，Argo CD 负责「收敛」，Rollouts 负责「放量」。
 

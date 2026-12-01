@@ -99,7 +99,33 @@ Calico 把 Pod 地址池建模成 `IPPool`，仓库里的 `default-ipv4-ippool.y
 
 默认情况下 Calico 在节点间建立 full-mesh：每个节点与其它所有节点建 iBGP 会话，ASN 默认 64512。N 个节点需要 N×(N-1)/2 条会话，100 节点就是 4950 条，会话震荡和收敛时间都不可接受。规模上去后标准做法是选几个节点做 Route Reflector（RR），普通节点只与 RR 建会话，RR 之间再互相同步。
 
-<ArchifyDiagram name="platform-cni-1" title="Pod 报文的转发路径" />
+```mermaid
+%% title: Pod 报文的转发路径
+flowchart LR
+  subgraph L_src["源节点"]
+    a("<b>Pod A 发出报文</b>"):::frontend
+    v("<b>veth 进入宿主机</b>"):::backend
+    same("<b>同节点？</b>"):::security
+  end
+  subgraph L_path["转发方式"]
+    mode("<b>封装模式</b>"):::security
+    tun("<b>IPIP / VXLAN<br/>隧道</b>"):::cloud
+    bgp("<b>BGP 下一跳</b>"):::cloud
+  end
+  subgraph L_dst["目的"]
+    local("<b>查路由</b><br/>直接转发"):::backend
+    peer("<b>对端 veth →<br/>Pod B</b>"):::frontend
+  end
+  a --> v
+  v --> same
+  same -- "是" --> local
+  same -- "否" --> mode
+  mode -- "overlay" --> tun
+  mode -- "BGP" --> bgp
+  tun --> peer
+  bgp --> peer
+  local --> peer
+```
 
 > 图：一个 Pod 到另一个 Pod 的报文在 Calico 中的三条可能路径，分叉点是同节点判断与封装模式。
 

@@ -82,7 +82,25 @@ Kubernetes 不保证启动顺序，Online Boutique 的做法是：服务启动�
 2. **批量与限流**：`batch` 处理器攒批发送，`memory_limiter` 防止后端变慢时 Collector 自己 OOM。
 3. **加工数据**：采样、加属性、脱敏都在 Collector 里做。
 
-<ArchifyDiagram name="delivery-microservices-m1" title="链路数据：shop → Collector → Jaeger" />
+```mermaid
+%% title: 链路数据：shop → Collector → Jaeger
+flowchart LR
+  subgraph L_shop["namespace shop"]
+    fe("<b>frontend</b>"):::frontend
+    co("<b>checkoutservice</b>"):::backend
+    pay("<b>paymentservice</b>"):::backend
+    oc("<b>opentelemetrycollector</b><br/>:4317"):::messagebus
+  end
+  subgraph L_tracing["namespace tracing"]
+    j[("<b>jaeger</b><br/>:4317")]:::database
+    ui("<b>Jaeger UI</b><br/>:16686"):::frontend
+  end
+  fe --> oc
+  co --> oc
+  pay --> oc
+  oc == "jaeger.tracing.svc:4317" ==> j
+  j --> ui
+```
 
 ### Kustomize 叠加上游清单
 

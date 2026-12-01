@@ -27,7 +27,29 @@ Gateway API 把这些问题拆成 **GatewayClass → Gateway → HTTPRoute** 三
 | `Gateway` | 平台/网关管理员 | 定义监听端口、TLS、允许挂载的命名空间 |
 | `HTTPRoute` | 应用团队 | 定义域名、路径、头匹配、后端与权重 |
 
-<ArchifyDiagram name="tech-gateway-api-1" title="Gateway API 的角色分层" />
+```mermaid
+%% title: Gateway API 的角色分层
+flowchart LR
+  subgraph L_infra["基础设施提供者"]
+    gc("<b>GatewayClass</b><br/>eg"):::cloud
+  end
+  subgraph L_ops["集群运维"]
+    g("<b>Gateway</b><br/>prod-gw"):::security
+  end
+  subgraph L_dev["应用开发"]
+    r1("<b>HTTPRoute</b><br/>demoapp"):::frontend
+    r2("<b>HTTPRoute</b><br/>api"):::frontend
+    s1("<b>demoapp-v1</b>"):::backend
+    s3("<b>api</b>"):::backend
+    s2("<b>demoapp-v2</b>"):::backend
+  end
+  gc --> g
+  g -- "parentRefs" --> r1
+  g --> r2
+  r1 -- "90%" --> s1
+  r1 -- "10%" --> s2
+  r2 --> s3
+```
 
 > 图：GatewayClass 选择实现，Gateway 管监听与 TLS，HTTPRoute 管应用路由。
 

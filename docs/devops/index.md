@@ -9,7 +9,32 @@ prereq: "Git、容器、Kubernetes 基础"
 
 > DevOps 不是「Jenkins + Docker」，也不是一个岗位名称。它是一组把需求、代码、构建、测试、发布、运行、观测和反馈连成闭环的工程约束。这一域把本站已有的容器、Kubernetes、GitOps、可观测性和安全章节串成一条可执行的交付链。
 
-<ArchifyDiagram name="devops-index-1" title="DevOps 闭环" />
+```mermaid
+%% title: DevOps 闭环
+flowchart LR
+  subgraph L_build["交付"]
+    p("<b>Plan</b><br/>需求与容量"):::external
+    c("<b>Code</b><br/>分支与评审"):::frontend
+    b("<b>Build</b><br/>构建与制品"):::backend
+    t("<b>Test</b><br/>测试与扫描"):::security
+    r("<b>Release</b><br/>版本与审批"):::messagebus
+    d("<b>Deploy</b><br/>GitOps 与灰度"):::cloud
+  end
+  subgraph L_run["运行与反馈"]
+    f("<b>Feedback</b><br/>复盘与改进"):::frontend
+    m[("<b>Observe</b><br/>指标 / 日志 / 链路")]:::database
+    o("<b>Operate</b><br/>SRE 与值班"):::backend
+  end
+  p --> c
+  c --> b
+  b --> t
+  t --> r
+  r --> d
+  d --> o
+  o --> m
+  m --> f
+  f -. "下一轮" .-> p
+```
 
 > 图：DevOps 是一个反馈闭环，而不是一条单向流水线。任何一段断开，交付都会退化成手工操作。
 

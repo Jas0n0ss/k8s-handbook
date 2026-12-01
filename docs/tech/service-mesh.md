@@ -39,7 +39,26 @@ prereq: "Service 与 DNS、Ingress、NetworkPolicy"
 
 控制面只做三件事：把声明式配置翻译成数据面能懂的协议（Istio 用 xDS）、给每个工作负载签发身份证书、把配置推给正确的代理。数据面才是真正处理包的那一层。
 
-<ArchifyDiagram name="tech-service-mesh-1" title="服务网格：控制面与 sidecar" />
+```mermaid
+%% title: 服务网格：控制面与 sidecar
+flowchart LR
+  subgraph L_cp["控制面"]
+    i("<b>istiod</b><br/>证书签发 + xDS"):::security
+  end
+  subgraph L_pa["Pod A"]
+    a("<b>app 容器</b>"):::frontend
+    sa("<b>sidecar 代理</b>"):::messagebus
+  end
+  subgraph L_pb["Pod B"]
+    sb("<b>sidecar 代理</b>"):::messagebus
+    b("<b>app 容器</b>"):::backend
+  end
+  a --> sa
+  sa == "双向 TLS" ==> sb
+  sb --> b
+  i -. "证书 + 配置" .-> sa
+  i -. "证书 + 配置" .-> sb
+```
 
 > 图：业务流量不经过控制面，控制面只发证书与配置；控制面挂掉时既有连接继续工作，但新配置不再生效。
 

@@ -46,7 +46,32 @@ v1.37 集群里 API Server 与 kubelet 的 tracing 都是 GA 功能，不需要�
 
 ### 两条典型链路
 
-<ArchifyDiagram name="platform-k8s-tracing-m1" title="Kubernetes 组件的两条链路" />
+```mermaid
+%% title: Kubernetes 组件的两条链路
+flowchart LR
+  subgraph L_cp["控制面节点"]
+    api("<b>kube-apiserver</b><br/>自身 span 也发往<br/>agent"):::security
+    etcd[("<b>etcd</b>")]:::database
+    wh("<b>准入 webhook</b>"):::backend
+    a1("<b>Collector<br/>agent</b><br/>127.0.0.1:4317"):::messagebus
+  end
+  subgraph L_wk["工作节点"]
+    kl("<b>kubelet</b><br/>自身 span 也发往<br/>agent"):::backend
+    ctd("<b>containerd</b><br/>OTEL_* 环境变量"):::cloud
+    a2("<b>Collector<br/>agent</b><br/>127.0.0.1:4317/<br/>4318"):::messagebus
+  end
+  subgraph L_be["后端"]
+    j[("<b>Jaeger / Tempo</b>")]:::database
+  end
+  api -- "gRPC + 上下文" --> etcd
+  api -- "准入" --> wh
+  kl -- "CRI + 上下文" --> ctd
+  etcd -. "OTLP" .-> a1
+  wh -.-> a1
+  ctd -. "OTLP" .-> a2
+  a1 --> j
+  a2 --> j
+```
 
 1. **API 请求链**：API Server 为每个请求创建 SERVER span，内部的认证、授权、准入、存储操作是子 span；调用 etcd 时把 `traceparent` 放进 gRPC metadata，etcd 据此创建子 span。调用准入 webhook 时同样传递上下文，如果 webhook 本身也埋了点（比如 Kyverno），链路会一直延伸到 webhook 内部。
 2. **Pod 启动链**：kubelet 处理 Pod 同步时创建 span，每次调用 CRI（`RunPodSandbox`、`PullImage`、`CreateContainer`、`StartContainer`）都是子 span，上下文随 gRPC 传给 containerd，containerd 在服务端继续展开。

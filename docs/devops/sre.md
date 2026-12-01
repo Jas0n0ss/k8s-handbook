@@ -33,7 +33,27 @@ SLO 不是越高越好。99.99% 意味着更贵的冗余与更慢的发布；先
 
 ## 事件响应
 
-<ArchifyDiagram name="devops-sre-1" title="事故响应流程" />
+```mermaid
+%% title: 事故响应流程
+flowchart LR
+  subgraph L_resp["响应"]
+    a("<b>检测</b><br/>告警 / 用户报告"):::external
+    b("<b>分级</b><br/>SEV1–4"):::security
+    c("<b>召集 IC</b><br/>指挥 + 沟通"):::messagebus
+    d("<b>止血</b><br/>回滚 / 降级 / 扩容"):::backend
+    e("<b>恢复验证</b><br/>SLI 回到正常"):::cloud
+  end
+  subgraph L_learn["复盘"]
+    f("<b>复盘</b><br/>无责"):::frontend
+    g[("<b>改进项</b><br/>有负责人和期限")]:::database
+  end
+  a --> b
+  b --> c
+  c --> d
+  d --> e
+  e --> f
+  f --> g
+```
 
 - **Incident Commander（IC）**：负责决策与协调，不亲自修。
 - **Ops Lead**：执行技术操作。

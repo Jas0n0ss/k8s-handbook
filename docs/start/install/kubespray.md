@@ -11,7 +11,25 @@ Kubespray 是 Kubernetes SIG 维护的 Ansible playbook 集合，底层调用 ku
 | `inventory.ini` | 3 控制面 + 2 工作节点 |
 | `k8s-cluster-overrides.yml` | 覆盖默认变量：Cilium、网段、strictARP、Helm、metrics-server |
 
-<ArchifyDiagram name="start-install-kubespray-m1" title="Kubespray 部署流程" />
+```mermaid
+%% title: Kubespray 部署流程
+flowchart LR
+  subgraph L_ctl["控制机"]
+    inv("<b>inventory</b><br/>3 控制面 + 2 工<br/>作节点"):::external
+    ping("<b>ansible ping</b><br/>SSH 免密"):::security
+    run("<b>cluster.yml</b><br/>安装全部组件"):::messagebus
+    ver("<b>验收</b><br/>get nodes / pods"):::frontend
+  end
+  subgraph L_node["节点"]
+    prep("<b>节点准备</b><br/>Python / 时间 /<br/>swap"):::cloud
+    kube("<b>kubeadm + CNI</b><br/>由 playbook 驱动"):::backend
+  end
+  prep -- "先做" --> inv
+  inv --> ping
+  ping --> run
+  run --> kube
+  kube --> ver
+```
 
 ## 前置条件
 

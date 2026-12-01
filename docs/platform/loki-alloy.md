@@ -6,7 +6,23 @@
 
 与 [apps/prometheus](/platform/prometheus-stack) 的指标监控配套，在同一个 Grafana 里查日志。
 
-<ArchifyDiagram name="platform-loki-alloy-m1" title="Loki + Alloy：集群日志" />
+```mermaid
+%% title: Loki + Alloy：集群日志
+flowchart LR
+  subgraph L_src["来源"]
+    p("<b>Pod 日志</b>"):::frontend
+    ev("<b>Kubernetes<br/>Events</b>"):::messagebus
+  end
+  subgraph L_pipe["处理与查询"]
+    a("<b>Grafana Alloy</b>"):::backend
+    l[("<b>Loki</b><br/>单体模式")]:::database
+    g("<b>Grafana</b>"):::frontend
+  end
+  p --> a
+  ev --> a
+  a -- "push" --> l
+  l -- "LogQL" --> g
+```
 
 | 文件 | 说明 |
 | --- | --- |

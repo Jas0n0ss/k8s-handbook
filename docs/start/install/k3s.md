@@ -10,7 +10,23 @@ k3s 把控制面组件合并为一个不到 100MB 的二进制，512MB 内存的
 | --- | --- |
 | `config-server.yaml` | 控制面配置：embedded etcd、关闭自带 Traefik/ServiceLB、网段、快照 |
 
-<ArchifyDiagram name="start-install-k3s-m1" title="k3s 高可用部署流程" />
+```mermaid
+%% title: k3s 高可用部署流程
+flowchart LR
+  subgraph L_cp["控制面"]
+    s1("<b>首台 server</b><br/>cluster-init:<br/>true"):::backend
+    e[("<b>embedded etcd</b><br/>3 成员")]:::database
+    s2("<b>其余 server</b><br/>server: VIP"):::backend
+  end
+  subgraph L_wk["工作节点"]
+    agent("<b>k3s agent</b><br/>K3S_URL + TOKEN"):::messagebus
+    ver("<b>验收</b><br/>Ready + CoreDNS"):::frontend
+  end
+  s1 --> e
+  e --> s2
+  s2 --> agent
+  agent --> ver
+```
 
 ## 前置条件
 

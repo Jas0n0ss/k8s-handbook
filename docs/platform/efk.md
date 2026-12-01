@@ -32,7 +32,29 @@ prereq: "Helm 基础、PV/PVC 与日志采集模型"
 
 三段职责：采集端是 Fluent Bit DaemonSet，负责 tail、解析、补元数据、输出；存储端是 Elasticsearch，按角色分为 master、coordinating、data、ingest；查询端是 Kibana，连 coordinating 节点的 9200 端口。
 
-<ArchifyDiagram name="platform-efk-1" title="EFK 日志链路" />
+```mermaid
+%% title: EFK 日志链路
+flowchart LR
+  subgraph L_node["每个节点"]
+    p("<b>Pod stdout/<br/>stderr</b>"):::frontend
+    f("<b>/var/log/<br/>containers</b>"):::external
+    j("<b>journald</b><br/>kubelet"):::external
+    fb("<b>Fluent Bit</b><br/>DaemonSet"):::backend
+  end
+  subgraph L_es["Elasticsearch"]
+    co("<b>ES<br/>coordinating</b><br/>:9200"):::security
+    da[("<b>ES data 节点</b>")]:::database
+  end
+  subgraph L_ui["查询"]
+    kb("<b>Kibana</b><br/>:5601"):::frontend
+  end
+  p --> f
+  f --> fb
+  j --> fb
+  fb -- "k8s-cluster-* / k8s-node-*" --> co
+  co --> da
+  kb -- "查询" --> co
+```
 
 > 图：Pod 日志与 kubelet 日志在节点侧汇入 Fluent Bit，coordinating 只做路由与聚合，数据落在 data 节点，Kibana 通过 9200 检索。
 

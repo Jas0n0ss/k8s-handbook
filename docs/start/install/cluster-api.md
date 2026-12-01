@@ -6,13 +6,51 @@
 
 Cluster API（CAPI）把「集群」本身变成 Kubernetes 资源：在一个**管理集群**里写 `Cluster`、`KubeadmControlPlane`、`MachineDeployment` 等对象，控制器负责在云平台、虚拟化平台或裸金属上创建机器并组成**工作负载集群**。扩容就是改副本数，升级就是改版本号。
 
-<ArchifyDiagram name="start-install-cluster-api-m1" title="Cluster API：用一个管理集群创建多个集群" />
+```mermaid
+%% title: Cluster API：用一个管理集群创建多个集群
+flowchart LR
+  subgraph L_in["声明"]
+    yaml("<b>Cluster YAML</b><br/>MachineDeployment"):::external
+  end
+  subgraph L_mgmt["管理集群"]
+    capi("<b>CAPI 核心控制器</b>"):::backend
+    kcp("<b>KubeadmControlPlane</b>"):::security
+    infra("<b>Infrastructure<br/>Provider</b><br/>Docker /<br/>vSphere / AWS"):::cloud
+  end
+  subgraph L_out["工作负载集群"]
+    wa("<b>集群 A</b>"):::frontend
+    wb("<b>集群 B</b>"):::frontend
+  end
+  yaml -- "kubectl apply" --> capi
+  capi --> kcp
+  kcp --> infra
+  infra -- "创建机器并引导" --> wa
+  infra -- "创建机器并引导" --> wb
+```
 
 | 文件 | 说明 |
 | --- | --- |
 | `kind-capd.yaml` | 本地管理集群（kind），挂载 Docker socket |
 
-<ArchifyDiagram name="start-install-cluster-api-m2" title="Cluster API 本地实验流程" />
+```mermaid
+%% title: Cluster API 本地实验流程
+flowchart LR
+  subgraph L_mgmt["管理集群"]
+    kind("<b>kind 建管理集群</b><br/>capi-mgmt"):::external
+    init("<b>clusterctl<br/>init</b><br/>docker provider"):::security
+    gen("<b>generate<br/>cluster</b><br/>capi-demo.yaml"):::backend
+    apply("<b>kubectl apply</b><br/>创建机器"):::messagebus
+  end
+  subgraph L_work["工作负载集群"]
+    kc("<b>取 kubeconfig</b><br/>+ Cilium"):::cloud
+    ver("<b>验收</b><br/>clusterctl<br/>describe"):::frontend
+  end
+  kind --> init
+  init --> gen
+  gen --> apply
+  apply --> kc
+  kc --> ver
+```
 
 ## 前置条件
 

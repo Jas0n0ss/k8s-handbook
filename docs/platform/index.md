@@ -35,7 +35,38 @@ prereq: "核心对象、集群部署"
 
 ## 依赖地图
 
-<ArchifyDiagram name="platform-index-1" title="平台能力分层" />
+```mermaid
+%% title: 平台能力分层
+flowchart LR
+  subgraph L_base["集群底座"]
+    k("<b>Kubernetes<br/>v1.37</b>"):::cloud
+    cni("<b>CNI</b><br/>Calico / Cilium"):::backend
+  end
+  subgraph L_infra["基础设施"]
+    ms("<b>metrics-server</b>"):::backend
+    lb("<b>MetalLB</b>"):::messagebus
+    sc[("<b>StorageClass</b><br/>local-path /<br/>NFS CSI")]:::database
+  end
+  subgraph L_svc["平台服务"]
+    ing("<b>Traefik</b><br/>Ingress /<br/>Gateway API"):::frontend
+    cm("<b>cert-manager</b>"):::security
+    obs("<b>可观测性</b><br/>Prometheus /<br/>Loki / Tempo"):::backend
+  end
+  subgraph L_ops["运营能力"]
+    bk[("<b>Velero</b>")]:::database
+    ka("<b>Karmada</b><br/>多集群"):::cloud
+  end
+  k --> cni
+  cni --> lb
+  cni --> ms
+  cni --> sc
+  lb --> ing
+  ing --> cm
+  sc --> obs
+  sc --> bk
+  obs -.-> bk
+  k -.-> ka
+```
 
 > 图：平台能力的依赖关系。箭头表示「前者是后者的前置条件」，不是数据流。
 

@@ -13,11 +13,58 @@ kubeadm 是 Kubernetes 官方的集群引导工具，Kubespray、KubeKey 等工�
 
 目标拓扑：3 个控制面（堆叠 etcd，即 etcd 和控制面组件装在同一批机器上）+ N 个工作节点，API Server 前用 kube-vip 提供 VIP `192.168.2.100`。
 
-<ArchifyDiagram name="start-install-kubeadm-m1" title="kubeadm 高可用拓扑：堆叠 etcd + kube-vip" />
+```mermaid
+%% title: kubeadm 高可用拓扑：堆叠 etcd + kube-vip
+flowchart LR
+  subgraph L_entry["入口"]
+    w1("<b>worker-1</b><br/>192.168.2.21"):::external
+    w2("<b>worker-2</b><br/>192.168.2.22"):::external
+    vip("<b>VIP :6443</b><br/>192.168.2.100 ·<br/>kube-vip"):::security
+  end
+  subgraph L_cp["控制平面（每台：apiserver + etcd）"]
+    cp1("<b>cp-1</b><br/>192.168.2.11"):::backend
+    cp2("<b>cp-2</b><br/>192.168.2.12"):::backend
+    cp3("<b>cp-3</b><br/>192.168.2.13"):::backend
+  end
+  subgraph L_wk["工作节点"]
+    e[("<b>etcd 集群</b><br/>3 成员 Raft")]:::database
+  end
+  w1 --> vip
+  w2 --> vip
+  vip --> cp1
+  vip --> cp2
+  vip --> cp3
+  cp1 -.-> e
+  cp2 -.-> e
+  cp3 -.-> e
+```
 
 部署顺序：
 
-<ArchifyDiagram name="start-install-kubeadm-m2" title="kubeadm 高可用部署流程" />
+```mermaid
+%% title: kubeadm 高可用部署流程
+flowchart LR
+  subgraph L_node["每台节点"]
+    prep("<b>准备系统</b><br/>swap / 内核 /<br/>containerd"):::external
+  end
+  subgraph L_cp["第一台控制面"]
+    kv("<b>kube-vip（<br/>cp-1）</b><br/>init 后 VIP 生效"):::security
+    init("<b>kubeadm init</b><br/>上传证书"):::backend
+    cni("<b>安装 CNI</b><br/>Cilium"):::cloud
+  end
+  subgraph L_join["其余节点"]
+    j1("<b>加入控制面</b><br/>join 后再装<br/>kube-vip"):::messagebus
+    j2("<b>加入工作节点</b><br/>kubeadm join"):::messagebus
+    ver("<b>验收</b><br/>Ready + CoreDNS"):::frontend
+  end
+  prep --> kv
+  kv --> init
+  init --> cni
+  cni --> j1
+  cni --> j2
+  j1 --> ver
+  j2 --> ver
+```
 
 ## 前置条件
 

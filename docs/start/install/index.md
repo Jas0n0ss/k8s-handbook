@@ -30,7 +30,31 @@
 
 ## 怎么选
 
-<ArchifyDiagram name="start-install-index-m1" title="选择部署工具" />
+```mermaid
+%% title: 选择部署工具
+flowchart LR
+  subgraph L_q["问题"]
+    q1("<b>目的？</b>"):::security
+    q2("<b>机器类型？</b>"):::security
+    q3("<b>运维偏好？</b>"):::security
+  end
+  subgraph L_tool["推荐工具"]
+    ka("<b>kubeadm</b><br/>学习原理"):::backend
+    ca("<b>Cluster API</b><br/>批量交付集群"):::cloud
+    k3("<b>k3s</b><br/>边缘 / 资源少"):::frontend
+    ks("<b>kubeasz /<br/>Kubespray</b><br/>Ansible · 中文 /<br/>英文"):::backend
+    r2("<b>RKE2</b><br/>开箱加固"):::security
+    ta("<b>Talos</b><br/>不管操作系统"):::external
+  end
+  q1 -- "学习原理" --> ka
+  q1 -- "批量多集群" --> ca
+  q1 -- "长期运行" --> q2
+  q2 -- "边缘" --> k3
+  q2 -- "服务器 / VM" --> q3
+  q3 -- "Ansible" --> ks
+  q3 -- "配合 Rancher" --> r2
+  q3 -- "不可变 OS" --> ta
+```
 
 只有 3 台机器：3 台都做控制面并兼跑业务。kubeasz 按其页面「最少节点」一行配置；k3s、RKE2 的控制面默认就能调度业务 Pod；kubeadm 需要去掉控制面的污点（`kubectl taint nodes --all node-role.kubernetes.io/control-plane-`）。
 

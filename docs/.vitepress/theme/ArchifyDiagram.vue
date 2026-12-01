@@ -26,6 +26,16 @@ function syncTheme() {
   if (d) d.documentElement.setAttribute('data-theme', isDark.value ? 'dark' : 'light')
 }
 
+// 嵌入时只保留经典风格与动效开关：隐藏主题切换（跟随站点）、风格菜单、演示模式和导出
+function trimChrome() {
+  const d = doc()
+  if (!d || d.getElementById('handbook-embed-style')) return
+  const style = d.createElement('style')
+  style.id = 'handbook-embed-style'
+  style.textContent = '#btn-theme,.preset-wrap,#btn-present,.export-wrap{display:none!important}'
+  d.head.appendChild(style)
+}
+
 function measure() {
   if (props.height) return
   const d = doc()
@@ -35,6 +45,7 @@ function measure() {
 }
 
 function onLoad() {
+  trimChrome()
   syncTheme()
   measure()
   const d = doc()

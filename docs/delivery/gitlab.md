@@ -54,7 +54,32 @@ Omnibus 有三个目录：
 
 `gitlab-secrets.json` 存着加密数据库敏感字段（CI 变量、2FA、Runner token）的密钥。**`gitlab-backup create` 不会把它打进备份包**，丢了它，就算数据库备份完整，恢复出来的 CI 变量和 2FA 也全部解不开。所以备份永远是「备份包 + gitlab-secrets.json + gitlab.rb」三件套。
 
-<ArchifyDiagram name="delivery-gitlab-1" title="GitLab Omnibus on Kubernetes" />
+```mermaid
+%% title: GitLab Omnibus on Kubernetes
+flowchart LR
+  subgraph L_entry["入口"]
+    u("<b>浏览器 / git</b>"):::external
+    ing("<b>Traefik<br/>Ingress</b><br/>gitlab.home.arpa"):::frontend
+    ssh("<b>gitlab-ssh</b><br/>192.168.2.211:22"):::messagebus
+  end
+  subgraph L_app["GitLab"]
+    g("<b>gitlab-0</b><br/>Omnibus<br/>StatefulSet"):::backend
+    r("<b>gitlab-runner</b><br/>K8s executor"):::cloud
+  end
+  subgraph L_data["持久化"]
+    cfg[("<b>PVC config</b><br/>/etc/gitlab")]:::database
+    dat[("<b>PVC data</b><br/>/var/opt/gitlab")]:::database
+    job("<b>Job Pod</b><br/>每个 Job 一个"):::frontend
+  end
+  u -- "HTTP" --> ing
+  ing --> g
+  u -- "SSH" --> ssh
+  ssh --> g
+  g -.-> cfg
+  g -.-> dat
+  r -- "轮询任务" --> g
+  r -- "创建" --> job
+```
 
 > 图：Web 请求经 Traefik 进入 gitlab Pod，SSH 走 MetalLB 单独分配的地址；状态全部落在两个 PVC 上。
 

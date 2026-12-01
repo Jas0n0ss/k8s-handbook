@@ -57,7 +57,28 @@ HPA 默认每 15 秒读取一次指标，按 `desiredReplicas = ceil(currentRepl
 
 KEDA 是 CNCF 毕业项目，不替代 HPA，而是在它前面加一层事件感知。KEDA Operator 监听 ScaledObject，轮询 Kafka 积压、RabbitMQ 队列、Prometheus 查询或 cron 表达式，把结果通过自己的 metrics apiserver 暴露成 External Metrics，同时自动创建并管理一个 HPA。没有事件时，KEDA 绕过 HPA 直接把 Deployment 缩到 0；有新事件再拉起。代价是冷启动，因此适合间歇性任务，不适合对首包延迟极敏感的核心 API。
 
-<ArchifyDiagram name="platform-scheduling-1" title="KEDA 事件驱动扩缩容" />
+```mermaid
+%% title: KEDA 事件驱动扩缩容
+flowchart LR
+  subgraph L_src["事件源"]
+    src("<b>事件源</b><br/>cron / Kafka /<br/>Prometheus"):::external
+  end
+  subgraph L_keda["KEDA"]
+    op("<b>KEDA Operator</b>"):::backend
+    so("<b>ScaledObject</b>"):::messagebus
+    ma("<b>Metrics API</b>"):::backend
+  end
+  subgraph L_k8s["Kubernetes"]
+    hpa("<b>HPA</b><br/>KEDA 托管"):::cloud
+    dep("<b>Deployment</b><br/>0 ↔ N"):::frontend
+  end
+  src -- "轮询" --> op
+  op -- "读取" --> so
+  so -- "生成" --> hpa
+  op --> ma
+  ma -- "external.metrics" --> hpa
+  hpa -- "扩缩" --> dep
+```
 
 > 图：KEDA 感知事件并生成外部指标，HPA 执行扩缩容，二者通过 ScaledObject 绑定。
 

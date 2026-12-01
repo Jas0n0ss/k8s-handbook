@@ -79,7 +79,26 @@ helm upgrade app ./demo --set-string image.tag="1.10"         # 否则 1.10 会�
 
 ### install、upgrade、rollback 与 hooks
 
-<ArchifyDiagram name="delivery-helm-1" title="Helm 的渲染、发布与回滚" />
+```mermaid
+%% title: Helm 的渲染、发布与回滚
+flowchart LR
+  subgraph L_in["输入"]
+    c("<b>Chart 模板</b>"):::frontend
+    v("<b>values</b><br/>-f / --set"):::frontend
+  end
+  subgraph L_helm["Helm"]
+    r("<b>helm template</b><br/>渲染"):::backend
+  end
+  subgraph L_cluster["集群"]
+    k("<b>kube-apiserver</b>"):::security
+    s[("<b>Release Secret</b><br/>v1 … vN")]:::database
+  end
+  c --> r
+  v --> r
+  r -- "apply" --> k
+  k -- "记录版本" --> s
+  s -. "helm rollback" .-> k
+```
 
 > 图：每次 install/upgrade 生成一个新 revision 的 Release Secret，rollback 就是拿旧 revision 重新 apply。
 

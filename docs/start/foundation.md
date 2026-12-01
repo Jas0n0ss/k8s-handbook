@@ -82,7 +82,30 @@ Kubernetes 对网络只提出四条要求：
 3. 任意两个 Pod 之间可以直接通信，不需要 NAT；
 4. 节点上的进程（kubelet、监控 agent）能直接访问 Pod IP。
 
-<ArchifyDiagram name="start-foundation-2" title="Pod 网络：跨节点通信与 Service 访问" />
+```mermaid
+%% title: Pod 网络：跨节点通信与 Service 访问
+flowchart LR
+  subgraph L_n1["节点 1"]
+    pa("<b>Pod A</b><br/>10.244.1.5"):::frontend
+    br1("<b>cni0 网桥</b><br/>veth 对"):::backend
+    dns("<b>CoreDNS</b><br/>解析 Service 名"):::security
+  end
+  subgraph L_fabric["节点之间"]
+    rt("<b>路由 /<br/>overlay 隧道</b><br/>VXLAN / BGP"):::cloud
+    kp("<b>kube-proxy /<br/>eBPF</b><br/>Service VIP 转发"):::messagebus
+  end
+  subgraph L_n2["节点 2"]
+    br2("<b>cni0 网桥</b>"):::backend
+    pb("<b>Pod B</b><br/>10.244.2.7"):::frontend
+  end
+  pa -- "veth" --> br1
+  br1 --> rt
+  rt --> br2
+  br2 --> pb
+  dns -. "解析" .-> pa
+  pa -. "访问 Service VIP" .-> kp
+  kp -. "DNAT" .-> pb
+```
 
 由此可以推出四条需要分别排查的路径：同 Pod 内容器之间、Pod 之间、Pod 到 Service、集群外到 Service。很多「网络不通」的问题，其实卡在第二条之外的 DNS 或 Service 选后端阶段。
 

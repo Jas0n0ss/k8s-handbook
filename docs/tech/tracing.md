@@ -30,7 +30,33 @@ prereq: "Prometheus 监控、日志与 ELK / Loki"
 
 ## 核心概念
 
-<ArchifyDiagram name="tech-tracing-1" title="可观测性数据流" />
+```mermaid
+%% title: 可观测性数据流
+flowchart LR
+  subgraph L_app["应用"]
+    a("<b>业务 Pod</b><br/>OTel SDK"):::frontend
+  end
+  subgraph L_trace["链路与展示"]
+    col("<b>OTel Collector</b><br/>采样 / 脱敏"):::backend
+    t[("<b>Tempo</b>")]:::database
+    j[("<b>Jaeger</b>")]:::database
+    g("<b>Grafana</b>"):::frontend
+    am("<b>Alertmanager</b>"):::security
+  end
+  subgraph L_sig["指标与日志"]
+    p[("<b>Prometheus</b><br/>/metrics")]:::database
+    l[("<b>Loki</b><br/>stdout +<br/>trace_id")]:::database
+  end
+  a -- "OTLP" --> col
+  col --> t
+  col --> j
+  a -.-> p
+  a -.-> l
+  t --> g
+  p --> g
+  l --> g
+  g -- "告警" --> am
+```
 
 > 图：应用同时产出三类信号，Collector 负责加工与分流，Grafana 用 trace_id 把三者拼回一次请求。
 

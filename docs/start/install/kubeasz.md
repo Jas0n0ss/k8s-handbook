@@ -8,7 +8,27 @@ kubeasz 是国内维护的 Ansible 部署工具：用二进制方式安装 Kuber
 
 本文按 3 控制面（etcd 同机）+ 2 工作节点部署，地址沿用 [实验环境约定](/appendix/lab-environment)。
 
-<ArchifyDiagram name="start-install-kubeasz-m1" title="kubeasz 部署流程" />
+```mermaid
+%% title: kubeasz 部署流程
+flowchart LR
+  subgraph L_deploy["部署节点（cp-1）"]
+    down("<b>ezdown -D</b><br/>代码 / 二进制 /<br/>镜像"):::external
+    ctr("<b>ezdown -S</b><br/>启动 kubeasz 容器"):::cloud
+    new("<b>ezctl new</b><br/>生成 hosts /<br/>config"):::security
+    edit("<b>改 hosts +<br/>config.yml</b><br/>IP、网段、CNI"):::backend
+    setup("<b>ezctl setup<br/>all</b><br/>Ansible 分步安装"):::messagebus
+    ver("<b>验收</b><br/>Ready + 插件"):::frontend
+  end
+  subgraph L_node["集群节点"]
+    prep("<b>节点就绪</b><br/>SSH / 时间 /<br/>swap"):::cloud
+  end
+  down --> ctr
+  ctr --> new
+  new --> edit
+  edit --> setup
+  prep -- "前置" --> setup
+  setup --> ver
+```
 
 | 文件 | 说明 |
 | --- | --- |

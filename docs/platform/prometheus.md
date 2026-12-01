@@ -67,7 +67,33 @@ PrometheusRule 里的 `alert` 规则在 `expr` 为真并持续 `for` 指定时�
 | 容器 CPU | `sum by (pod) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))` |
 | 实例存活 | `up{job="demoapp"} == 0` |
 
-<ArchifyDiagram name="platform-prometheus-1" title="kube-prometheus-stack 数据流" />
+```mermaid
+%% title: kube-prometheus-stack 数据流
+flowchart LR
+  subgraph L_src["指标来源"]
+    app("<b>demoapp</b><br/>/metrics"):::frontend
+    ksm("<b>kube-state-metrics</b><br/>对象状态"):::backend
+    ne("<b>node-exporter</b><br/>节点指标"):::backend
+  end
+  subgraph L_core["采集与存储"]
+    sm("<b>ServiceMonitor</b><br/>声明抓取目标"):::messagebus
+    p[("<b>Prometheus</b>")]:::database
+  end
+  subgraph L_use["消费者"]
+    am("<b>Alertmanager</b>"):::security
+    ad("<b>prometheus-adapter</b>"):::backend
+    g("<b>Grafana</b>"):::frontend
+    hpa("<b>HPA</b><br/>自定义指标"):::cloud
+  end
+  app --> sm
+  sm -- "生成抓取配置" --> p
+  ksm --> p
+  ne --> p
+  p -- "告警" --> am
+  p -- "PromQL" --> g
+  p --> ad
+  ad -- "custom.metrics" --> hpa
+```
 
 > 图：Prometheus 从各类目标拉取指标，向上供 Grafana 展示、向 Alertmanager 告警、向 adapter 供给 HPA。
 

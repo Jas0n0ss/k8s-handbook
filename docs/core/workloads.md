@@ -29,7 +29,31 @@ prereq: "Pod 与容器"
 | Job | 运行到完成 | 随机 | 通常无 | 迁移、批处理 |
 | CronJob | 定时任务 | 随机 | 通常无 | 备份、报表 |
 
-<ArchifyDiagram name="core-workloads-1" title="选择工作负载类型" />
+```mermaid
+%% title: 选择工作负载类型
+flowchart LR
+  subgraph L_q["判断"]
+    q1("<b>需要长期运行？</b>"):::security
+    q2("<b>一次性任务？</b>"):::security
+    q3("<b>每个节点都要？</b>"):::security
+    q4("<b>需要稳定身份 /<br/>独立存储？</b>"):::security
+  end
+  subgraph L_ans["控制器"]
+    job("<b>Job</b>"):::backend
+    cron("<b>CronJob</b>"):::backend
+    ds("<b>DaemonSet</b>"):::cloud
+    sts[("<b>StatefulSet</b>")]:::database
+    dep("<b>Deployment</b>"):::frontend
+  end
+  q1 -- "否" --> q2
+  q1 -- "是" --> q3
+  q2 -- "是" --> job
+  q2 -- "定时" --> cron
+  q3 -- "是" --> ds
+  q3 -- "否" --> q4
+  q4 -- "是" --> sts
+  q4 -- "否" --> dep
+```
 
 > 图：工作负载选型的最简决策树。
 

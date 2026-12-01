@@ -60,7 +60,28 @@ worker-2    Ready    <none>          2d    v1.37.3
 
 最终拓扑：
 
-<ArchifyDiagram name="start-first-app-1" title="第一个应用：从客户端到 Pod" />
+```mermaid
+%% title: 第一个应用：从客户端到 Pod
+flowchart LR
+  subgraph L_edge["入口"]
+    u("<b>客户端</b>"):::external
+    ing("<b>Ingress</b><br/>demo.home.arpa"):::frontend
+  end
+  subgraph L_svc["服务"]
+    s("<b>Service</b><br/>demoapp"):::messagebus
+  end
+  subgraph L_work["工作负载"]
+    p1("<b>Pod v1</b><br/>副本 1"):::backend
+    p2("<b>Pod v1</b><br/>副本 2"):::backend
+    d("<b>Deployment</b><br/>replicas: 2"):::cloud
+  end
+  u --> ing
+  ing -- "Host 路由" --> s
+  s -- "负载均衡" --> p1
+  s --> p2
+  d -. "管理" .-> p1
+  d -.-> p2
+```
 
 > 图：外部请求经 Ingress → Service → Pod 的路径。
 
