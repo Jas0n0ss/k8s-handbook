@@ -11,11 +11,28 @@ Talos 是只为运行 Kubernetes 设计的 Linux：没有 SSH、没有 shell、�
 | `cluster-patch.yaml` | 所有节点：网段、不装默认 CNI、关闭 kube-proxy（交给 Cilium） |
 | `vip-patch.yaml` | 控制面节点：内置 Layer 2 VIP `192.168.2.100` |
 
-## 部署
+<ArchifyDiagram name="start-install-talos-m1" title="Talos 部署流程" />
 
-1. 从 [Image Factory](https://factory.talos.dev) 下载 ISO（v1.14.x），用它启动所有节点，节点进入维护模式并通过 DHCP 获得 IP。
+## 前置条件
 
-2. 安装 `talosctl` 并生成配置：
+| 项 | 要求 |
+| --- | --- |
+| 节点 | 3 控制面 + N 工作节点；Talos 会独占整块系统盘 |
+| 启动方式 | 用 ISO 或 PXE 启动，节点能从 DHCP 拿到地址 |
+| 工具 | 控制机安装 `talosctl`，能访问节点的 50000 端口 |
+| 地址 | 一个 VIP 作为 API Server 入口，本文用 `192.168.2.100` |
+| 网络 | `cluster-patch.yaml` 的网段与 CNI 一致；`vip-patch.yaml` 的网卡名要写对 |
+| 版本 | ISO 与 `talosctl` 用同一个版本，例如都用 v1.14.x |
+
+## 部署步骤
+
+### 1. 启动节点
+
+从 [Image Factory](https://factory.talos.dev) 下载 ISO（v1.14.x），用它启动所有节点。节点会进入维护模式，通过 DHCP 获得临时 IP；这时还没有 SSH，也没有 shell。
+
+记下每台节点的 IP，后面用 `talosctl` 下发配置。
+
+### 2. 生成配置
 
 ```bash
 brew install siderolabs/tap/talosctl
@@ -25,17 +42,27 @@ brew install siderolabs/tap/talosctl
 talosctl gen config homelab https://192.168.2.100:6443 --config-patch @cluster-patch.yaml --config-patch-control-plane @vip-patch.yaml
 ```
 
-生成 `controlplane.yaml`、`worker.yaml` 和 `talosconfig`。前两个包含集群密钥，不要提交到 Git。
+生成三个文件：
 
-3. 下发配置（节点当前 IP 以 DHCP 分配为准）：
+| 文件 | 用途 |
+| --- | --- |
+| `controlplane.yaml` | 控制面节点配置，包含集群密钥 |
+| `worker.yaml` | 工作节点配置 |
+| `talosconfig` | `talosctl` 的连接凭据 |
+
+前两个文件包含集群密钥，不要提交到 Git。
+
+### 3. 下发配置
 
 ```bash
 talosctl apply-config --insecure -n 192.168.2.11 --file controlplane.yaml
 ```
 
-对 `192.168.2.12`、`192.168.2.13` 重复；工作节点用 `worker.yaml`。
+对 `192.168.2.12`、`192.168.2.13` 重复；工作节点用 `worker.yaml`。`--insecure` 只用于节点还没有配置、没有可信证书的阶段。
 
-4. 引导 etcd（只在一台控制面执行一次）：
+### 4. 引导 etcd
+
+先让 `talosctl` 记住控制面地址：
 
 ```bash
 export TALOSCONFIG=$PWD/talosconfig
@@ -49,7 +76,9 @@ talosctl config endpoint 192.168.2.11 192.168.2.12 192.168.2.13
 talosctl bootstrap -n 192.168.2.11
 ```
 
-5. 获取 kubeconfig 并安装 Cilium：
+**只在一台控制面执行一次**。重复执行不会“再引导一次”，只会让 etcd 状态更难恢复。
+
+### 5. 取 kubeconfig 并安装 CNI
 
 ```bash
 talosctl kubeconfig -n 192.168.2.11
@@ -61,9 +90,42 @@ helm install cilium cilium/cilium -n kube-system --set ipam.mode=kubernetes --se
 
 `localhost:7445` 是 Talos 内置的 KubePrism（节点本地的 API Server 负载均衡）。Cilium 参数以 [Talos 官方 Cilium 指南](https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium) 为准。
 
+### 6. 验收
+
 ```bash
 kubectl get nodes -o wide
 ```
+
+预期 5 台节点全部 `Ready`：
+
+```text
+NAME       STATUS   ROLES           AGE   VERSION
+cp-1       Ready    control-plane   8m    v1.37.x
+cp-2       Ready    control-plane   7m    v1.37.x
+cp-3       Ready    control-plane   7m    v1.37.x
+worker-1   Ready    <none>          5m    v1.37.x
+worker-2   Ready    <none>          5m    v1.37.x
+```
+
+```bash
+talosctl health -n 192.168.2.11
+```
+
+预期输出 `healthy` 或全部检查通过。想看节点内部状态：
+
+```bash
+talosctl dashboard -n 192.168.2.11
+```
+
+## 常见问题
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `apply-config` 报证书错误 | 节点已配置过，不能再加 `--insecure` | 去掉 `--insecure`，用 `talosconfig` 连接 |
+| etcd 一直不 ready | bootstrap 执行了多次，或控制面配置没下发全 | 三台控制面都应用配置后，只用一台 bootstrap |
+| VIP 不通 | `vip-patch.yaml` 的网卡名写错 | `talosctl get links -n <IP> --insecure` 看实际网卡 |
+| 节点 `NotReady` | CNI 没装或 Cilium 参数不对 | 先确认 `kubeProxyReplacement`、`kubePrism` 参数 |
+| 想改机器配置 | 直接改文件不会被系统读取 | 用 `talosctl patch mc` 或 `talosctl edit machineconfig` |
 
 ## 日常操作
 

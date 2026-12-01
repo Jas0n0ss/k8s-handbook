@@ -35,7 +35,7 @@ prereq: "核心对象、集群部署"
 
 ## 依赖地图
 
-![架构图](../_images/diagrams/platform-index-1.svg)
+<ArchifyDiagram name="platform-index-1" title="平台能力分层" />
 
 > 图：平台能力的依赖关系。箭头表示「前者是后者的前置条件」，不是数据流。
 

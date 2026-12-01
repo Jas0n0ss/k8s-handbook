@@ -54,7 +54,7 @@ Omnibus 有三个目录：
 
 `gitlab-secrets.json` 存着加密数据库敏感字段（CI 变量、2FA、Runner token）的密钥。**`gitlab-backup create` 不会把它打进备份包**，丢了它，就算数据库备份完整，恢复出来的 CI 变量和 2FA 也全部解不开。所以备份永远是「备份包 + gitlab-secrets.json + gitlab.rb」三件套。
 
-![架构图](../_images/diagrams/delivery-gitlab-1.svg)
+<ArchifyDiagram name="delivery-gitlab-1" title="GitLab Omnibus on Kubernetes" />
 
 > 图：Web 请求经 Traefik 进入 gitlab Pod，SSH 走 MetalLB 单独分配的地址；状态全部落在两个 PVC 上。
 

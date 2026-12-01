@@ -11,15 +11,39 @@ RKE2（又称 RKE Government）是 SUSE Rancher 的 Kubernetes 发行版：单�
 | `config-server.yaml` | 控制面配置：token、TLS SAN、Cilium、关闭自带 ingress、etcd 自动快照 |
 | `config-agent.yaml` | 工作节点配置 |
 
-## 部署 HA 集群
+<ArchifyDiagram name="start-install-rke2-m1" title="RKE2 高可用部署流程" />
 
-RKE2 需要一个**固定注册地址**（这里用 VIP `192.168.2.100`，可用 kube-vip 或外部负载均衡提供），转发 9345（节点注册）和 6443（API）端口。
+## 前置条件
 
-1. 第一台控制面：
+| 项 | 要求 |
+| --- | --- |
+| 节点 | 3 控制面 + N 工作节点；控制面 2C/4G 起 |
+| 系统 | Ubuntu 22.04/24.04、Rocky/Alma 9 等 systemd 发行版 |
+| 注册地址 | 一个固定 IP 或域名，转发 9345（节点注册）和 6443（API） |
+| 端口 | 控制面放行 6443、9345、2379、2380、10250、8472（VXLAN）；工作节点放行 10250、8472 |
+| 时间 | 所有节点 chrony 同步，主机名唯一 |
+| 版本 | 需要固定版本时设置 `INSTALL_RKE2_VERSION`，否则脚本装最新 stable |
+
+RKE2 需要一个**固定注册地址**，所有节点都通过它加入集群。实验环境可以先用 cp-1 的 IP `192.168.2.11` 代替 VIP；生产环境用 keepalived + nginx/haproxy、云负载均衡或 kube-vip 提供 `192.168.2.100`。这个地址必须写进 `tls-san`，否则证书校验会失败。**如果暂时用 cp-1 的 IP 代替 VIP，就把下面所有 `192.168.2.100` 换成 `192.168.2.11`。**
+
+## 部署步骤
+
+### 1. 第一台控制面（cp-1）
 
 ```bash
 sudo mkdir -p /etc/rancher/rke2 && sudo cp config-server.yaml /etc/rancher/rke2/config.yaml
 ```
+
+编辑 `/etc/rancher/rke2/config.yaml`，至少确认三项：
+
+```yaml
+token: ChangeMe-rke2-cluster-token   # 所有节点必须一致
+tls-san:
+  - 192.168.2.100                    # 或你实际使用的注册地址
+cni: cilium
+```
+
+安装并启动：
 
 ```bash
 curl -sfL https://get.rke2.io | sudo sh -
@@ -33,13 +57,30 @@ sudo systemctl enable --now rke2-server
 sudo journalctl -u rke2-server -f
 ```
 
-2. 第 2、3 台控制面：同样的步骤，但先把 `config.yaml` 里的 `server:` 一行取消注释。
+看到 `rke2-server` 持续输出、没有反复重启即可。首次启动要生成证书、拉起 etcd 和静态 Pod，通常需要 1–2 分钟。
 
-3. 工作节点：
+### 2. 第 2、3 台控制面
+
+复制同一份 `config-server.yaml`，取消 `server:` 的注释并指向固定注册地址：
+
+```yaml
+server: https://192.168.2.100:9345
+```
+
+然后执行同样的安装和启动命令：
+
+```bash
+curl -sfL https://get.rke2.io | sudo sh -
+sudo systemctl enable --now rke2-server
+```
+
+### 3. 工作节点
 
 ```bash
 sudo mkdir -p /etc/rancher/rke2 && sudo cp config-agent.yaml /etc/rancher/rke2/config.yaml
 ```
+
+`config-agent.yaml` 里同样要写 `server: https://192.168.2.100:9345` 和与集群一致的 `token`。然后：
 
 ```bash
 curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_TYPE=agent sh -
@@ -48,6 +89,45 @@ curl -sfL https://get.rke2.io | sudo INSTALL_RKE2_TYPE=agent sh -
 ```bash
 sudo systemctl enable --now rke2-agent
 ```
+
+### 4. 验收
+
+在任意控制面节点：
+
+```bash
+export KUBECONFIG=/etc/rancher/rke2/rke2.yaml PATH=$PATH:/var/lib/rancher/rke2/bin
+```
+
+```bash
+kubectl get nodes -o wide
+```
+
+预期 5 台节点全部 `Ready`，控制面 `ROLES` 为 `control-plane,etcd,master`：
+
+```text
+NAME       STATUS   ROLES                       AGE   VERSION
+cp-1       Ready    control-plane,etcd,master   8m    v1.37.x+rke2r1
+cp-2       Ready    control-plane,etcd,master   6m    v1.37.x+rke2r1
+cp-3       Ready    control-plane,etcd,master   6m    v1.37.x+rke2r1
+worker-1   Ready    <none>                      4m    v1.37.x+rke2r1
+worker-2   Ready    <none>                      4m    v1.37.x+rke2r1
+```
+
+```bash
+kubectl -n kube-system get pod
+```
+
+预期 `cilium`、`coredns`、`etcd`、`kube-apiserver` 等全部 Running。RKE2 的组件以静态 Pod 运行，`kubectl get pod` 里能看到真实的上游组件名。
+
+## 常见问题
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| 第 2 台卡在 `Waiting for server` | 9345 不通，或 `server:` 地址写错 | 在节点上 `curl -k https://192.168.2.100:9345/ping` 验证 |
+| `x509: certificate is valid for ...` | `tls-san` 没有包含访问地址 | 补上 VIP/域名后重启 `rke2-server` |
+| 节点加入后又掉线 | `token` 不一致 | 所有节点使用同一个 token，改完重启服务 |
+| etcd 只剩 1 台仍可用 | 丢失多数派 | 从 etcd 快照恢复，见下方「运维要点」 |
+| 想换 CNI 或关闭自带 ingress | 安装后再改成本高 | 在第 1 台安装前就改好 `config.yaml` |
 
 ## 使用
 

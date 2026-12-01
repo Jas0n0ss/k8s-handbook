@@ -29,7 +29,7 @@ prereq: "Pod 与容器"
 | Job | 运行到完成 | 随机 | 通常无 | 迁移、批处理 |
 | CronJob | 定时任务 | 随机 | 通常无 | 备份、报表 |
 
-![架构图](../_images/diagrams/core-workloads-1.svg)
+<ArchifyDiagram name="core-workloads-1" title="选择工作负载类型" />
 
 > 图：工作负载选型的最简决策树。
 

@@ -33,7 +33,7 @@ SLO 不是越高越好。99.99% 意味着更贵的冗余与更慢的发布；先
 
 ## 事件响应
 
-![架构图](../_images/diagrams/devops-sre-1.svg)
+<ArchifyDiagram name="devops-sre-1" title="事故响应流程" />
 
 - **Incident Commander（IC）**：负责决策与协调，不亲自修。
 - **Ops Lead**：执行技术操作。

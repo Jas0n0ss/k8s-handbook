@@ -11,7 +11,7 @@ prereq: "CI/CD、Helm/Kustomize、Argo CD、Prometheus"
 
 ## 目标链路
 
-![架构图](../_images/diagrams/devops-golden-path-1.svg)
+<ArchifyDiagram name="devops-golden-path-1" title="黄金路径：从提交到 SLO" />
 
 > 图：应用仓库负责「制品」，GitOps 仓库负责「期望状态」，Argo CD 负责「收敛」，Rollouts 负责「放量」。
 

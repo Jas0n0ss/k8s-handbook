@@ -30,7 +30,7 @@ prereq: "Prometheus 监控、日志与 ELK / Loki"
 
 ## 核心概念
 
-![架构图](../_images/diagrams/tech-tracing-1.svg)
+<ArchifyDiagram name="tech-tracing-1" title="可观测性数据流" />
 
 > 图：应用同时产出三类信号，Collector 负责加工与分流，Grafana 用 trace_id 把三者拼回一次请求。
 

@@ -41,7 +41,7 @@ Velero 的定位就是这些局部场景：用 CRD 描述一次备份（Backup�
 
 ### 组件与数据流
 
-![架构图](../_images/diagrams/platform-backup-1.svg)
+<ArchifyDiagram name="platform-backup-1" title="Velero 备份的两条数据路径" />
 
 > 图：server 只管对象与编排，真正搬数据的是每个节点上的 node-agent。
 

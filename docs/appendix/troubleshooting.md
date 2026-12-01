@@ -11,7 +11,7 @@ prereq: "核心对象、网络、存储"
 
 ## 五步排错法
 
-![架构图](../_images/diagrams/appendix-troubleshooting-1.svg)
+<ArchifyDiagram name="appendix-troubleshooting-1" title="排障五步法" />
 
 > 图：不要跳过「确定边界」。同一个 502，可能是 Pod、Service、Ingress、CNI 或外部 LB 的问题。
 

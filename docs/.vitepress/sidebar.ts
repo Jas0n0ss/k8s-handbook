@@ -22,6 +22,7 @@ export const STRUCTURE: Part[] = [
         children: [
           'start/install/kubeadm',
           'start/install/kubespray',
+          'start/install/kubeasz',
           'start/install/rke2',
           'start/install/k3s',
           'start/install/talos',

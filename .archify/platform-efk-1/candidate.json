@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "EFK 日志链路",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-efk-1.html"
+  },
+  "lanes": [
+    {
+      "id": "node",
+      "label": "每个节点"
+    },
+    {
+      "id": "es",
+      "label": "Elasticsearch"
+    },
+    {
+      "id": "ui",
+      "label": "查询"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "p",
+      "lane": "node",
+      "col": 0,
+      "type": "frontend",
+      "label": "Pod stdout/stderr"
+    },
+    {
+      "id": "f",
+      "lane": "node",
+      "col": 1,
+      "type": "external",
+      "label": "/var/log/containers"
+    },
+    {
+      "id": "j",
+      "lane": "node",
+      "col": 1,
+      "type": "external",
+      "label": "journald",
+      "sublabel": "kubelet",
+      "yOffset": 72
+    },
+    {
+      "id": "fb",
+      "lane": "node",
+      "col": 2,
+      "type": "backend",
+      "label": "Fluent Bit",
+      "sublabel": "DaemonSet"
+    },
+    {
+      "id": "co",
+      "lane": "es",
+      "col": 3,
+      "type": "security",
+      "label": "ES coordinating",
+      "sublabel": ":9200"
+    },
+    {
+      "id": "da",
+      "lane": "es",
+      "col": 4,
+      "type": "database",
+      "label": "ES data 节点"
+    },
+    {
+      "id": "kb",
+      "lane": "ui",
+      "col": 3,
+      "type": "frontend",
+      "label": "Kibana",
+      "sublabel": ":5601"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-p-f",
+      "from": "p",
+      "to": "f"
+    },
+    {
+      "id": "e2-f-fb",
+      "from": "f",
+      "to": "fb"
+    },
+    {
+      "id": "e3-j-fb",
+      "from": "j",
+      "to": "fb"
+    },
+    {
+      "id": "e4-fb-co",
+      "from": "fb",
+      "to": "co",
+      "label": "k8s-cluster-* / k8s-node-*"
+    },
+    {
+      "id": "e5-co-da",
+      "from": "co",
+      "to": "da"
+    },
+    {
+      "id": "e6-kb-co",
+      "from": "kb",
+      "to": "co",
+      "label": "查询"
+    }
+  ],
+  "mainPath": [
+    "p",
+    "f",
+    "fb",
+    "co",
+    "da"
+  ]
+}

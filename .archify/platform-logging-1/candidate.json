@@ -1,0 +1,127 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Loki 日志链路",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-logging-1.html"
+  },
+  "lanes": [
+    {
+      "id": "collect",
+      "label": "采集"
+    },
+    {
+      "id": "loki",
+      "label": "Loki"
+    },
+    {
+      "id": "store",
+      "label": "存储与查询"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "al",
+      "lane": "collect",
+      "col": 0,
+      "type": "backend",
+      "label": "Alloy",
+      "sublabel": "DaemonSet"
+    },
+    {
+      "id": "gw",
+      "lane": "loki",
+      "col": 1,
+      "type": "security",
+      "label": "loki-gateway"
+    },
+    {
+      "id": "d",
+      "lane": "loki",
+      "col": 2,
+      "type": "backend",
+      "label": "distributor"
+    },
+    {
+      "id": "i",
+      "lane": "loki",
+      "col": 3,
+      "type": "backend",
+      "label": "ingester"
+    },
+    {
+      "id": "s",
+      "lane": "store",
+      "col": 4,
+      "type": "database",
+      "label": "对象存储",
+      "sublabel": "SeaweedFS S3"
+    },
+    {
+      "id": "q",
+      "lane": "store",
+      "col": 3,
+      "type": "backend",
+      "label": "querier"
+    },
+    {
+      "id": "g",
+      "lane": "collect",
+      "col": 1,
+      "type": "frontend",
+      "label": "Grafana"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-al-gw",
+      "from": "al",
+      "to": "gw",
+      "label": "push"
+    },
+    {
+      "id": "e2-gw-d",
+      "from": "gw",
+      "to": "d"
+    },
+    {
+      "id": "e3-d-i",
+      "from": "d",
+      "to": "i"
+    },
+    {
+      "id": "e4-i-s",
+      "from": "i",
+      "to": "s",
+      "label": "刷块"
+    },
+    {
+      "id": "e5-q-s",
+      "from": "q",
+      "to": "s",
+      "label": "读块"
+    },
+    {
+      "id": "e6-g-gw",
+      "from": "g",
+      "to": "gw",
+      "label": "LogQL",
+      "variant": "dashed"
+    },
+    {
+      "id": "e7-gw-q",
+      "from": "gw",
+      "to": "q",
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "al",
+    "gw",
+    "d",
+    "i",
+    "s"
+  ]
+}

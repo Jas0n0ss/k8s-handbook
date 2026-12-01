@@ -30,7 +30,7 @@ prereq: "Pod、工作负载"
 | NFS | 独立于 Pod | 多 Pod 共享 |
 | PVC | 独立于 Pod，可动态供给 | 数据库、业务数据 |
 
-![架构图](../_images/diagrams/core-storage-1.svg)
+<ArchifyDiagram name="core-storage-1" title="卷、PVC、PV 与 StorageClass" />
 
 > 图：Pod 通过 volume 使用存储；PVC 是「存储申请」，PV 是「存储资源」。
 

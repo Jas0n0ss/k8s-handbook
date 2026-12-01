@@ -32,7 +32,7 @@ prereq: "StatefulSet、PVC、Service、Secret"
 
 另一种常见拆法是 nginx + `wordpress:*-fpm` + MySQL 三层，原理部分会讲它的差异。
 
-![架构图](../_images/diagrams/delivery-wordpress-1.svg)
+<ArchifyDiagram name="delivery-wordpress-1" title="WordPress + MySQL 的请求与存储" />
 
 > 图：单容器路径的请求与存储关系。应用 Pod 无状态，状态分别落在 MySQL 数据卷和 WordPress 上传目录。
 

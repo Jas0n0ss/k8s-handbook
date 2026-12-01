@@ -1,0 +1,125 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Velero 备份的两条数据路径",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-backup-1.html"
+  },
+  "lanes": [
+    {
+      "id": "ctrl",
+      "label": "Velero"
+    },
+    {
+      "id": "k8s",
+      "label": "集群"
+    },
+    {
+      "id": "store",
+      "label": "存储"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "s",
+      "lane": "ctrl",
+      "col": 0,
+      "type": "backend",
+      "label": "velero server"
+    },
+    {
+      "id": "n",
+      "lane": "ctrl",
+      "col": 1,
+      "type": "backend",
+      "label": "node-agent",
+      "sublabel": "DaemonSet · Kopia"
+    },
+    {
+      "id": "api",
+      "lane": "k8s",
+      "col": 1,
+      "type": "security",
+      "label": "kube-apiserver",
+      "sublabel": "Backup CR / 资源清单"
+    },
+    {
+      "id": "pv",
+      "lane": "k8s",
+      "col": 2,
+      "type": "database",
+      "label": "Pod 卷",
+      "sublabel": "文件数据"
+    },
+    {
+      "id": "vsc",
+      "lane": "k8s",
+      "col": 3,
+      "type": "messagebus",
+      "label": "CSI 快照",
+      "sublabel": "VolumeSnapshotContent"
+    },
+    {
+      "id": "o",
+      "lane": "store",
+      "col": 4,
+      "type": "database",
+      "label": "对象存储",
+      "sublabel": "SeaweedFS S3"
+    },
+    {
+      "id": "pvc",
+      "lane": "store",
+      "col": 5,
+      "type": "cloud",
+      "label": "新 PVC",
+      "sublabel": "恢复"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-s-api",
+      "from": "s",
+      "to": "api",
+      "label": "watch / 导出清单"
+    },
+    {
+      "id": "e2-s-vsc",
+      "from": "s",
+      "to": "vsc",
+      "label": "请求快照"
+    },
+    {
+      "id": "e3-n-pv",
+      "from": "n",
+      "to": "pv",
+      "label": "读取卷目录"
+    },
+    {
+      "id": "e4-n-o",
+      "from": "n",
+      "to": "o",
+      "label": "Kopia 上传"
+    },
+    {
+      "id": "e5-api-o",
+      "from": "api",
+      "to": "o",
+      "label": "tar 清单",
+      "variant": "dashed"
+    },
+    {
+      "id": "e6-vsc-pvc",
+      "from": "vsc",
+      "to": "pvc",
+      "label": "dataSource 重建"
+    }
+  ],
+  "mainPath": [
+    "s",
+    "vsc",
+    "pvc"
+  ]
+}

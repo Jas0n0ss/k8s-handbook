@@ -102,17 +102,7 @@ OpenTelemetry（OTel）是 CNCF 的可观测性标准，取代了早年的 OpenT
 
 Collector 内部是一条条 pipeline：**receivers → processors → exporters**。
 
-```mermaid
-flowchart LR
-  subgraph 节点
-    A1[应用 Pod] --> AG[Collector agent<br/>DaemonSet]
-    A2[应用 Pod] --> AG
-  end
-  AG --> GW[Collector gateway<br/>Deployment]
-  A3[应用 Pod] --> GW
-  GW -->|全量| T[(Tempo)]
-  GW -->|采样后| J[(Jaeger)]
-```
+<ArchifyDiagram name="platform-tracing-m1" title="Collector 的 agent 与 gateway 形态" />
 
 | 形态 | 部署方式 | 适合做的事 |
 | --- | --- | --- |

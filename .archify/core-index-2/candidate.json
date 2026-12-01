@@ -1,0 +1,123 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "控制平面与节点的通信关系",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/core-index-2.html"
+  },
+  "lanes": [
+    {
+      "id": "client",
+      "label": "客户端"
+    },
+    {
+      "id": "cp",
+      "label": "控制平面"
+    },
+    {
+      "id": "node",
+      "label": "节点"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "u",
+      "lane": "client",
+      "col": 0,
+      "type": "external",
+      "label": "kubectl",
+      "sublabel": "API 客户端"
+    },
+    {
+      "id": "api",
+      "lane": "cp",
+      "col": 1,
+      "type": "security",
+      "label": "kube-apiserver"
+    },
+    {
+      "id": "etcd",
+      "lane": "cp",
+      "col": 0,
+      "type": "database",
+      "label": "etcd"
+    },
+    {
+      "id": "sch",
+      "lane": "cp",
+      "col": 2,
+      "type": "backend",
+      "label": "kube-scheduler"
+    },
+    {
+      "id": "cm",
+      "lane": "cp",
+      "col": 3,
+      "type": "backend",
+      "label": "controller-manager"
+    },
+    {
+      "id": "k1",
+      "lane": "node",
+      "col": 2,
+      "type": "backend",
+      "label": "kubelet",
+      "sublabel": "node-01"
+    },
+    {
+      "id": "k2",
+      "lane": "node",
+      "col": 3,
+      "type": "backend",
+      "label": "kubelet",
+      "sublabel": "node-02"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-u-api",
+      "from": "u",
+      "to": "api",
+      "label": "REST"
+    },
+    {
+      "id": "e2-api-etcd",
+      "from": "api",
+      "to": "etcd",
+      "label": "读写"
+    },
+    {
+      "id": "e3-sch-api",
+      "from": "sch",
+      "to": "api",
+      "label": "绑定 Pod",
+      "role": "return"
+    },
+    {
+      "id": "e4-cm-api",
+      "from": "cm",
+      "to": "api",
+      "label": "watch / 更新",
+      "role": "return"
+    },
+    {
+      "id": "e5-api-k1",
+      "from": "api",
+      "to": "k1",
+      "label": "watch"
+    },
+    {
+      "id": "e6-api-k2",
+      "from": "api",
+      "to": "k2",
+      "label": "watch"
+    }
+  ],
+  "mainPath": [
+    "u",
+    "api",
+    "k1"
+  ]
+}

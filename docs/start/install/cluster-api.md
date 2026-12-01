@@ -6,25 +6,28 @@
 
 Cluster API（CAPI）把「集群」本身变成 Kubernetes 资源：在一个**管理集群**里写 `Cluster`、`KubeadmControlPlane`、`MachineDeployment` 等对象，控制器负责在云平台、虚拟化平台或裸金属上创建机器并组成**工作负载集群**。扩容就是改副本数，升级就是改版本号。
 
-```mermaid
-flowchart LR
-    subgraph MGMT[管理集群]
-        CAPI[CAPI 核心控制器]
-        CP[KubeadmControlPlane 控制器]
-        INFRA[Infrastructure Provider<br/>Docker / vSphere / AWS / Proxmox ...]
-    end
-    YAML[Cluster / MachineDeployment YAML] --> MGMT
-    MGMT -->|创建机器并引导| W1[工作负载集群 A]
-    MGMT -->|创建机器并引导| W2[工作负载集群 B]
-```
+<ArchifyDiagram name="start-install-cluster-api-m1" title="Cluster API：用一个管理集群创建多个集群" />
 
 | 文件 | 说明 |
 | --- | --- |
 | `kind-capd.yaml` | 本地管理集群（kind），挂载 Docker socket |
 
+<ArchifyDiagram name="start-install-cluster-api-m2" title="Cluster API 本地实验流程" />
+
+## 前置条件
+
+| 项 | 要求 |
+| --- | --- |
+| 控制机 | 能运行 Docker；kind、kubectl、clusterctl 已安装 |
+| 资源 | 管理集群 + 工作负载集群都是容器，至少留 4C/8G |
+| 镜像 | 本地或镜像仓库里有对应版本的 `kindest/node` 镜像 |
+| 版本 | `clusterctl` 与 provider 版本匹配；本文按 v1.37.0 演示 |
+
 ## 本地实验：Docker provider（CAPD）
 
-CAPD 用 Docker 容器模拟机器，只用于学习和测试。需要 Docker、kind、kubectl、clusterctl。
+CAPD 用 Docker 容器模拟机器，只用于学习和测试。
+
+### 1. 创建管理集群
 
 ```bash
 brew install kind clusterctl
@@ -34,6 +37,10 @@ brew install kind clusterctl
 kind create cluster --config kind-capd.yaml
 ```
 
+预期输出最后一行是 `Set kubectl context to "kind-capi-mgmt"`。
+
+### 2. 安装 Docker provider
+
 ```bash
 export CLUSTER_TOPOLOGY=true
 ```
@@ -42,7 +49,15 @@ export CLUSTER_TOPOLOGY=true
 clusterctl init --infrastructure docker
 ```
 
-生成并创建一个 1 控制面 + 1 工作节点的集群（版本需要有对应的 `kindest/node` 镜像）：
+这一步会安装 CAPI 核心控制器、kubeadm bootstrap/control-plane provider 和 Docker infrastructure provider。等所有 Pod 就绪：
+
+```bash
+kubectl get pod -A | grep -E 'capi|capd'
+```
+
+预期 `capi-controller-manager`、`capi-kubeadm-*`、`capd-controller-manager` 全部 Running（它们分布在不同命名空间）。
+
+### 3. 生成并创建工作负载集群
 
 ```bash
 clusterctl generate cluster capi-demo --flavor development --kubernetes-version v1.37.0 --control-plane-machine-count=1 --worker-machine-count=1 > capi-demo.yaml
@@ -52,19 +67,43 @@ clusterctl generate cluster capi-demo --flavor development --kubernetes-version 
 kubectl apply -f capi-demo.yaml
 ```
 
-```bash
-clusterctl describe cluster capi-demo
-```
+预期创建出 `Cluster`、`KubeadmControlPlane`、`MachineDeployment`、`DockerMachineTemplate` 等对象。
+
+### 4. 取 kubeconfig 并装 CNI
 
 ```bash
 clusterctl get kubeconfig capi-demo > capi-demo.kubeconfig
 ```
 
-工作负载集群没有 CNI 时节点为 `NotReady`，安装一个即可：
-
 ```bash
 helm --kubeconfig capi-demo.kubeconfig install cilium cilium/cilium -n kube-system
 ```
+
+工作负载集群没有 CNI 时节点会一直 `NotReady`，这是正常现象，装完 CNI 就好。
+
+### 5. 验收
+
+```bash
+clusterctl describe cluster capi-demo
+```
+
+预期所有 `Machine` 的 `Ready` 为 `True`，`Cluster` 状态为 `Provisioned`。
+
+```bash
+kubectl --kubeconfig capi-demo.kubeconfig get nodes
+```
+
+预期 1 个控制面 + 1 个工作节点，全部 `Ready`。
+
+## 常见问题
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `kind create cluster` 报 Docker 连接失败 | Docker 没启动，或 socket 没挂载 | 确认 Docker Desktop/daemon 运行，`kind-capd.yaml` 已挂载 `/var/run/docker.sock` |
+| 机器一直 `Provisioning` | 拉不到 `kindest/node` 镜像 | 预拉对应版本镜像，或换成本地已有版本 |
+| 工作负载集群节点 `NotReady` | 没装 CNI | 用 `capi-demo.kubeconfig` 安装 Cilium |
+| `clusterctl describe` 报权限错误 | kubeconfig 指错集群 | `kubectl config current-context` 确认是 `kind-capi-mgmt` |
+| 删除后资源残留 | 只删了工作负载集群 | 按顺序删 `Cluster`，再 `kind delete cluster --name capi-mgmt` |
 
 ## 体验声明式运维
 

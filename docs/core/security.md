@@ -21,7 +21,7 @@ prereq: "架构与对象模型、网络"
 
 ## 四层模型
 
-![架构图](../_images/diagrams/core-security-1.svg)
+<ArchifyDiagram name="core-security-1" title="API 请求的三道关卡" />
 
 > 图：API Server 的请求处理链。任何一层拒绝，请求都不会落库。
 

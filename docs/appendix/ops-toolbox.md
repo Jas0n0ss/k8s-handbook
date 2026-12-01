@@ -2,32 +2,7 @@
 
 Kubernetes 本身只是编排层。真正把一个集群用起来，需要下面这些上下游技术。每一项列出它在整体中的位置、需要掌握到什么程度，以及在本仓库里的对应内容。
 
-```mermaid
-flowchart TB
-    subgraph Dev[开发与交付]
-        Git[Git] --> CI[CI 构建<br/>BuildKit / Kaniko]
-        CI --> Reg[镜像仓库<br/>Harbor]
-        Git --> GitOps[GitOps<br/>Argo CD]
-    end
-    subgraph K8s[Kubernetes 集群]
-        GitOps --> API[API Server]
-        API --> ETCD[(etcd)]
-        API --> Kubelet[kubelet]
-        Kubelet --> CRI[containerd / CRI]
-        Kubelet --> CNI[CNI 网络]
-        Kubelet --> CSI[CSI 存储]
-    end
-    subgraph Ops[运维与安全]
-        Obs[Prometheus / Loki / Grafana]
-        Sec[Kyverno / Trivy / RBAC]
-        Bak[Velero / etcd 快照]
-    end
-    IaC[基础设施即代码<br/>Terraform / Ansible] --> K8s
-    Reg --> CRI
-    K8s --> Obs
-    K8s --> Sec
-    K8s --> Bak
-```
+<ArchifyDiagram name="appendix-ops-toolbox-m1" title="运维工具全景" />
 
 ## Linux 与网络基础
 

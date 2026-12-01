@@ -48,7 +48,7 @@ Headlamp chart 默认 `clusterRoleBinding.create: true`，给它自己的 SA 绑
 
 Kuboard 的风险在另一处：它有自己的账号体系（默认 `admin/Kuboard123`），导入集群时如果给了 `cluster-admin` 的 kubeconfig，那么任何能登录 Kuboard 的人都等于集群管理员。
 
-![架构图](../_images/diagrams/delivery-dashboards-1.svg)
+<ArchifyDiagram name="delivery-dashboards-1" title="集群面板：身份决定权限" />
 
 > 图：浏览器经 Traefik 进入面板，面板再带着某个身份访问 API Server；真正决定能做什么的是那个身份上的 RBAC。
 

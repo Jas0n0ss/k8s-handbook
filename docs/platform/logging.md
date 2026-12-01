@@ -36,7 +36,7 @@ prereq: "Pod 与 Service、Helm 基础"
 
 Loki 只索引标签，不索引正文。`{namespace="default", pod="demoapp-xxx"}` 能快速定位 chunk，但 `|= "OutOfMemory"` 是在 chunk 内逐行扫描。这让存储成本远低于 ELK，代价是全文检索和大范围模糊查询更慢。
 
-![架构图](../_images/diagrams/platform-logging-1.svg)
+<ArchifyDiagram name="platform-logging-1" title="Loki 日志链路" />
 
 > 图：采集器写入经 distributor 到 ingester，ingester flush 到对象存储；querier 同时读 ingester 和对象存储。（图中的 Promtail、MinIO 在实验中分别换成了 Alloy 和 SeaweedFS。）
 

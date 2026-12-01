@@ -92,7 +92,7 @@ pod-demo   1/1     Running   0          12s   10.244.1.15   k8s-node01
 
 重启策略作用于 Pod 内的容器，不是 Pod 本身。Deployment 的 Pod 被删除后由 ReplicaSet 重建，这是另一层机制。
 
-![架构图](../_images/diagrams/core-pod-1.svg)
+<ArchifyDiagram name="core-pod-1" title="Pod 生命周期" />
 
 > 图：Pod 阶段与容器重启的关系。`CrashLoopBackOff` 不是 Pod 阶段，而是容器 Waiting 的一种原因。
 

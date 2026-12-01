@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "控制循环：期望状态与实际状态",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/core-index-1.html"
+  },
+  "lanes": [
+    {
+      "id": "state",
+      "label": "状态"
+    },
+    {
+      "id": "ctrl",
+      "label": "控制器"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "spec",
+      "lane": "state",
+      "col": 0,
+      "type": "frontend",
+      "label": "期望状态",
+      "sublabel": "spec"
+    },
+    {
+      "id": "status",
+      "lane": "state",
+      "col": 3,
+      "type": "database",
+      "label": "实际状态",
+      "sublabel": "status"
+    },
+    {
+      "id": "cmp",
+      "lane": "ctrl",
+      "col": 1,
+      "type": "security",
+      "label": "比较",
+      "sublabel": "watch 变化"
+    },
+    {
+      "id": "noop",
+      "lane": "ctrl",
+      "col": 2,
+      "type": "external",
+      "label": "什么都不做"
+    },
+    {
+      "id": "act",
+      "lane": "ctrl",
+      "col": 2,
+      "type": "backend",
+      "label": "采取行动",
+      "sublabel": "创建 / 删除 / 更新",
+      "yOffset": 80
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-spec-cmp",
+      "from": "spec",
+      "to": "cmp"
+    },
+    {
+      "id": "e2-status-cmp",
+      "from": "status",
+      "to": "cmp",
+      "role": "return"
+    },
+    {
+      "id": "e3-cmp-noop",
+      "from": "cmp",
+      "to": "noop",
+      "label": "一致"
+    },
+    {
+      "id": "e4-cmp-act",
+      "from": "cmp",
+      "to": "act",
+      "label": "不一致",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5-act-status",
+      "from": "act",
+      "to": "status",
+      "label": "改变现实"
+    }
+  ],
+  "mainPath": [
+    "spec",
+    "cmp",
+    "act",
+    "status"
+  ]
+}

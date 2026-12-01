@@ -1,0 +1,171 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Kubernetes 组件关系",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/start-foundation-1.html"
+  },
+  "lanes": [
+    {
+      "id": "cp",
+      "label": "控制平面"
+    },
+    {
+      "id": "node",
+      "label": "工作节点"
+    },
+    {
+      "id": "plug",
+      "label": "插件接口"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sch",
+      "lane": "cp",
+      "col": 0,
+      "type": "backend",
+      "label": "kube-scheduler",
+      "sublabel": "选节点"
+    },
+    {
+      "id": "cm",
+      "lane": "cp",
+      "col": 1,
+      "type": "backend",
+      "label": "controller-manager",
+      "sublabel": "调谐循环"
+    },
+    {
+      "id": "api",
+      "lane": "cp",
+      "col": 2,
+      "type": "security",
+      "label": "kube-apiserver",
+      "sublabel": "唯一入口"
+    },
+    {
+      "id": "etcd",
+      "lane": "cp",
+      "col": 3,
+      "type": "database",
+      "label": "etcd",
+      "sublabel": "集群状态"
+    },
+    {
+      "id": "kl",
+      "lane": "node",
+      "col": 2,
+      "type": "backend",
+      "label": "kubelet",
+      "sublabel": "管理 Pod"
+    },
+    {
+      "id": "cr",
+      "lane": "node",
+      "col": 3,
+      "type": "backend",
+      "label": "containerd",
+      "sublabel": "CRI 实现"
+    },
+    {
+      "id": "rc",
+      "lane": "node",
+      "col": 4,
+      "type": "backend",
+      "label": "runc",
+      "sublabel": "OCI 运行时"
+    },
+    {
+      "id": "kp",
+      "lane": "node",
+      "col": 1,
+      "type": "messagebus",
+      "label": "kube-proxy",
+      "sublabel": "Service 规则"
+    },
+    {
+      "id": "cni",
+      "lane": "plug",
+      "col": 1,
+      "type": "cloud",
+      "label": "CNI 插件",
+      "sublabel": "分配 Pod IP"
+    },
+    {
+      "id": "csi",
+      "lane": "plug",
+      "col": 3,
+      "type": "database",
+      "label": "CSI 驱动",
+      "sublabel": "挂载卷"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-sch-api",
+      "from": "sch",
+      "to": "api",
+      "label": "绑定 Pod"
+    },
+    {
+      "id": "e2-cm-api",
+      "from": "cm",
+      "to": "api",
+      "label": "watch / 写 status"
+    },
+    {
+      "id": "e3-api-etcd",
+      "from": "api",
+      "to": "etcd",
+      "label": "读写"
+    },
+    {
+      "id": "e4-api-kl",
+      "from": "api",
+      "to": "kl",
+      "label": "下发 PodSpec",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5-kl-cr",
+      "from": "kl",
+      "to": "cr",
+      "label": "CRI"
+    },
+    {
+      "id": "e6-cr-rc",
+      "from": "cr",
+      "to": "rc",
+      "label": "OCI"
+    },
+    {
+      "id": "e7-cni-kl",
+      "from": "cni",
+      "to": "kl",
+      "label": "Pod 网络",
+      "variant": "dashed"
+    },
+    {
+      "id": "e8-csi-cr",
+      "from": "csi",
+      "to": "cr",
+      "label": "卷",
+      "variant": "dashed"
+    },
+    {
+      "id": "e9-kp-kl",
+      "from": "kp",
+      "to": "kl",
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "api",
+    "kl",
+    "cr",
+    "rc"
+  ]
+}

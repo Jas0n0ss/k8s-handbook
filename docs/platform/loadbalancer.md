@@ -27,7 +27,7 @@ MetalLB 与 OpenELB 监听 `LoadBalancer` Service，从地址池分配 IP，再�
 | MetalLB BGP | L4，ECMP 多节点 | 支持 BGP 的交换机 | 需要网络团队配合 |
 | ingress-nginx | L7，域名/路径/TLS | 一个 LoadBalancer 或 NodePort | 配置错误表现为 404/503 |
 
-![架构图](../_images/diagrams/platform-loadbalancer-1.svg)
+<ArchifyDiagram name="platform-loadbalancer-1" title="裸金属 LoadBalancer 的请求路径" />
 
 > 图：南北向流量在四层与七层各经过一次转发，MetalLB 把包送到节点，Ingress 选后端。
 

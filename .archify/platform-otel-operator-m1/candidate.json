@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Operator 自动注入的过程",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-otel-operator-m1.html"
+  },
+  "participants": [
+    {
+      "id": "u",
+      "type": "external",
+      "label": "Deployment 控制器"
+    },
+    {
+      "id": "api",
+      "type": "security",
+      "label": "API Server"
+    },
+    {
+      "id": "w",
+      "type": "backend",
+      "label": "Operator webhook"
+    },
+    {
+      "id": "k",
+      "type": "cloud",
+      "label": "kubelet"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "u",
+      "to": "api",
+      "y": 170,
+      "label": "创建 Pod（带 inject-python 注解）",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m2",
+      "from": "api",
+      "to": "w",
+      "y": 204,
+      "label": "AdmissionReview（mutating）",
+      "variant": "default",
+      "note": "查找同 namespace 的 Instrumentation"
+    },
+    {
+      "id": "m3",
+      "from": "w",
+      "to": "api",
+      "y": 262,
+      "label": "JSONPatch：init 容器 + emptyDir + OTEL_* 变量",
+      "variant": "return"
+    },
+    {
+      "id": "m4",
+      "from": "api",
+      "to": "k",
+      "y": 296,
+      "label": "调度修改后的 Pod"
+    },
+    {
+      "id": "m5",
+      "from": "k",
+      "to": "api",
+      "y": 330,
+      "label": "Pod Running",
+      "variant": "return",
+      "note": "init 容器拷贝埋点库；应用以 PYTHONPATH 加载"
+    }
+  ]
+}

@@ -46,22 +46,7 @@ v1.37 集群里 API Server 与 kubelet 的 tracing 都是 GA 功能，不需要�
 
 ### 两条典型链路
 
-```mermaid
-flowchart LR
-  subgraph cp[控制面节点]
-    API[kube-apiserver] -->|gRPC + 上下文| ETCD[(etcd)]
-    API --> WH[准入 webhook]
-  end
-  subgraph wk[工作节点]
-    KL[kubelet] -->|CRI gRPC + 上下文| CTD[containerd]
-  end
-  API -.->|OTLP 127.0.0.1:4317| A1[agent]
-  ETCD -.-> A1
-  KL -.->|OTLP 127.0.0.1:4317| A2[agent]
-  CTD -.->|OTLP 127.0.0.1:4318| A2
-  A1 --> J[(Jaeger / Tempo)]
-  A2 --> J
-```
+<ArchifyDiagram name="platform-k8s-tracing-m1" title="Kubernetes 组件的两条链路" />
 
 1. **API 请求链**：API Server 为每个请求创建 SERVER span，内部的认证、授权、准入、存储操作是子 span；调用 etcd 时把 `traceparent` 放进 gRPC metadata，etcd 据此创建子 span。调用准入 webhook 时同样传递上下文，如果 webhook 本身也埋了点（比如 Kyverno），链路会一直延伸到 webhook 内部。
 2. **Pod 启动链**：kubelet 处理 Pod 同步时创建 span，每次调用 CRI（`RunPodSandbox`、`PullImage`、`CreateContainer`、`StartContainer`）都是子 span，上下文随 gRPC 传给 containerd，containerd 在服务端继续展开。

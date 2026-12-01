@@ -10,6 +10,18 @@ k3s 把控制面组件合并为一个不到 100MB 的二进制，512MB 内存的
 | --- | --- |
 | `config-server.yaml` | 控制面配置：embedded etcd、关闭自带 Traefik/ServiceLB、网段、快照 |
 
+<ArchifyDiagram name="start-install-k3s-m1" title="k3s 高可用部署流程" />
+
+## 前置条件
+
+| 项 | 要求 |
+| --- | --- |
+| 节点 | 3 控制面 + N 工作节点；控制面 2C/2G 起即可 |
+| 系统 | 支持 systemd 的 Linux；ARM（树莓派）也可 |
+| 网络 | 节点互通；放行 6443、8472（VXLAN）、10250 |
+| 时间 | 所有节点时间同步，主机名唯一 |
+| 注册地址 | 实验可先用 cp-1 的 IP，生产用 VIP 或负载均衡 |
+
 ## 单节点（最快体验）
 
 ```bash
@@ -20,27 +32,109 @@ curl -sfL https://get.k3s.io | sh -
 sudo k3s kubectl get nodes
 ```
 
+预期输出一行 `Ready`，版本形如 `v1.37.x+k3s1`。这条命令会把 k3s 装成 systemd 服务，适合先在笔记本或树莓派上体验。
+
 ## 高可用：3 台控制面（embedded etcd）
 
-VIP `192.168.2.100` 可以先用第一台的 IP 代替，之后再用 kube-vip 提供。
+VIP `192.168.2.100` 可以先用第一台的 IP 代替，之后再用 kube-vip 提供。用第一台 IP 时，记得把下面配置里的 `192.168.2.100` 一起替换掉。
 
-1. 第一台控制面：
+### 1. 第一台控制面（cp-1）
 
 ```bash
 sudo mkdir -p /etc/rancher/k3s && sudo cp config-server.yaml /etc/rancher/k3s/config.yaml
 ```
 
+`config-server.yaml` 里保留 `cluster-init: true`（表示第一台初始化 embedded etcd），并确认 token 和网段：
+
+```yaml
+cluster-init: true
+token: ChangeMe-k3s-cluster-token
+tls-san:
+  - 192.168.2.100
+cluster-cidr: 10.244.0.0/16
+service-cidr: 10.96.0.0/12
+```
+
+安装：
+
 ```bash
 curl -sfL https://get.k3s.io | sh -s - server
 ```
 
-2. 第 2、3 台：编辑 `config.yaml`，删除 `cluster-init: true`，取消 `server:` 的注释，然后执行同样的安装命令。
+```bash
+sudo systemctl status k3s --no-pager
+```
 
-3. 工作节点：
+服务为 `active (running)` 即启动成功。第一台的 token 在：
+
+```bash
+sudo cat /var/lib/rancher/k3s/server/node-token
+```
+
+### 2. 第 2、3 台控制面
+
+复制同一份配置，做两处修改：
+
+- 删除 `cluster-init: true`
+- 取消 `server:` 的注释，指向固定注册地址
+
+```yaml
+server: https://192.168.2.100:6443
+token: ChangeMe-k3s-cluster-token
+```
+
+然后执行同样的安装命令：
+
+```bash
+curl -sfL https://get.k3s.io | sh -s - server
+```
+
+### 3. 工作节点
 
 ```bash
 curl -sfL https://get.k3s.io | K3S_URL=https://192.168.2.100:6443 K3S_TOKEN=ChangeMe-k3s-cluster-token sh -
 ```
+
+`K3S_TOKEN` 必须和前面 `config.yaml` 里的 `token` 一致，否则节点会反复注册失败。
+
+### 4. 验收
+
+在任意控制面节点把 kubeconfig 放到默认位置：
+
+```bash
+sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config && sudo chown $(id -u):$(id -g) ~/.kube/config
+```
+
+```bash
+kubectl get nodes -o wide
+```
+
+预期 5 台节点全部 `Ready`：
+
+```text
+NAME       STATUS   ROLES                  AGE   VERSION
+cp-1       Ready    control-plane,master   9m    v1.37.x+k3s1
+cp-2       Ready    control-plane,master   7m    v1.37.x+k3s1
+cp-3       Ready    control-plane,master   7m    v1.37.x+k3s1
+worker-1   Ready    <none>                 5m    v1.37.x+k3s1
+worker-2   Ready    <none>                 5m    v1.37.x+k3s1
+```
+
+```bash
+kubectl get pod -A
+```
+
+预期 `coredns`、`local-path-provisioner`、`metrics-server` 等 Running；因为配置里关闭了 Traefik 和 ServiceLB，不会看到这两个组件。
+
+## 常见问题
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `systemctl status k3s` 失败 | 端口被占用或配置写错 | `journalctl -u k3s -n 100` 看第一条错误 |
+| 第 2 台起不来 | 忘了删 `cluster-init`，或 `server:` 没填 | 改成加入模式后重启 `k3s` |
+| 工作节点一直注册失败 | `K3S_TOKEN` 不一致 | 用 `/var/lib/rancher/k3s/server/node-token` 的内容重试 |
+| 节点 `NotReady` | CNI 初始化失败 | `journalctl -u k3s` 搜 `cni`，确认 8472 端口未被防火墙拦截 |
+| `kubectl` 连的是 127.0.0.1 | kubeconfig 没改 server | 把 `server:` 改成 VIP 或控制面地址 |
 
 ## 使用
 

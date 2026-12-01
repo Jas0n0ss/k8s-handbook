@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "407bf7ff-5fc4-4c73-9e21-9f45c1775011",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/Users/hubo/Desktop/github/k8s-handbook/.archify/start-install-talos-m1/candidate.json",
+  "output": "/Users/hubo/Desktop/github/k8s-handbook/docs/public/diagrams/start-install-talos-m1.html",
+  "specification": {
+    "sha256": "716c0f68533e5ff7e9e237fa1144cc3e95b08b0adf85f9b9492b4dab8a958d65",
+    "bytes": 1896
+  },
+  "artifact": {
+    "sha256": "ce1c93ee75ce915d856a4c3ce4dae73a58db678e98d91d3c82a21d32684f2caa",
+    "bytes": 932480
+  }
+}

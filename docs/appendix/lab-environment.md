@@ -8,23 +8,7 @@
 
 ## 一、推荐部署顺序
 
-```mermaid
-flowchart LR
-    A[CNI] --> B[MetalLB]
-    B --> C[Traefik<br/>+ Gateway API]
-    C --> D[cert-manager]
-    A --> E[存储<br/>local-path / NFS / Longhorn]
-    E --> S[备份<br/>Velero + SeaweedFS]
-    D --> F[Rancher]
-    D --> G[Harbor]
-    E --> G
-    E --> H[Prometheus + Grafana]
-    H --> L[Loki + Alloy]
-    C --> GO[Argo CD]
-    GO --> K[Kyverno 策略]
-    G --> T[Trivy Operator]
-    GO --> I[业务应用]
-```
+<ArchifyDiagram name="appendix-lab-environment-m1" title="实验环境组件依赖" />
 
 | 步骤 | 组件 | 目录 | 关键产出 |
 | :-: | --- | --- | --- |

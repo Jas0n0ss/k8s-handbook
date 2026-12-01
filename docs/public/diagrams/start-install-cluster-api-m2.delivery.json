@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "237177cb-9b62-465b-bfa7-5264c3541df4",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/Users/hubo/Desktop/github/k8s-handbook/.archify/start-install-cluster-api-m2/candidate.json",
+  "output": "/Users/hubo/Desktop/github/k8s-handbook/docs/public/diagrams/start-install-cluster-api-m2.html",
+  "specification": {
+    "sha256": "29d6a2efba0511ab3bde1eec357e25e1959d61f64580a147c943b70ca6865575",
+    "bytes": 1898
+  },
+  "artifact": {
+    "sha256": "03868e1b6c498d46e316cdeb124ca9faa4d602b890648b07d16ba0784d7442f1",
+    "bytes": 932375
+  }
+}

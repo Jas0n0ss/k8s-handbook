@@ -84,7 +84,7 @@ pod/speaker-xxxxx condition met
 | 带文件名的代码块 | ` ```yaml [metallb.yml] ` |
 | 提示 / 注意 / 警告 | `::: tip`、`::: warning`、`::: danger`，以 `:::` 结束 |
 | 可折叠的长文件 | `::: details 文件名` |
-| 图表 | 预渲染 SVG：`![架构图](../_images/diagrams/xxx.svg)`；新图可直接写 ` ```mermaid `，客户端渲染 |
+| 图表 | 用 archify 生成交互图：在 `.archify/specs.py` 里加一条描述，`python3 .archify/specs.py <name> && bash .archify/run.sh <name>` 生成 `docs/public/diagrams/<name>.html`，文中写 `<ArchifyDiagram name="<name>" title="..." />`；草稿阶段也可先写 ` ```mermaid ` |
 | 站内链接 | 相对路径不带扩展名，如 `../core/pod`；或从站点根开始，如 `/core/pod` |
 | 仓库文件链接 | 指向 GitHub：`https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/...` |
 

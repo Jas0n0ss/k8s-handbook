@@ -8,6 +8,7 @@
 | --- | --- | --- | --- | --- | --- |
 | [kubeadm](/start/install/kubeadm) | 官方引导工具，逐台执行命令 | 手动（kube-vip / 外部 LB） | 任意 Linux | 理解每个组件；其他工具的底层 | 完整 HA 步骤 + 脚本 |
 | [Kubespray](/start/install/kubespray) | Ansible playbook 批量部署 | 内置 | 主流发行版 | 已有虚拟机或物理机、熟悉 Ansible 的团队 | inventory + 变量示例 |
+| [kubeasz](/start/install/kubeasz) | Ansible + 二进制，`ezdown` / `ezctl` 一键部署 | 内置（kube-lb，可选 ex_lb） | 主流发行版 | 国内网络、想要中文文档和离线安装 | 完整步骤 + inventory |
 | [RKE2](/start/install/rke2) | 单二进制 + systemd，安全加固默认开启 | 内置（需固定注册地址） | 主流发行版 | 合规要求（CIS、FIPS）、与 Rancher 配合 | 配置文件 + HA 步骤 |
 | [k3s](/start/install/k3s) | 单二进制，极轻量 | 内置 embedded etcd | 主流发行版、ARM | 边缘、树莓派、家用小主机 | 配置文件 + HA 步骤 |
 | [Talos Linux](/start/install/talos) | 专为 K8s 设计的不可变 OS，只能通过 API 管理 | 内置 VIP | 自带 OS | 追求不可变基础设施、少运维 | 配置生成 + VIP |
@@ -15,23 +16,17 @@
 | KubeKey | KubeSphere 出品的一键部署 | 内置 | 主流发行版 | 国内网络环境、配合 KubeSphere | 见下文 |
 | Sealos | 以镜像方式打包整个集群 | 内置 | 主流发行版 | 存量离线环境（集群镜像停在 v1.33） | 见下文 |
 
+各工具当前对应的 Kubernetes 版本不同：Kubespray v2.32 和 kubeasz 3.7.0 对应 1.36，RKE2、k3s、Talos 已支持 1.37。跟着各页的版本说明走，不要混用。
+
 学习用的单机集群（kind、minikube、k3d）见 [K8s 周边大全](/appendix/ecosystem#4-本地--轻量集群)。
 
 ## 怎么选
 
-```mermaid
-flowchart TD
-    Q1{目的?} -->|学习原理| KA[kubeadm]
-    Q1 -->|长期运行| Q2{机器类型?}
-    Q2 -->|树莓派/边缘/资源很少| K3[k3s]
-    Q2 -->|普通服务器/虚拟机| Q3{运维偏好?}
-    Q3 -->|Ansible、可定制| KS[Kubespray]
-    Q3 -->|开箱加固、配合 Rancher| R2[RKE2]
-    Q3 -->|不想管操作系统| TA[Talos]
-    Q1 -->|批量交付很多集群| CA[Cluster API]
-```
+<ArchifyDiagram name="start-install-index-m1" title="选择部署工具" />
 
-建议的学习顺序：先用 kubeadm 手动搭一次（理解证书、etcd、静态 Pod、kubelet 的关系），再用 Kubespray 或 RKE2 做日常环境。
+建议的学习顺序：先用 kubeadm 手动搭一次（理解证书、etcd、静态 Pod、kubelet 的关系），再用 kubeasz、Kubespray 或 RKE2 做日常环境。
+
+如果主要障碍是网络：kubeasz 自带国内镜像和离线包，最省事；Kubespray 需要节点能访问 `registry.k8s.io` 和 `quay.io`，或者自己准备镜像仓库。
 
 ## 生产环境检查清单
 
@@ -82,3 +77,5 @@ Sealos：曾以「把整个集群打成镜像」的方式流行（`sealos run la
 | MetalLB 地址池 | `192.168.2.210`–`192.168.2.250` |
 | Pod CIDR | `10.244.0.0/16` |
 | Service CIDR | `10.96.0.0/12` |
+
+表中的 VIP `192.168.2.100` 主要给 kubeadm、RKE2、k3s、Talos 使用；kubeasz 默认用节点上的 kube-lb，不需要提前创建 VIP。

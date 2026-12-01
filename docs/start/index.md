@@ -31,7 +31,7 @@ prereq: "Linux 基础、网络基础"
 
 ## 五个阶段
 
-![架构图](../_images/diagrams/start-index-1.svg)
+<ArchifyDiagram name="start-index-1" title="学习路线：五个阶段" />
 
 > 图：建议顺序。02 和 03 的部分章节可以穿插，但不要跳过 02 直接学平台组件。
 

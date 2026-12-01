@@ -1,0 +1,103 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Helm 的渲染、发布与回滚",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/delivery-helm-1.html"
+  },
+  "lanes": [
+    {
+      "id": "in",
+      "label": "输入"
+    },
+    {
+      "id": "helm",
+      "label": "Helm"
+    },
+    {
+      "id": "cluster",
+      "label": "集群"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "c",
+      "lane": "in",
+      "col": 0,
+      "type": "frontend",
+      "label": "Chart 模板"
+    },
+    {
+      "id": "v",
+      "lane": "in",
+      "col": 0,
+      "type": "frontend",
+      "label": "values",
+      "sublabel": "-f / --set",
+      "yOffset": 72
+    },
+    {
+      "id": "r",
+      "lane": "helm",
+      "col": 1,
+      "type": "backend",
+      "label": "helm template",
+      "sublabel": "渲染"
+    },
+    {
+      "id": "k",
+      "lane": "cluster",
+      "col": 2,
+      "type": "security",
+      "label": "kube-apiserver"
+    },
+    {
+      "id": "s",
+      "lane": "cluster",
+      "col": 3,
+      "type": "database",
+      "label": "Release Secret",
+      "sublabel": "v1 … vN"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-c-r",
+      "from": "c",
+      "to": "r"
+    },
+    {
+      "id": "e2-v-r",
+      "from": "v",
+      "to": "r"
+    },
+    {
+      "id": "e3-r-k",
+      "from": "r",
+      "to": "k",
+      "label": "apply"
+    },
+    {
+      "id": "e4-k-s",
+      "from": "k",
+      "to": "s",
+      "label": "记录版本"
+    },
+    {
+      "id": "e5-s-k",
+      "from": "s",
+      "to": "k",
+      "label": "helm rollback",
+      "variant": "dashed",
+      "role": "return"
+    }
+  ],
+  "mainPath": [
+    "c",
+    "r",
+    "k",
+    "s"
+  ]
+}

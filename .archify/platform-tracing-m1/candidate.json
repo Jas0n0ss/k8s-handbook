@@ -1,0 +1,123 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Collector 的 agent 与 gateway 形态",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-tracing-m1.html"
+  },
+  "lanes": [
+    {
+      "id": "node",
+      "label": "节点"
+    },
+    {
+      "id": "gw",
+      "label": "网关"
+    },
+    {
+      "id": "be",
+      "label": "后端"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "a1",
+      "lane": "node",
+      "col": 0,
+      "type": "frontend",
+      "label": "应用 Pod"
+    },
+    {
+      "id": "a2",
+      "lane": "node",
+      "col": 0,
+      "type": "frontend",
+      "label": "应用 Pod",
+      "yOffset": 72
+    },
+    {
+      "id": "ag",
+      "lane": "node",
+      "col": 1,
+      "type": "backend",
+      "label": "Collector agent",
+      "sublabel": "DaemonSet"
+    },
+    {
+      "id": "a3",
+      "lane": "gw",
+      "col": 1,
+      "type": "frontend",
+      "label": "应用 Pod",
+      "sublabel": "直连网关"
+    },
+    {
+      "id": "g",
+      "lane": "gw",
+      "col": 2,
+      "type": "security",
+      "label": "Collector gateway",
+      "sublabel": "采样 / 脱敏 / 路由"
+    },
+    {
+      "id": "t",
+      "lane": "be",
+      "col": 3,
+      "type": "database",
+      "label": "Tempo",
+      "sublabel": "全量"
+    },
+    {
+      "id": "j",
+      "lane": "be",
+      "col": 4,
+      "type": "database",
+      "label": "Jaeger",
+      "sublabel": "采样后"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-a1-ag",
+      "from": "a1",
+      "to": "ag",
+      "label": "OTLP"
+    },
+    {
+      "id": "e2-a2-ag",
+      "from": "a2",
+      "to": "ag"
+    },
+    {
+      "id": "e3-ag-g",
+      "from": "ag",
+      "to": "g"
+    },
+    {
+      "id": "e4-a3-g",
+      "from": "a3",
+      "to": "g",
+      "label": "OTLP"
+    },
+    {
+      "id": "e5-g-t",
+      "from": "g",
+      "to": "t",
+      "label": "全量"
+    },
+    {
+      "id": "e6-g-j",
+      "from": "g",
+      "to": "j",
+      "label": "采样后"
+    }
+  ],
+  "mainPath": [
+    "a1",
+    "ag",
+    "g",
+    "t"
+  ]
+}

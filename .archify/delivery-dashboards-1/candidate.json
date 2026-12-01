@@ -1,0 +1,130 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "集群面板：身份决定权限",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/delivery-dashboards-1.html"
+  },
+  "lanes": [
+    {
+      "id": "user",
+      "label": "浏览器"
+    },
+    {
+      "id": "panel",
+      "label": "面板"
+    },
+    {
+      "id": "k8s",
+      "label": "Kubernetes"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "b",
+      "lane": "user",
+      "col": 0,
+      "type": "external",
+      "label": "用户"
+    },
+    {
+      "id": "ing",
+      "lane": "user",
+      "col": 1,
+      "type": "frontend",
+      "label": "Traefik Ingress",
+      "sublabel": "*.home.arpa"
+    },
+    {
+      "id": "hl",
+      "lane": "panel",
+      "col": 2,
+      "type": "frontend",
+      "label": "Headlamp",
+      "sublabel": "登录 Token 的身份"
+    },
+    {
+      "id": "kb",
+      "lane": "panel",
+      "col": 2,
+      "type": "backend",
+      "label": "Kuboard",
+      "sublabel": "导入集群的身份",
+      "yOffset": 80
+    },
+    {
+      "id": "api",
+      "lane": "k8s",
+      "col": 3,
+      "type": "security",
+      "label": "kube-apiserver",
+      "sublabel": "RBAC"
+    },
+    {
+      "id": "v",
+      "lane": "k8s",
+      "col": 4,
+      "type": "database",
+      "label": "ClusterRole view",
+      "sublabel": "只读"
+    },
+    {
+      "id": "e",
+      "lane": "k8s",
+      "col": 5,
+      "type": "database",
+      "label": "RoleBinding edit",
+      "sublabel": "仅 dev"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-b-ing",
+      "from": "b",
+      "to": "ing"
+    },
+    {
+      "id": "e2-ing-hl",
+      "from": "ing",
+      "to": "hl"
+    },
+    {
+      "id": "e3-ing-kb",
+      "from": "ing",
+      "to": "kb"
+    },
+    {
+      "id": "e4-hl-api",
+      "from": "hl",
+      "to": "api",
+      "label": "Bearer Token"
+    },
+    {
+      "id": "e5-kb-api",
+      "from": "kb",
+      "to": "api",
+      "label": "长期 Token"
+    },
+    {
+      "id": "e6-api-v",
+      "from": "api",
+      "to": "v",
+      "label": "鉴权"
+    },
+    {
+      "id": "e7-api-e",
+      "from": "api",
+      "to": "e",
+      "label": "鉴权"
+    }
+  ],
+  "mainPath": [
+    "b",
+    "ing",
+    "hl",
+    "api",
+    "v"
+  ]
+}

@@ -32,7 +32,7 @@ prereq: "Deployment、Service、RBAC"
 
 控制面是一套「迷你 apiserver + etcd + 控制器」，通常跑在某个 host cluster 上，自己不运行业务 Pod，只保存资源模板和策略。
 
-![架构图](../_images/diagrams/platform-karmada-1.svg)
+<ArchifyDiagram name="platform-karmada-1" title="Karmada 多集群分发" />
 
 > 图：模板与策略进 karmada-apiserver，scheduler 决定落到哪些集群，Work 才是真正下发到成员集群的对象。
 

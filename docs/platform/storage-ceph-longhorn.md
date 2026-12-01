@@ -47,7 +47,7 @@ PV 里的关键字段对应关系是：`monitors` 指向 monitor 地址，`pool`
 
 Longhorn 把每个节点的本地磁盘切成副本，卷由「一个 engine + N 个 replica」组成，engine 通过 iSCSI 把块设备暴露给节点，kubelet 再把它挂进 Pod。
 
-![架构图](../_images/diagrams/platform-storage-ceph-longhorn-1.svg)
+<ArchifyDiagram name="platform-storage-ceph-longhorn-1" title="Longhorn 卷的组成" />
 
 > 图：PVC 触发 provisioner 建 Volume CR，manager 在节点上调度 engine 与 replica，engine 把块设备暴露给 Pod 所在节点。
 

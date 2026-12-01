@@ -11,13 +11,37 @@ Kubespray 是 Kubernetes SIG 维护的 Ansible playbook 集合，底层调用 ku
 | `inventory.ini` | 3 控制面 + 2 工作节点 |
 | `k8s-cluster-overrides.yml` | 覆盖默认变量：Cilium、网段、strictARP、Helm、metrics-server |
 
+<ArchifyDiagram name="start-install-kubespray-m1" title="Kubespray 部署流程" />
+
 ## 前置条件
 
-- 一台控制机（可以是你的笔记本），能用 SSH 密钥免密登录所有节点
-- 节点已安装 Python 3，时间同步，主机名唯一
-- 推荐使用官方容器镜像运行，避免本地 Ansible 版本不匹配
+| 项 | 要求 |
+| --- | --- |
+| 控制机 | 一台能装 Docker 的机器，可以是你的笔记本，也可以是 cp-1 |
+| SSH | 控制机能用密钥免密登录所有节点，且是 `root` 或带 sudo 的用户 |
+| 节点 | Python 3、时间同步、主机名唯一；每台 2C/4G 起 |
+| 网络 | 节点能访问 `registry.k8s.io`、`quay.io`，或已经准备好私有镜像仓库 |
+| 版本 | Kubespray v2.32 对应 Kubernetes 1.36；节点系统用 Ubuntu 22.04/24.04、Rocky 9 等 |
 
-## 部署
+推荐用官方容器镜像运行 Kubespray，这样不用在控制机上装一套特定版本的 Ansible。
+
+## 部署步骤
+
+### 1. 准备控制机
+
+安装 Docker 并生成 SSH 密钥（已有可跳过）：
+
+```bash
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
+```
+
+```bash
+for ip in 192.168.2.11 192.168.2.12 192.168.2.13 192.168.2.21 192.168.2.22; do
+  ssh-copy-id -i ~/.ssh/id_ed25519.pub root@$ip
+done
+```
+
+### 2. 下载 Kubespray 和 inventory
 
 ```bash
 git clone --depth 1 --branch v2.32.0 https://github.com/kubernetes-sigs/kubespray.git && cd kubespray
@@ -27,31 +51,80 @@ git clone --depth 1 --branch v2.32.0 https://github.com/kubernetes-sigs/kubespra
 cp -r inventory/sample inventory/homelab
 ```
 
-把本目录的 `inventory.ini` 复制到 `inventory/homelab/inventory.ini`，并把 `k8s-cluster-overrides.yml` 的内容合并进 `inventory/homelab/group_vars/k8s_cluster/k8s-cluster.yml` 和 `addons.yml`。
+把本目录的 `inventory.ini` 复制到 `inventory/homelab/inventory.ini`，再把 `k8s-cluster-overrides.yml` 的内容合并进 `inventory/homelab/group_vars/k8s_cluster/k8s-cluster.yml` 和 `addons.yml`。
 
-用官方镜像运行：
+### 3. 测试连通性
 
 ```bash
 docker run --rm -it --mount type=bind,source="$(pwd)"/inventory/homelab,dst=/inventory --mount type=bind,source="${HOME}"/.ssh/id_ed25519,dst=/root/.ssh/id_ed25519 quay.io/kubespray/kubespray:v2.32.0 bash
 ```
 
-在容器内：
+容器内先确认 Ansible 能连上所有节点：
 
 ```bash
 ansible -i /inventory/inventory.ini all -m ping
 ```
 
+预期每台都返回：
+
+```text
+192.168.2.11 | SUCCESS => {
+    "changed": false,
+    "ping": "pong"
+}
+```
+
+有一台失败就先修 SSH，不要继续。常见原因是密钥不对、`root` 登录被禁用或主机名解析不到。
+
+### 4. 执行安装
+
 ```bash
 ansible-playbook -i /inventory/inventory.ini --private-key /root/.ssh/id_ed25519 cluster.yml -b
 ```
 
-完成后在任意控制面节点：
+这一步会依次完成系统参数、containerd、etcd、控制面、工作节点、CNI 和插件，通常需要 10–20 分钟。结束时确认 `failed=0`：
+
+```text
+PLAY RECAP ****************************************************************
+192.168.2.11 : ok=312 changed=96 unreachable=0 failed=0 skipped=58 rescued=0 ignored=0
+```
+
+### 5. 验收
+
+在任意控制面节点：
 
 ```bash
 sudo kubectl get nodes -o wide
 ```
 
+预期 5 台节点全部 `Ready`：
+
+```text
+NAME       STATUS   ROLES           AGE   VERSION
+cp-1       Ready    control-plane   12m   v1.36.x
+cp-2       Ready    control-plane   11m   v1.36.x
+cp-3       Ready    control-plane   11m   v1.36.x
+worker-1   Ready    <none>          10m   v1.36.x
+worker-2   Ready    <none>          10m   v1.36.x
+```
+
+```bash
+sudo kubectl -n kube-system get pod
+```
+
+预期 `cilium`、`coredns`、`kube-apiserver`、`etcd` 等 Pod 全部 Running（overrides 里已经把 CNI 设为 Cilium）。
+
 kubeconfig 位于控制面节点的 `/etc/kubernetes/admin.conf`。设置 `kubeconfig_localhost: true` 后会同时复制到 `inventory/homelab/artifacts/admin.conf`。
+
+## 常见问题
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `ansible ping` 失败 | SSH 密钥或用户不对 | 确认 `ssh-copy-id` 的目标用户和 inventory 的 `ansible_user` 一致 |
+| 拉取镜像很慢或超时 | 节点访问不了 `registry.k8s.io` | 配置镜像加速或使用离线镜像包 |
+| 卡在 etcd 任务 | 节点时间不同步或网络不通 | 先修 chrony，再重跑 playbook |
+| 节点一直 `NotReady` | CNI 没装好 | 看 `kube-system` 里 calico/cilium Pod 的日志 |
+| 想重来一遍 | 上次安装残留 | 先跑 `reset.yml`，再重跑 `cluster.yml` |
 
 ## 日常运维
 

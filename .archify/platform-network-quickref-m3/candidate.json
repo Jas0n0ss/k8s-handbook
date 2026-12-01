@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Cilium：eBPF 数据面",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-network-quickref-m3.html"
+  },
+  "lanes": [
+    {
+      "id": "node",
+      "label": "节点（eBPF 数据面）"
+    },
+    {
+      "id": "obs",
+      "label": "可观测性"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "fe",
+      "lane": "node",
+      "col": 0,
+      "type": "frontend",
+      "label": "frontend Pod"
+    },
+    {
+      "id": "be",
+      "lane": "node",
+      "col": 1,
+      "type": "backend",
+      "label": "backend Pod"
+    },
+    {
+      "id": "db",
+      "lane": "node",
+      "col": 2,
+      "type": "database",
+      "label": "Database Pod"
+    },
+    {
+      "id": "h",
+      "lane": "obs",
+      "col": 1,
+      "type": "messagebus",
+      "label": "Hubble",
+      "sublabel": "流量可视化"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-fe-be",
+      "from": "fe",
+      "to": "be",
+      "label": "eBPF 转发 + 策略"
+    },
+    {
+      "id": "e2-be-db",
+      "from": "be",
+      "to": "db"
+    },
+    {
+      "id": "e3-be-h",
+      "from": "be",
+      "to": "h",
+      "label": "流日志",
+      "variant": "dashed",
+      "role": "branch"
+    }
+  ],
+  "mainPath": [
+    "fe",
+    "be",
+    "db"
+  ]
+}

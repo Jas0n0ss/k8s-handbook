@@ -1,0 +1,108 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "cert-manager 签发证书的流程",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-cert-manager-1.html"
+  },
+  "lanes": [
+    {
+      "id": "req",
+      "label": "申请"
+    },
+    {
+      "id": "sign",
+      "label": "签发"
+    },
+    {
+      "id": "use",
+      "label": "使用"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "i",
+      "lane": "req",
+      "col": 0,
+      "type": "frontend",
+      "label": "Certificate",
+      "sublabel": "或 Ingress 注解"
+    },
+    {
+      "id": "cr",
+      "lane": "req",
+      "col": 1,
+      "type": "messagebus",
+      "label": "CertificateRequest"
+    },
+    {
+      "id": "is",
+      "lane": "sign",
+      "col": 2,
+      "type": "security",
+      "label": "Issuer / ClusterIssuer"
+    },
+    {
+      "id": "ca",
+      "lane": "sign",
+      "col": 3,
+      "type": "cloud",
+      "label": "CA",
+      "sublabel": "自签 / 私有 CA / ACME"
+    },
+    {
+      "id": "s",
+      "lane": "use",
+      "col": 4,
+      "type": "database",
+      "label": "Secret",
+      "sublabel": "tls.crt / tls.key"
+    },
+    {
+      "id": "w",
+      "lane": "use",
+      "col": 5,
+      "type": "frontend",
+      "label": "Ingress / Pod",
+      "sublabel": "引用或挂载"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-i-cr",
+      "from": "i",
+      "to": "cr"
+    },
+    {
+      "id": "e2-cr-is",
+      "from": "cr",
+      "to": "is"
+    },
+    {
+      "id": "e3-is-ca",
+      "from": "is",
+      "to": "ca"
+    },
+    {
+      "id": "e4-ca-s",
+      "from": "ca",
+      "to": "s",
+      "label": "签名"
+    },
+    {
+      "id": "e5-s-w",
+      "from": "s",
+      "to": "w"
+    }
+  ],
+  "mainPath": [
+    "i",
+    "cr",
+    "is",
+    "ca",
+    "s",
+    "w"
+  ]
+}

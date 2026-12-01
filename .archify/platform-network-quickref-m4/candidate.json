@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Calico：BGP 路由 + Service",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-network-quickref-m4.html"
+  },
+  "lanes": [
+    {
+      "id": "net",
+      "label": "Cluster Network"
+    },
+    {
+      "id": "route",
+      "label": "节点路由"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "fe",
+      "lane": "net",
+      "col": 0,
+      "type": "frontend",
+      "label": "frontend Pod"
+    },
+    {
+      "id": "svc",
+      "lane": "net",
+      "col": 1,
+      "type": "messagebus",
+      "label": "Service",
+      "sublabel": "IPVS 代理"
+    },
+    {
+      "id": "be",
+      "lane": "net",
+      "col": 2,
+      "type": "backend",
+      "label": "backend Pod"
+    },
+    {
+      "id": "db",
+      "lane": "net",
+      "col": 3,
+      "type": "database",
+      "label": "Database Pod"
+    },
+    {
+      "id": "bgp",
+      "lane": "route",
+      "col": 1,
+      "type": "cloud",
+      "label": "BGP",
+      "sublabel": "节点间 Pod 网段互通"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-fe-svc",
+      "from": "fe",
+      "to": "svc"
+    },
+    {
+      "id": "e2-svc-be",
+      "from": "svc",
+      "to": "be"
+    },
+    {
+      "id": "e3-be-db",
+      "from": "be",
+      "to": "db"
+    },
+    {
+      "id": "e4-bgp-svc",
+      "from": "bgp",
+      "to": "svc",
+      "variant": "dashed",
+      "role": "return"
+    }
+  ],
+  "mainPath": [
+    "fe",
+    "svc",
+    "be",
+    "db"
+  ]
+}

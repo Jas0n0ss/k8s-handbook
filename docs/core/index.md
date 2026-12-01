@@ -28,7 +28,7 @@ spec:
 
 这句话的含义不是「帮我启动 3 个容器」，而是「无论发生什么，请让这个 Deployment 始终有 3 个可用的 Pod」。某个 Pod 挂了，控制器会补一个；节点宕机了，调度器会在别的节点重建。这个「不断比较期望状态与实际状态，并采取行动」的过程，叫 **协调循环（reconciliation loop）**。
 
-![架构图](../_images/diagrams/core-index-1.svg)
+<ArchifyDiagram name="core-index-1" title="控制循环：期望状态与实际状态" />
 
 > 图：控制器是「水平触发」的：它不关心事件本身，只关心当前状态与期望状态的差异。
 
@@ -46,7 +46,7 @@ spec:
 | kube-controller-manager | 运行各类控制器 | Deployment、Node、Job、Endpoint 等控制循环 |
 | cloud-controller-manager | 对接云厂商 | 负载均衡、节点生命周期、路由 |
 
-![架构图](../_images/diagrams/core-index-2.svg)
+<ArchifyDiagram name="core-index-2" title="控制平面与节点的通信关系" />
 
 > 图：所有组件都通过 API Server 通信，组件之间不直接对话。
 
@@ -82,7 +82,7 @@ kubelet 不直接创建 Pod，它只是「让实际状态靠近 spec」：拉镜
 
 ## 一次 apply 的完整路径
 
-![架构图](../_images/diagrams/core-index-3.svg)
+<ArchifyDiagram name="core-index-3" title="一次 kubectl apply 背后发生了什么" />
 
 > 图：一次部署的简化时序。真实链路还包括 CNI 分配 IP、CSI 挂载卷、探针上报等。
 

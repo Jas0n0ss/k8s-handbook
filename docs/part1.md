@@ -44,6 +44,7 @@
 - [生产级集群部署工具](start/install/)
 - [kubeadm：手动搭建高可用集群](start/install/kubeadm)
 - [Kubespray：用 Ansible 部署生产集群](start/install/kubespray)
+- [kubeasz：用 Ansible 一键部署高可用集群](start/install/kubeasz)
 - [RKE2：开箱即加固的发行版](start/install/rke2)
 - [k3s：轻量级 Kubernetes](start/install/k3s)
 - [Talos Linux：不可变的 Kubernetes 操作系统](start/install/talos)

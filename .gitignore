@@ -22,3 +22,8 @@ node_modules/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
 docs/changelog.md
+
+# archify 中间产物（候选 JSON、specs.py、run.sh 保留）
+.archify/*/review-*/
+.archify/src/
+.archify/*.log

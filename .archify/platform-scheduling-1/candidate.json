@@ -1,0 +1,115 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "KEDA 事件驱动扩缩容",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-scheduling-1.html"
+  },
+  "lanes": [
+    {
+      "id": "src",
+      "label": "事件源"
+    },
+    {
+      "id": "keda",
+      "label": "KEDA"
+    },
+    {
+      "id": "k8s",
+      "label": "Kubernetes"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "src",
+      "lane": "src",
+      "col": 0,
+      "type": "external",
+      "label": "事件源",
+      "sublabel": "cron / Kafka / Prometheus"
+    },
+    {
+      "id": "op",
+      "lane": "keda",
+      "col": 1,
+      "type": "backend",
+      "label": "KEDA Operator"
+    },
+    {
+      "id": "so",
+      "lane": "keda",
+      "col": 2,
+      "type": "messagebus",
+      "label": "ScaledObject"
+    },
+    {
+      "id": "ma",
+      "lane": "keda",
+      "col": 3,
+      "type": "backend",
+      "label": "Metrics API"
+    },
+    {
+      "id": "hpa",
+      "lane": "k8s",
+      "col": 3,
+      "type": "cloud",
+      "label": "HPA",
+      "sublabel": "KEDA 托管"
+    },
+    {
+      "id": "dep",
+      "lane": "k8s",
+      "col": 4,
+      "type": "frontend",
+      "label": "Deployment",
+      "sublabel": "0 ↔ N"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-src-op",
+      "from": "src",
+      "to": "op",
+      "label": "轮询"
+    },
+    {
+      "id": "e2-op-so",
+      "from": "op",
+      "to": "so",
+      "label": "读取"
+    },
+    {
+      "id": "e3-so-hpa",
+      "from": "so",
+      "to": "hpa",
+      "label": "生成"
+    },
+    {
+      "id": "e4-op-ma",
+      "from": "op",
+      "to": "ma"
+    },
+    {
+      "id": "e5-ma-hpa",
+      "from": "ma",
+      "to": "hpa",
+      "label": "external.metrics"
+    },
+    {
+      "id": "e6-hpa-dep",
+      "from": "hpa",
+      "to": "dep",
+      "label": "扩缩"
+    }
+  ],
+  "mainPath": [
+    "src",
+    "op",
+    "so",
+    "hpa",
+    "dep"
+  ]
+}

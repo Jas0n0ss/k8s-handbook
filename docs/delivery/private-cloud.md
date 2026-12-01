@@ -31,7 +31,7 @@ prereq: "集群部署、CNI、Ingress、存储、集群面板"
 | 6 平台工具 | 面板、GitLab、Harbor | [集群面板](dashboards)、[GitLab](gitlab)、[Harbor](/platform/harbor) | 能登录 |
 | 7 业务 | WordPress、微服务商城 | [WordPress](wordpress)、[微服务商城](microservices) | 域名可访问 |
 
-![架构图](../_images/diagrams/delivery-private-cloud-1.svg)
+<ArchifyDiagram name="delivery-private-cloud-1" title="私有云的分层交付" />
 
 > 图：私有云的分层交付顺序，下层未就绪时上层不要开始。
 

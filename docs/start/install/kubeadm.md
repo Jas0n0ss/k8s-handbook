@@ -13,21 +13,21 @@ kubeadm 是 Kubernetes 官方的集群引导工具，Kubespray、KubeKey 等工�
 
 目标拓扑：3 个控制面（堆叠 etcd）+ N 个工作节点，API Server 前用 kube-vip 提供 VIP `192.168.2.100`。
 
-```mermaid
-flowchart TB
-    VIP[VIP 192.168.2.100:6443<br/>kube-vip] --> CP1 & CP2 & CP3
-    subgraph CP1[cp-1 192.168.2.11]
-        A1[apiserver] --- E1[(etcd)]
-    end
-    subgraph CP2[cp-2 192.168.2.12]
-        A2[apiserver] --- E2[(etcd)]
-    end
-    subgraph CP3[cp-3 192.168.2.13]
-        A3[apiserver] --- E3[(etcd)]
-    end
-    W1[worker-1] --> VIP
-    W2[worker-2] --> VIP
-```
+<ArchifyDiagram name="start-install-kubeadm-m1" title="kubeadm 高可用拓扑：堆叠 etcd + kube-vip" />
+
+部署顺序：
+
+<ArchifyDiagram name="start-install-kubeadm-m2" title="kubeadm 高可用部署流程" />
+
+## 前置条件
+
+| 项 | 要求 |
+| --- | --- |
+| 节点 | 3 控制面 + N 工作节点；控制面 2C/4G 起，工作节点 2C/4G 起 |
+| 系统 | Ubuntu 22.04/24.04、Rocky/Alma 9 等 systemd 发行版 |
+| 网络 | 节点互通；控制面放行 6443、2379、2380、10250；VIP 不能与节点 IP 冲突 |
+| 镜像 | 能访问 `registry.k8s.io`，或配置 `imageRepository` 指向国内镜像 |
+| 时间 | 所有节点 chrony 同步，主机名唯一，swap 关闭 |
 
 ## 1. 准备节点（所有节点）
 
@@ -109,9 +109,22 @@ cp-2、cp-3 执行带 `--control-plane` 的 join 命令；工作节点执行不�
 kubectl get nodes -o wide
 ```
 
+预期 5 台节点全部 `Ready`：
+
+```text
+NAME       STATUS   ROLES           AGE   VERSION
+cp-1       Ready    control-plane   15m   v1.37.x
+cp-2       Ready    control-plane   12m   v1.37.x
+cp-3       Ready    control-plane   12m   v1.37.x
+worker-1   Ready    <none>          10m   v1.37.x
+worker-2   Ready    <none>          10m   v1.37.x
+```
+
 ```bash
 kubectl -n kube-system get pods -o wide
 ```
+
+预期 `etcd-cp-1`、`kube-apiserver-cp-1`、`cilium-*`、`coredns-*` 全部 Running。如果 join 命令提示 token 过期，按第 3 节的方法重新生成即可。
 
 ## 6. 理解你刚搭好的东西
 

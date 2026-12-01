@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "NetworkPolicy：只放行指定来源",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-network-quickref-m2.html"
+  },
+  "lanes": [
+    {
+      "id": "net",
+      "label": "Cluster Network"
+    },
+    {
+      "id": "deny",
+      "label": "被拒绝",
+      "variant": "exception"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "fe",
+      "lane": "net",
+      "col": 0,
+      "type": "frontend",
+      "label": "frontend Pod"
+    },
+    {
+      "id": "be",
+      "lane": "net",
+      "col": 1,
+      "type": "backend",
+      "label": "backend Pod"
+    },
+    {
+      "id": "db",
+      "lane": "net",
+      "col": 2,
+      "type": "database",
+      "label": "Database Pod"
+    },
+    {
+      "id": "r",
+      "lane": "deny",
+      "col": 0,
+      "type": "external",
+      "label": "rogue Pod"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-fe-be",
+      "from": "fe",
+      "to": "be",
+      "label": "允许"
+    },
+    {
+      "id": "e2-be-db",
+      "from": "be",
+      "to": "db"
+    },
+    {
+      "id": "e3-r-be",
+      "from": "r",
+      "to": "be",
+      "label": "拒绝",
+      "variant": "security",
+      "role": "error"
+    }
+  ],
+  "mainPath": [
+    "fe",
+    "be",
+    "db"
+  ]
+}

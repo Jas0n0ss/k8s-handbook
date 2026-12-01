@@ -9,7 +9,7 @@ prereq: "无"
 
 > Kubernetes 本身只是「调度 + 声明式 API」的内核，真正决定平台能力的，是围绕 **CRI（运行时）、CNI（网络）、CSI（存储）** 三个插件接口长出来的周边技术栈，以及交付、观测、安全、平台化四条主线。这一页给出一张可导航的全景图；每个技术域都有独立的选型与上手文章。
 
-![架构图](../_images/diagrams/tech-stack-1.svg)
+<ArchifyDiagram name="tech-stack-1" title="Kubernetes 技术栈全景" />
 
 > 图：Kubernetes 是内核，插件接口是边界，平台工程与交付体系把边界组合成产品。
 

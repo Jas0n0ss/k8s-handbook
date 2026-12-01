@@ -1,0 +1,56 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "默认网络：Pod 之间全通",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-network-quickref-m1.html"
+  },
+  "lanes": [
+    {
+      "id": "net",
+      "label": "Cluster Network"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "a",
+      "lane": "net",
+      "col": 0,
+      "type": "frontend",
+      "label": "Pod A"
+    },
+    {
+      "id": "b",
+      "lane": "net",
+      "col": 1,
+      "type": "frontend",
+      "label": "Pod B"
+    },
+    {
+      "id": "c",
+      "lane": "net",
+      "col": 2,
+      "type": "frontend",
+      "label": "Pod C"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-a-b",
+      "from": "a",
+      "to": "b"
+    },
+    {
+      "id": "e2-b-c",
+      "from": "b",
+      "to": "c"
+    }
+  ],
+  "mainPath": [
+    "a",
+    "b",
+    "c"
+  ]
+}

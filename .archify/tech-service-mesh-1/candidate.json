@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "服务网格：控制面与 sidecar",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/tech-service-mesh-1.html"
+  },
+  "lanes": [
+    {
+      "id": "cp",
+      "label": "控制面"
+    },
+    {
+      "id": "pa",
+      "label": "Pod A"
+    },
+    {
+      "id": "pb",
+      "label": "Pod B"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "i",
+      "lane": "cp",
+      "col": 2,
+      "type": "security",
+      "label": "istiod",
+      "sublabel": "证书签发 + xDS"
+    },
+    {
+      "id": "a",
+      "lane": "pa",
+      "col": 0,
+      "type": "frontend",
+      "label": "app 容器"
+    },
+    {
+      "id": "sa",
+      "lane": "pa",
+      "col": 1,
+      "type": "messagebus",
+      "label": "sidecar 代理"
+    },
+    {
+      "id": "sb",
+      "lane": "pb",
+      "col": 3,
+      "type": "messagebus",
+      "label": "sidecar 代理"
+    },
+    {
+      "id": "b",
+      "lane": "pb",
+      "col": 4,
+      "type": "backend",
+      "label": "app 容器"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-a-sa",
+      "from": "a",
+      "to": "sa"
+    },
+    {
+      "id": "e2-sa-sb",
+      "from": "sa",
+      "to": "sb",
+      "label": "双向 TLS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3-sb-b",
+      "from": "sb",
+      "to": "b"
+    },
+    {
+      "id": "e4-i-sa",
+      "from": "i",
+      "to": "sa",
+      "label": "证书 + 配置",
+      "variant": "dashed"
+    },
+    {
+      "id": "e5-i-sb",
+      "from": "i",
+      "to": "sb",
+      "label": "证书 + 配置",
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "a",
+    "sa",
+    "sb",
+    "b"
+  ]
+}

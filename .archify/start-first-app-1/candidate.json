@@ -1,0 +1,119 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "第一个应用：从客户端到 Pod",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/start-first-app-1.html"
+  },
+  "lanes": [
+    {
+      "id": "edge",
+      "label": "入口"
+    },
+    {
+      "id": "svc",
+      "label": "服务"
+    },
+    {
+      "id": "work",
+      "label": "工作负载"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "u",
+      "lane": "edge",
+      "col": 0,
+      "type": "external",
+      "label": "客户端"
+    },
+    {
+      "id": "ing",
+      "lane": "edge",
+      "col": 1,
+      "type": "frontend",
+      "label": "Ingress",
+      "sublabel": "demo.home.arpa"
+    },
+    {
+      "id": "s",
+      "lane": "svc",
+      "col": 2,
+      "type": "messagebus",
+      "label": "Service",
+      "sublabel": "demoapp"
+    },
+    {
+      "id": "p1",
+      "lane": "work",
+      "col": 3,
+      "type": "backend",
+      "label": "Pod v1",
+      "sublabel": "副本 1"
+    },
+    {
+      "id": "p2",
+      "lane": "work",
+      "col": 3,
+      "type": "backend",
+      "label": "Pod v1",
+      "sublabel": "副本 2",
+      "yOffset": 72
+    },
+    {
+      "id": "d",
+      "lane": "work",
+      "col": 5,
+      "type": "cloud",
+      "label": "Deployment",
+      "sublabel": "replicas: 2"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-u-ing",
+      "from": "u",
+      "to": "ing"
+    },
+    {
+      "id": "e2-ing-s",
+      "from": "ing",
+      "to": "s",
+      "label": "Host 路由"
+    },
+    {
+      "id": "e3-s-p1",
+      "from": "s",
+      "to": "p1",
+      "label": "负载均衡"
+    },
+    {
+      "id": "e4-s-p2",
+      "from": "s",
+      "to": "p2"
+    },
+    {
+      "id": "e5-d-p1",
+      "from": "d",
+      "to": "p1",
+      "label": "管理",
+      "variant": "dashed",
+      "role": "return"
+    },
+    {
+      "id": "e6-d-p2",
+      "from": "d",
+      "to": "p2",
+      "variant": "dashed",
+      "role": "return"
+    }
+  ],
+  "mainPath": [
+    "u",
+    "ing",
+    "s",
+    "p1"
+  ]
+}

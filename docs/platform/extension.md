@@ -22,7 +22,7 @@ CRD 是最轻的扩展：向 kube-apiserver 注册新的 group/version/kind，�
 
 聚合 API 把请求代理给一个独立运行的 API Server。这个 server 自己实现 REST 语义、存储和业务逻辑，但通过 `APIService` 注册到主 apiserver，客户端仍然只面对一个 API 端点。它适合需要 protobuf、特殊存储或复杂生命周期的场景，代价是要自己处理 TLS、鉴权委托和高可用。
 
-![架构图](../_images/diagrams/platform-extension-1.svg)
+<ArchifyDiagram name="platform-extension-1" title="扩展 Kubernetes API 的三种方式" />
 
 | 方式 | 新增资源类型 | 数据存储 | 适用场景 |
 | --- | --- | --- | --- |

@@ -60,7 +60,7 @@ worker-2    Ready    <none>          2d    v1.37.3
 
 最终拓扑：
 
-![架构图](../_images/diagrams/start-first-app-1.svg)
+<ArchifyDiagram name="start-first-app-1" title="第一个应用：从客户端到 Pod" />
 
 > 图：外部请求经 Ingress → Service → Pod 的路径。
 

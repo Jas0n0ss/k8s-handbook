@@ -97,7 +97,7 @@ Composition 把 `Database` 映射成一组托管资源（`RDSInstance`、`DBSubn
 
 两者的分界线是**引导悖论**：用 Terraform 创建集群、安装 Crossplane、配置云凭据，再把集群内的云资源交给 Crossplane。不要让 Crossplane 管理它自己所在集群的引导资源，否则一次误删就无法自愈。
 
-![架构图](../_images/diagrams/tech-platform-engineering-1.svg)
+<ArchifyDiagram name="tech-platform-engineering-1" title="平台工程：从门户到集群" />
 
 > 图：门户只负责入口与模板，真正的约束在 Golden Path API 与 GitOps 仓库上；放置与容灾交给多集群控制面。
 

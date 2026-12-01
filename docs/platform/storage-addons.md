@@ -36,7 +36,7 @@ CSI 驱动分两组进程。controller 侧通常以 Deployment 运行，包含 `
 
 PVC 的绑定流程是：创建 PVC → provisioner 发现未绑定对象 → 调 `CreateVolume` → 建 PV 并绑定 → 创建 Pod → kubelet 在目标节点调 node 插件挂载。`volumeBindingMode: WaitForFirstConsumer` 把造卷推迟到调度之后，localpv 才知道该在哪台节点切空间。
 
-![架构图](../_images/diagrams/platform-storage-addons-1.svg)
+<ArchifyDiagram name="platform-storage-addons-1" title="CSI 动态供给与挂载" />
 
 > 图：动态供给从 PVC 到挂载的调用顺序，controller 造卷，node 挂载。
 

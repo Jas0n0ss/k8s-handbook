@@ -79,7 +79,7 @@ helm upgrade app ./demo --set-string image.tag="1.10"         # 否则 1.10 会�
 
 ### install、upgrade、rollback 与 hooks
 
-![架构图](../_images/diagrams/delivery-helm-1.svg)
+<ArchifyDiagram name="delivery-helm-1" title="Helm 的渲染、发布与回滚" />
 
 > 图：每次 install/upgrade 生成一个新 revision 的 Release Secret，rollback 就是拿旧 revision 重新 apply。
 

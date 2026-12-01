@@ -1,0 +1,166 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "平台能力分层",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-index-1.html"
+  },
+  "lanes": [
+    {
+      "id": "base",
+      "label": "集群底座"
+    },
+    {
+      "id": "infra",
+      "label": "基础设施"
+    },
+    {
+      "id": "svc",
+      "label": "平台服务"
+    },
+    {
+      "id": "ops",
+      "label": "运营能力"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "k",
+      "lane": "base",
+      "col": 0,
+      "type": "cloud",
+      "label": "Kubernetes v1.37"
+    },
+    {
+      "id": "cni",
+      "lane": "base",
+      "col": 1,
+      "type": "backend",
+      "label": "CNI",
+      "sublabel": "Calico / Cilium"
+    },
+    {
+      "id": "lb",
+      "lane": "infra",
+      "col": 2,
+      "type": "messagebus",
+      "label": "MetalLB"
+    },
+    {
+      "id": "sc",
+      "lane": "infra",
+      "col": 3,
+      "type": "database",
+      "label": "StorageClass",
+      "sublabel": "local-path / NFS CSI"
+    },
+    {
+      "id": "ms",
+      "lane": "infra",
+      "col": 1,
+      "type": "backend",
+      "label": "metrics-server"
+    },
+    {
+      "id": "ing",
+      "lane": "svc",
+      "col": 2,
+      "type": "frontend",
+      "label": "Traefik",
+      "sublabel": "Ingress / Gateway API"
+    },
+    {
+      "id": "cm",
+      "lane": "svc",
+      "col": 3,
+      "type": "security",
+      "label": "cert-manager"
+    },
+    {
+      "id": "obs",
+      "lane": "svc",
+      "col": 4,
+      "type": "backend",
+      "label": "可观测性",
+      "sublabel": "Prometheus / Loki / Tempo"
+    },
+    {
+      "id": "bk",
+      "lane": "ops",
+      "col": 4,
+      "type": "database",
+      "label": "Velero"
+    },
+    {
+      "id": "ka",
+      "lane": "ops",
+      "col": 5,
+      "type": "cloud",
+      "label": "Karmada",
+      "sublabel": "多集群"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-k-cni",
+      "from": "k",
+      "to": "cni"
+    },
+    {
+      "id": "e2-cni-lb",
+      "from": "cni",
+      "to": "lb"
+    },
+    {
+      "id": "e3-cni-ms",
+      "from": "cni",
+      "to": "ms"
+    },
+    {
+      "id": "e4-cni-sc",
+      "from": "cni",
+      "to": "sc"
+    },
+    {
+      "id": "e5-lb-ing",
+      "from": "lb",
+      "to": "ing"
+    },
+    {
+      "id": "e6-ing-cm",
+      "from": "ing",
+      "to": "cm"
+    },
+    {
+      "id": "e7-sc-obs",
+      "from": "sc",
+      "to": "obs"
+    },
+    {
+      "id": "e8-sc-bk",
+      "from": "sc",
+      "to": "bk"
+    },
+    {
+      "id": "e9-obs-bk",
+      "from": "obs",
+      "to": "bk",
+      "variant": "dashed"
+    },
+    {
+      "id": "e10-k-ka",
+      "from": "k",
+      "to": "ka",
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "k",
+    "cni",
+    "lb",
+    "ing",
+    "cm"
+  ]
+}

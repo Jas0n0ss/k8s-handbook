@@ -27,7 +27,7 @@ prereq: "Deployment、Service、Ingress、PVC"
 
 ### controller 与 agent
 
-![架构图](../_images/diagrams/delivery-jenkins-1.svg)
+<ArchifyDiagram name="delivery-jenkins-1" title="Jenkins 在 Kubernetes 上动态创建 agent" />
 
 > 图：controller 不跑构建，它通过 API Server 创建 agent Pod，agent 用 JNLP 反向连回 controller。
 

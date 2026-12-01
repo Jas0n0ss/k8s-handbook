@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "CSI 动态供给与挂载",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-storage-addons-1.html"
+  },
+  "participants": [
+    {
+      "id": "u",
+      "type": "external",
+      "label": "用户"
+    },
+    {
+      "id": "a",
+      "type": "security",
+      "label": "API Server"
+    },
+    {
+      "id": "p",
+      "type": "backend",
+      "label": "external-provisioner"
+    },
+    {
+      "id": "s",
+      "type": "database",
+      "label": "存储系统"
+    },
+    {
+      "id": "n",
+      "type": "cloud",
+      "label": "node plugin"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "u",
+      "to": "a",
+      "y": 170,
+      "label": "创建 PVC",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m2",
+      "from": "a",
+      "to": "p",
+      "y": 204,
+      "label": "watch 到未绑定 PVC"
+    },
+    {
+      "id": "m3",
+      "from": "p",
+      "to": "s",
+      "y": 238,
+      "label": "CreateVolume"
+    },
+    {
+      "id": "m4",
+      "from": "s",
+      "to": "p",
+      "y": 272,
+      "label": "返回 volumeId",
+      "variant": "return"
+    },
+    {
+      "id": "m5",
+      "from": "p",
+      "to": "a",
+      "y": 306,
+      "label": "创建 PV 并绑定"
+    },
+    {
+      "id": "m6",
+      "from": "u",
+      "to": "a",
+      "y": 340,
+      "label": "创建使用该 PVC 的 Pod",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m7",
+      "from": "a",
+      "to": "n",
+      "y": 374,
+      "label": "调度到节点后触发挂载"
+    },
+    {
+      "id": "m8",
+      "from": "n",
+      "to": "s",
+      "y": 408,
+      "label": "NodeStage / NodePublish"
+    }
+  ]
+}

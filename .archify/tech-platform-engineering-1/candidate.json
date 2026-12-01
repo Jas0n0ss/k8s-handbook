@@ -1,0 +1,144 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "平台工程：从门户到集群",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/tech-platform-engineering-1.html"
+  },
+  "lanes": [
+    {
+      "id": "dev",
+      "label": "开发者"
+    },
+    {
+      "id": "plat",
+      "label": "平台层"
+    },
+    {
+      "id": "run",
+      "label": "运行环境"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "d",
+      "lane": "dev",
+      "col": 0,
+      "type": "external",
+      "label": "应用团队"
+    },
+    {
+      "id": "p",
+      "lane": "dev",
+      "col": 1,
+      "type": "frontend",
+      "label": "Backstage",
+      "sublabel": "模板 / 门户"
+    },
+    {
+      "id": "api",
+      "lane": "plat",
+      "col": 2,
+      "type": "security",
+      "label": "Golden Path API",
+      "sublabel": "Claim / Application"
+    },
+    {
+      "id": "xp",
+      "lane": "plat",
+      "col": 3,
+      "type": "cloud",
+      "label": "Crossplane",
+      "sublabel": "云资源"
+    },
+    {
+      "id": "git",
+      "lane": "plat",
+      "col": 2,
+      "type": "database",
+      "label": "GitOps 仓库",
+      "yOffset": 80
+    },
+    {
+      "id": "cd",
+      "lane": "plat",
+      "col": 3,
+      "type": "backend",
+      "label": "Argo CD / Fleet",
+      "yOffset": 80
+    },
+    {
+      "id": "cloud",
+      "lane": "run",
+      "col": 4,
+      "type": "cloud",
+      "label": "云 API"
+    },
+    {
+      "id": "k",
+      "lane": "run",
+      "col": 3,
+      "type": "messagebus",
+      "label": "Karmada",
+      "sublabel": "放置策略"
+    },
+    {
+      "id": "c1",
+      "lane": "run",
+      "col": 5,
+      "type": "cloud",
+      "label": "成员集群 / 边缘"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-d-p",
+      "from": "d",
+      "to": "p"
+    },
+    {
+      "id": "e2-p-api",
+      "from": "p",
+      "to": "api"
+    },
+    {
+      "id": "e3-api-xp",
+      "from": "api",
+      "to": "xp"
+    },
+    {
+      "id": "e4-api-git",
+      "from": "api",
+      "to": "git"
+    },
+    {
+      "id": "e5-git-cd",
+      "from": "git",
+      "to": "cd"
+    },
+    {
+      "id": "e6-cd-k",
+      "from": "cd",
+      "to": "k"
+    },
+    {
+      "id": "e7-k-c1",
+      "from": "k",
+      "to": "c1"
+    },
+    {
+      "id": "e8-xp-cloud",
+      "from": "xp",
+      "to": "cloud"
+    }
+  ],
+  "mainPath": [
+    "d",
+    "p",
+    "api",
+    "xp",
+    "cloud"
+  ]
+}

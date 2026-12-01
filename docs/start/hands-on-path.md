@@ -2,16 +2,7 @@
 
 这份路线把仓库里的目录串成一条练习线。每个阶段都有「做什么」和「做完应该能回答的问题」，答不上来就回到对应目录再做一遍。
 
-```mermaid
-flowchart LR
-    S1[阶段 1<br/>部署] --> S2[阶段 2<br/>理解]
-    S2 --> S3[阶段 3<br/>学习]
-    S3 --> S4[阶段 4<br/>掌握]
-    S1 -.- A1[kind / k3s<br/>kubeadm]
-    S2 -.- A2[网络 存储<br/>入口]
-    S3 -.- A3[GitOps 监控<br/>日志 备份 安全]
-    S4 -.- A4[HA 升级<br/>故障演练 认证]
-```
+<ArchifyDiagram name="start-hands-on-path-m1" title="动手路线：部署 → 理解 → 学习 → 掌握" />
 
 ## 阶段 1：部署 —— 先让集群跑起来
 
@@ -71,7 +62,7 @@ flowchart LR
 | 升级 | 把集群从 1.36 升级到 1.37，全程业务不中断 | [install/kubeadm](/start/install/kubeadm#7-升级一次一个小版本) |
 | 灾难恢复 | 用 etcd 快照恢复一个“被误删了命名空间”的集群 | [ops/etcd-backup](/start/etcd-backup) |
 | 证书 | 用 `kubeadm certs check-expiration` 找出最早过期的证书并续期 | [install/kubeadm](/start/install/kubeadm) |
-| 工具对比 | 用 Kubespray 或 RKE2 再部署一次，说出它们比手动 kubeadm 多做了什么 | [install](/start/install/) |
+| 工具对比 | 用 kubeasz、Kubespray 或 RKE2 再部署一次，说出它们比手动 kubeadm 多做了什么 | [install](/start/install/) |
 | 排障 | 刻意制造故障：CNI 停止、DNS 异常、磁盘写满、镜像拉不到，逐个定位 | [周边技术栈](/appendix/ops-toolbox#排障工具箱) |
 
 认证：CKA 覆盖阶段 1、2 和阶段 4 的大部分内容；CKS 对应安全部分；CKAD 偏应用开发。见 [认证与 Kubestronaut](/appendix/ecosystem#8-认证与-kubestronaut)。

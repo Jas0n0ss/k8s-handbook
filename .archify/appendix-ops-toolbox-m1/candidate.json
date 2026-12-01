@@ -1,0 +1,208 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "运维工具全景",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/appendix-ops-toolbox-m1.html"
+  },
+  "lanes": [
+    {
+      "id": "dev",
+      "label": "开发与交付"
+    },
+    {
+      "id": "k8s",
+      "label": "Kubernetes 集群"
+    },
+    {
+      "id": "ops",
+      "label": "运维与安全"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "iac",
+      "lane": "dev",
+      "col": 0,
+      "type": "external",
+      "label": "IaC",
+      "sublabel": "Terraform / Ansible"
+    },
+    {
+      "id": "git",
+      "lane": "dev",
+      "col": 1,
+      "type": "frontend",
+      "label": "Git"
+    },
+    {
+      "id": "ci",
+      "lane": "dev",
+      "col": 2,
+      "type": "backend",
+      "label": "CI 构建",
+      "sublabel": "BuildKit / Kaniko"
+    },
+    {
+      "id": "reg",
+      "lane": "dev",
+      "col": 3,
+      "type": "database",
+      "label": "镜像仓库",
+      "sublabel": "Harbor"
+    },
+    {
+      "id": "go",
+      "lane": "dev",
+      "col": 2,
+      "type": "cloud",
+      "label": "GitOps",
+      "sublabel": "Argo CD",
+      "yOffset": 80
+    },
+    {
+      "id": "api",
+      "lane": "k8s",
+      "col": 2,
+      "type": "security",
+      "label": "API Server"
+    },
+    {
+      "id": "etcd",
+      "lane": "k8s",
+      "col": 1,
+      "type": "database",
+      "label": "etcd"
+    },
+    {
+      "id": "kl",
+      "lane": "k8s",
+      "col": 3,
+      "type": "backend",
+      "label": "kubelet"
+    },
+    {
+      "id": "cri",
+      "lane": "k8s",
+      "col": 4,
+      "type": "backend",
+      "label": "containerd",
+      "sublabel": "CRI"
+    },
+    {
+      "id": "cni",
+      "lane": "k8s",
+      "col": 5,
+      "type": "cloud",
+      "label": "CNI / CSI",
+      "sublabel": "网络与存储"
+    },
+    {
+      "id": "obs",
+      "lane": "ops",
+      "col": 3,
+      "type": "backend",
+      "label": "可观测性",
+      "sublabel": "Prometheus / Loki / Grafana"
+    },
+    {
+      "id": "sec",
+      "lane": "ops",
+      "col": 4,
+      "type": "security",
+      "label": "安全",
+      "sublabel": "Kyverno / Trivy / RBAC"
+    },
+    {
+      "id": "bak",
+      "lane": "ops",
+      "col": 5,
+      "type": "database",
+      "label": "备份",
+      "sublabel": "Velero / etcd 快照"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-git-ci",
+      "from": "git",
+      "to": "ci"
+    },
+    {
+      "id": "e2-ci-reg",
+      "from": "ci",
+      "to": "reg"
+    },
+    {
+      "id": "e3-git-go",
+      "from": "git",
+      "to": "go"
+    },
+    {
+      "id": "e4-go-api",
+      "from": "go",
+      "to": "api",
+      "label": "同步"
+    },
+    {
+      "id": "e5-iac-etcd",
+      "from": "iac",
+      "to": "etcd",
+      "label": "建集群",
+      "variant": "dashed"
+    },
+    {
+      "id": "e6-api-etcd",
+      "from": "api",
+      "to": "etcd"
+    },
+    {
+      "id": "e7-api-kl",
+      "from": "api",
+      "to": "kl"
+    },
+    {
+      "id": "e8-kl-cri",
+      "from": "kl",
+      "to": "cri"
+    },
+    {
+      "id": "e9-kl-cni",
+      "from": "kl",
+      "to": "cni"
+    },
+    {
+      "id": "e10-reg-cri",
+      "from": "reg",
+      "to": "cri",
+      "label": "拉镜像",
+      "variant": "dashed"
+    },
+    {
+      "id": "e11-kl-obs",
+      "from": "kl",
+      "to": "obs",
+      "variant": "dashed"
+    },
+    {
+      "id": "e12-api-sec",
+      "from": "api",
+      "to": "sec",
+      "variant": "dashed"
+    },
+    {
+      "id": "e13-api-bak",
+      "from": "api",
+      "to": "bak",
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "git",
+    "ci",
+    "reg",
+    "cri"
+  ]
+}

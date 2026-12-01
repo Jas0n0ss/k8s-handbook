@@ -1,0 +1,91 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "k3s 高可用部署流程",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/start-install-k3s-m1.html"
+  },
+  "lanes": [
+    {
+      "id": "cp",
+      "label": "控制面"
+    },
+    {
+      "id": "wk",
+      "label": "工作节点"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "s1",
+      "lane": "cp",
+      "col": 0,
+      "type": "backend",
+      "label": "首台 server",
+      "sublabel": "cluster-init: true"
+    },
+    {
+      "id": "e",
+      "lane": "cp",
+      "col": 1,
+      "type": "database",
+      "label": "embedded etcd",
+      "sublabel": "3 成员"
+    },
+    {
+      "id": "s2",
+      "lane": "cp",
+      "col": 2,
+      "type": "backend",
+      "label": "其余 server",
+      "sublabel": "server: VIP"
+    },
+    {
+      "id": "agent",
+      "lane": "wk",
+      "col": 4,
+      "type": "messagebus",
+      "label": "k3s agent",
+      "sublabel": "K3S_URL + TOKEN"
+    },
+    {
+      "id": "ver",
+      "lane": "wk",
+      "col": 5,
+      "type": "frontend",
+      "label": "验收",
+      "sublabel": "Ready + CoreDNS"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-s1-e",
+      "from": "s1",
+      "to": "e"
+    },
+    {
+      "id": "e2-e-s2",
+      "from": "e",
+      "to": "s2"
+    },
+    {
+      "id": "e3-s2-agent",
+      "from": "s2",
+      "to": "agent"
+    },
+    {
+      "id": "e4-agent-ver",
+      "from": "agent",
+      "to": "ver"
+    }
+  ],
+  "mainPath": [
+    "s1",
+    "e",
+    "s2",
+    "agent",
+    "ver"
+  ]
+}

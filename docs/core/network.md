@@ -33,7 +33,7 @@ Kubernetes 对网络有三条基本要求：
 - 实现跨节点通信（VXLAN / IPIP / BGP / 原生路由）；
 - 部分 CNI 还实现 NetworkPolicy。
 
-![架构图](../_images/diagrams/core-network-1.svg)
+<ArchifyDiagram name="core-network-1" title="跨节点 Pod 通信" />
 
 > 图：跨节点 Pod 通信由 CNI 负责；具体封装或路由方式取决于插件配置。
 

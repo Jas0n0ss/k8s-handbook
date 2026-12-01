@@ -32,7 +32,7 @@ prereq: "Helm 基础、PV/PVC 与日志采集模型"
 
 三段职责：采集端是 Fluent Bit DaemonSet，负责 tail、解析、补元数据、输出；存储端是 Elasticsearch，按角色分为 master、coordinating、data、ingest；查询端是 Kibana，连 coordinating 节点的 9200 端口。
 
-![架构图](../_images/diagrams/platform-efk-1.svg)
+<ArchifyDiagram name="platform-efk-1" title="EFK 日志链路" />
 
 > 图：Pod 日志与 kubelet 日志在节点侧汇入 Fluent Bit，coordinating 只做路由与聚合，数据落在 data 节点，Kibana 通过 9200 检索。
 

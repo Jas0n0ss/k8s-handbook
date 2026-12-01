@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "13a9e823-6728-4501-9da2-4eadd9270f0f",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/Users/hubo/Desktop/github/k8s-handbook/.archify/start-install-index-m1/candidate.json",
+  "output": "/Users/hubo/Desktop/github/k8s-handbook/docs/public/diagrams/start-install-index-m1.html",
+  "specification": {
+    "sha256": "a8994080ead306962bef8bbc1ad9046336cdc2cd2484a3a4b6278240c7602d23",
+    "bytes": 2621
+  },
+  "artifact": {
+    "sha256": "f5bc957a7131d04bc7322b6fdea119f0b04246ce3c4a7a42c8a620abc536606d",
+    "bytes": 938650
+  }
+}

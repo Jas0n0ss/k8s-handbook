@@ -6,12 +6,7 @@
 
 Velero 把 Kubernetes 资源清单和 PV 数据备份到 S3 兼容存储，支持定时备份、整命名空间恢复和跨集群迁移。
 
-```mermaid
-flowchart LR
-    V[Velero] -->|资源清单| S[(SeaweedFS S3<br/>bucket: velero)]
-    N[node-agent / Kopia] -->|PV 文件数据| S
-    S -->|restore| C[同集群或新集群]
-```
+<ArchifyDiagram name="platform-velero-m1" title="Velero + SeaweedFS" />
 
 | 文件 | 说明 |
 | --- | --- |

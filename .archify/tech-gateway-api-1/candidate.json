@@ -1,0 +1,124 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Gateway API 的角色分层",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/tech-gateway-api-1.html"
+  },
+  "lanes": [
+    {
+      "id": "infra",
+      "label": "基础设施提供者"
+    },
+    {
+      "id": "ops",
+      "label": "集群运维"
+    },
+    {
+      "id": "dev",
+      "label": "应用开发"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "gc",
+      "lane": "infra",
+      "col": 0,
+      "type": "cloud",
+      "label": "GatewayClass",
+      "sublabel": "eg"
+    },
+    {
+      "id": "g",
+      "lane": "ops",
+      "col": 1,
+      "type": "security",
+      "label": "Gateway",
+      "sublabel": "prod-gw"
+    },
+    {
+      "id": "r1",
+      "lane": "dev",
+      "col": 2,
+      "type": "frontend",
+      "label": "HTTPRoute",
+      "sublabel": "demoapp"
+    },
+    {
+      "id": "r2",
+      "lane": "dev",
+      "col": 2,
+      "type": "frontend",
+      "label": "HTTPRoute",
+      "sublabel": "api",
+      "yOffset": 80
+    },
+    {
+      "id": "s1",
+      "lane": "dev",
+      "col": 3,
+      "type": "backend",
+      "label": "demoapp-v1"
+    },
+    {
+      "id": "s2",
+      "lane": "dev",
+      "col": 4,
+      "type": "backend",
+      "label": "demoapp-v2"
+    },
+    {
+      "id": "s3",
+      "lane": "dev",
+      "col": 3,
+      "type": "backend",
+      "label": "api",
+      "yOffset": 80
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-gc-g",
+      "from": "gc",
+      "to": "g"
+    },
+    {
+      "id": "e2-g-r1",
+      "from": "g",
+      "to": "r1",
+      "label": "parentRefs",
+      "role": "return"
+    },
+    {
+      "id": "e3-g-r2",
+      "from": "g",
+      "to": "r2",
+      "role": "return"
+    },
+    {
+      "id": "e4-r1-s1",
+      "from": "r1",
+      "to": "s1",
+      "label": "90%"
+    },
+    {
+      "id": "e5-r1-s2",
+      "from": "r1",
+      "to": "s2",
+      "label": "10%"
+    },
+    {
+      "id": "e6-r2-s3",
+      "from": "r2",
+      "to": "s3"
+    }
+  ],
+  "mainPath": [
+    "gc",
+    "g",
+    "r1",
+    "s1"
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "一次 kubectl apply 背后发生了什么",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/core-index-3.html"
+  },
+  "participants": [
+    {
+      "id": "u",
+      "type": "external",
+      "label": "kubectl"
+    },
+    {
+      "id": "a",
+      "type": "security",
+      "label": "API Server"
+    },
+    {
+      "id": "e",
+      "type": "database",
+      "label": "etcd"
+    },
+    {
+      "id": "c",
+      "type": "backend",
+      "label": "Deployment 控制器"
+    },
+    {
+      "id": "s",
+      "type": "backend",
+      "label": "Scheduler"
+    },
+    {
+      "id": "k",
+      "type": "backend",
+      "label": "kubelet"
+    },
+    {
+      "id": "r",
+      "type": "cloud",
+      "label": "containerd"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "u",
+      "to": "a",
+      "y": 170,
+      "label": "POST deployments",
+      "variant": "emphasis",
+      "note": "认证 → 授权 → 准入"
+    },
+    {
+      "id": "m2",
+      "from": "a",
+      "to": "e",
+      "y": 228,
+      "label": "写入 Deployment"
+    },
+    {
+      "id": "m3",
+      "from": "a",
+      "to": "u",
+      "y": 262,
+      "label": "201 Created",
+      "variant": "return"
+    },
+    {
+      "id": "m4",
+      "from": "c",
+      "to": "a",
+      "y": 296,
+      "label": "watch 到新对象，创建 ReplicaSet / Pod"
+    },
+    {
+      "id": "m5",
+      "from": "s",
+      "to": "a",
+      "y": 330,
+      "label": "为 Pending Pod 绑定 node-01"
+    },
+    {
+      "id": "m6",
+      "from": "k",
+      "to": "a",
+      "y": 364,
+      "label": "watch 到本节点的 Pod"
+    },
+    {
+      "id": "m7",
+      "from": "k",
+      "to": "r",
+      "y": 398,
+      "label": "创建 sandbox、拉镜像、启动容器",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m8",
+      "from": "k",
+      "to": "a",
+      "y": 432,
+      "label": "更新 Pod status",
+      "variant": "return"
+    }
+  ]
+}

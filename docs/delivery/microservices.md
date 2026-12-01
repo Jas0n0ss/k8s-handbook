@@ -38,7 +38,7 @@ Online Boutique 是 Google 维护的微服务演示项目，服务用 Go、C#、
 | loadgenerator | Python/Locust | — | 持续模拟用户访问 |
 | redis-cart | — | 6379 | 购物车存储 |
 
-![架构图](../_images/diagrams/delivery-microservices-1.svg)
+<ArchifyDiagram name="delivery-microservices-1" title="Online Boutique 调用关系" />
 
 > 图：请求从入口进入 frontend，再扇出到各后端；checkout 串起购物车、支付、发货、邮件；链路数据经 Collector 汇入 Jaeger。
 
@@ -82,18 +82,7 @@ Kubernetes 不保证启动顺序，Online Boutique 的做法是：服务启动�
 2. **批量与限流**：`batch` 处理器攒批发送，`memory_limiter` 防止后端变慢时 Collector 自己 OOM。
 3. **加工数据**：采样、加属性、脱敏都在 Collector 里做。
 
-```mermaid
-flowchart LR
-  subgraph shop
-    FE[frontend] --> OC[opentelemetrycollector:4317]
-    CO[checkoutservice] --> OC
-    PAY[paymentservice] --> OC
-  end
-  subgraph tracing
-    J[jaeger:4317] --> UI[Jaeger UI :16686]
-  end
-  OC -->|jaeger.tracing.svc:4317| J
-```
+<ArchifyDiagram name="delivery-microservices-m1" title="链路数据：shop → Collector → Jaeger" />
 
 ### Kustomize 叠加上游清单
 

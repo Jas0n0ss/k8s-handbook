@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "选择工作负载类型",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/core-workloads-1.html"
+  },
+  "lanes": [
+    {
+      "id": "q",
+      "label": "判断"
+    },
+    {
+      "id": "ans",
+      "label": "控制器"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "q1",
+      "lane": "q",
+      "col": 0,
+      "type": "security",
+      "label": "需要长期运行？"
+    },
+    {
+      "id": "q2",
+      "lane": "q",
+      "col": 1,
+      "type": "security",
+      "label": "一次性任务？"
+    },
+    {
+      "id": "q3",
+      "lane": "q",
+      "col": 2,
+      "type": "security",
+      "label": "每个节点都要？"
+    },
+    {
+      "id": "q4",
+      "lane": "q",
+      "col": 3,
+      "type": "security",
+      "label": "需要稳定身份 / 独立存储？"
+    },
+    {
+      "id": "job",
+      "lane": "ans",
+      "col": 1,
+      "type": "backend",
+      "label": "Job"
+    },
+    {
+      "id": "cron",
+      "lane": "ans",
+      "col": 2,
+      "type": "backend",
+      "label": "CronJob"
+    },
+    {
+      "id": "ds",
+      "lane": "ans",
+      "col": 3,
+      "type": "cloud",
+      "label": "DaemonSet"
+    },
+    {
+      "id": "sts",
+      "lane": "ans",
+      "col": 4,
+      "type": "database",
+      "label": "StatefulSet"
+    },
+    {
+      "id": "dep",
+      "lane": "ans",
+      "col": 5,
+      "type": "frontend",
+      "label": "Deployment"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-q1-q2",
+      "from": "q1",
+      "to": "q2",
+      "label": "否"
+    },
+    {
+      "id": "e2-q1-q3",
+      "from": "q1",
+      "to": "q3",
+      "label": "是"
+    },
+    {
+      "id": "e3-q2-job",
+      "from": "q2",
+      "to": "job",
+      "label": "是"
+    },
+    {
+      "id": "e4-q2-cron",
+      "from": "q2",
+      "to": "cron",
+      "label": "定时"
+    },
+    {
+      "id": "e5-q3-ds",
+      "from": "q3",
+      "to": "ds",
+      "label": "是"
+    },
+    {
+      "id": "e6-q3-q4",
+      "from": "q3",
+      "to": "q4",
+      "label": "否"
+    },
+    {
+      "id": "e7-q4-sts",
+      "from": "q4",
+      "to": "sts",
+      "label": "是"
+    },
+    {
+      "id": "e8-q4-dep",
+      "from": "q4",
+      "to": "dep",
+      "label": "否"
+    }
+  ],
+  "mainPath": [
+    "q1",
+    "q3",
+    "q4",
+    "dep"
+  ]
+}

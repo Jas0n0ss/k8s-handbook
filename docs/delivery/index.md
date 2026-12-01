@@ -19,7 +19,7 @@ prereq: "核心对象、平台能力"
 
 ## 交付的五个阶段
 
-![架构图](../_images/diagrams/delivery-index-1.svg)
+<ArchifyDiagram name="delivery-index-1" title="最小交付链路" />
 
 > 图：一条最小交付链路。每一段都可以手工执行，也可以交给流水线。
 

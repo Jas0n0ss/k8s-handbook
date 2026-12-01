@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "56fa97ac-44cd-4ed9-a827-8a5ca786ad1c",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/Users/hubo/Desktop/github/k8s-handbook/.archify/start-install-kubespray-m1/candidate.json",
+  "output": "/Users/hubo/Desktop/github/k8s-handbook/docs/public/diagrams/start-install-kubespray-m1.html",
+  "specification": {
+    "sha256": "52c0f6b269c1cff4fea6d82877a3572cda1fe1d8d1a7fcafaa7594c77e8713d4",
+    "bytes": 1896
+  },
+  "artifact": {
+    "sha256": "861810dfb654ed07db13164ea58b8b1ad6c4f768c060cf119fc7ba1f25f158dc",
+    "bytes": 932725
+  }
+}

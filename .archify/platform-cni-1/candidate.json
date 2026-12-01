@@ -1,0 +1,143 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Pod 报文的转发路径",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-cni-1.html"
+  },
+  "lanes": [
+    {
+      "id": "src",
+      "label": "源节点"
+    },
+    {
+      "id": "path",
+      "label": "转发方式"
+    },
+    {
+      "id": "dst",
+      "label": "目的"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "a",
+      "lane": "src",
+      "col": 0,
+      "type": "frontend",
+      "label": "Pod A 发出报文"
+    },
+    {
+      "id": "v",
+      "lane": "src",
+      "col": 1,
+      "type": "backend",
+      "label": "veth 进入宿主机"
+    },
+    {
+      "id": "same",
+      "lane": "src",
+      "col": 2,
+      "type": "security",
+      "label": "同节点？"
+    },
+    {
+      "id": "mode",
+      "lane": "path",
+      "col": 3,
+      "type": "security",
+      "label": "封装模式"
+    },
+    {
+      "id": "tun",
+      "lane": "path",
+      "col": 4,
+      "type": "cloud",
+      "label": "IPIP / VXLAN 隧道"
+    },
+    {
+      "id": "bgp",
+      "lane": "path",
+      "col": 4,
+      "type": "cloud",
+      "label": "BGP 下一跳",
+      "yOffset": 80
+    },
+    {
+      "id": "local",
+      "lane": "dst",
+      "col": 3,
+      "type": "backend",
+      "label": "查路由",
+      "sublabel": "直接转发"
+    },
+    {
+      "id": "peer",
+      "lane": "dst",
+      "col": 5,
+      "type": "frontend",
+      "label": "对端 veth → Pod B"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-a-v",
+      "from": "a",
+      "to": "v"
+    },
+    {
+      "id": "e2-v-same",
+      "from": "v",
+      "to": "same"
+    },
+    {
+      "id": "e3-same-local",
+      "from": "same",
+      "to": "local",
+      "label": "是"
+    },
+    {
+      "id": "e4-same-mode",
+      "from": "same",
+      "to": "mode",
+      "label": "否"
+    },
+    {
+      "id": "e5-mode-tun",
+      "from": "mode",
+      "to": "tun",
+      "label": "overlay"
+    },
+    {
+      "id": "e6-mode-bgp",
+      "from": "mode",
+      "to": "bgp",
+      "label": "BGP"
+    },
+    {
+      "id": "e7-tun-peer",
+      "from": "tun",
+      "to": "peer"
+    },
+    {
+      "id": "e8-bgp-peer",
+      "from": "bgp",
+      "to": "peer"
+    },
+    {
+      "id": "e9-local-peer",
+      "from": "local",
+      "to": "peer"
+    }
+  ],
+  "mainPath": [
+    "a",
+    "v",
+    "same",
+    "mode",
+    "tun",
+    "peer"
+  ]
+}

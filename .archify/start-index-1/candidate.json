@@ -1,0 +1,87 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "学习路线：五个阶段",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/start-index-1.html"
+  },
+  "lanes": [
+    {
+      "id": "path",
+      "label": "学习阶段"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "env",
+      "lane": "path",
+      "col": 0,
+      "type": "external",
+      "label": "01 环境",
+      "sublabel": "3–5 天"
+    },
+    {
+      "id": "core",
+      "lane": "path",
+      "col": 1,
+      "type": "backend",
+      "label": "02 核心对象",
+      "sublabel": "2 周"
+    },
+    {
+      "id": "plat",
+      "lane": "path",
+      "col": 2,
+      "type": "cloud",
+      "label": "03 平台能力",
+      "sublabel": "3 周"
+    },
+    {
+      "id": "deliv",
+      "lane": "path",
+      "col": 3,
+      "type": "messagebus",
+      "label": "04 交付实战",
+      "sublabel": "2 周"
+    },
+    {
+      "id": "prod",
+      "lane": "path",
+      "col": 4,
+      "type": "security",
+      "label": "05 生产化",
+      "sublabel": "持续"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-env-core",
+      "from": "env",
+      "to": "core"
+    },
+    {
+      "id": "e2-core-plat",
+      "from": "core",
+      "to": "plat"
+    },
+    {
+      "id": "e3-plat-deliv",
+      "from": "plat",
+      "to": "deliv"
+    },
+    {
+      "id": "e4-deliv-prod",
+      "from": "deliv",
+      "to": "prod"
+    }
+  ],
+  "mainPath": [
+    "env",
+    "core",
+    "plat",
+    "deliv",
+    "prod"
+  ]
+}

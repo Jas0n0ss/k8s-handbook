@@ -39,7 +39,7 @@ Kubernetes 只承诺有限范围内的版本偏差，超出范围的行为没有
 
 ### 顺序不能变
 
-![架构图](../_images/diagrams/start-upgrade-1.svg)
+<ArchifyDiagram name="start-upgrade-1" title="kubeadm 集群升级顺序" />
 
 > 图：一次 minor 升级的固定顺序。每个 worker 内部又是 drain → 升包 → `kubeadm upgrade node` → uncordon 的循环。
 

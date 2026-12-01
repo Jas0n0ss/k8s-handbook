@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Ingress / Gateway 七层入口",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/platform-network-quickref-m6.html"
+  },
+  "lanes": [
+    {
+      "id": "net",
+      "label": "Cluster Network"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "u",
+      "lane": "net",
+      "col": 0,
+      "type": "external",
+      "label": "外部客户端"
+    },
+    {
+      "id": "i",
+      "lane": "net",
+      "col": 1,
+      "type": "frontend",
+      "label": "Traefik / Gateway"
+    },
+    {
+      "id": "s",
+      "lane": "net",
+      "col": 2,
+      "type": "messagebus",
+      "label": "ClusterIP Service"
+    },
+    {
+      "id": "p",
+      "lane": "net",
+      "col": 3,
+      "type": "backend",
+      "label": "后端 Pod"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-u-i",
+      "from": "u",
+      "to": "i",
+      "label": "HTTP"
+    },
+    {
+      "id": "e2-i-s",
+      "from": "i",
+      "to": "s",
+      "label": "Host / Path"
+    },
+    {
+      "id": "e3-s-p",
+      "from": "s",
+      "to": "p"
+    }
+  ],
+  "mainPath": [
+    "u",
+    "i",
+    "s",
+    "p"
+  ]
+}

@@ -52,7 +52,7 @@ Docker 依然是本地构建镜像的好工具，Kubernetes 也照样运行 Dock
 | CNI | 创建/删除 Pod 网络与 IP 的调用约定 | Calico、Cilium、Flannel |
 | CSI | 卷的创建、挂载、快照的调用约定 | csi-driver-nfs、Ceph CSI、EBS CSI |
 
-![架构图](../_images/diagrams/start-foundation-1.svg)
+<ArchifyDiagram name="start-foundation-1" title="Kubernetes 组件关系" />
 
 > 图：组件只与 API Server 对话，kubelet 只认 CRI，运行时不认识 Kubernetes API。
 
@@ -82,7 +82,7 @@ Kubernetes 对网络只提出四条要求：
 3. 任意两个 Pod 之间可以直接通信，不需要 NAT；
 4. 节点上的进程（kubelet、监控 agent）能直接访问 Pod IP。
 
-![架构图](../_images/diagrams/start-foundation-2.svg)
+<ArchifyDiagram name="start-foundation-2" title="Pod 网络：跨节点通信与 Service 访问" />
 
 由此可以推出四条需要分别排查的路径：同 Pod 内容器之间、Pod 之间、Pod 到 Service、集群外到 Service。很多「网络不通」的问题，其实卡在第二条之外的 DNS 或 Service 选后端阶段。
 

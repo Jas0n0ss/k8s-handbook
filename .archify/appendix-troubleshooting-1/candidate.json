@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "排障五步法",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/appendix-troubleshooting-1.html"
+  },
+  "lanes": [
+    {
+      "id": "flow",
+      "label": "排障循环"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "a",
+      "lane": "flow",
+      "col": 0,
+      "type": "external",
+      "label": "定义现象"
+    },
+    {
+      "id": "b",
+      "lane": "flow",
+      "col": 1,
+      "type": "security",
+      "label": "确定边界"
+    },
+    {
+      "id": "c",
+      "lane": "flow",
+      "col": 2,
+      "type": "database",
+      "label": "收集证据"
+    },
+    {
+      "id": "d",
+      "lane": "flow",
+      "col": 3,
+      "type": "backend",
+      "label": "提出假设"
+    },
+    {
+      "id": "e",
+      "lane": "flow",
+      "col": 4,
+      "type": "cloud",
+      "label": "验证并修复"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-a-b",
+      "from": "a",
+      "to": "b"
+    },
+    {
+      "id": "e2-b-c",
+      "from": "b",
+      "to": "c"
+    },
+    {
+      "id": "e3-c-d",
+      "from": "c",
+      "to": "d"
+    },
+    {
+      "id": "e4-d-e",
+      "from": "d",
+      "to": "e"
+    },
+    {
+      "id": "e5-e-c",
+      "from": "e",
+      "to": "c",
+      "label": "未解决",
+      "variant": "dashed",
+      "role": "return"
+    }
+  ],
+  "mainPath": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e"
+  ]
+}

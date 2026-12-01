@@ -1,0 +1,156 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Kubernetes 技术栈全景",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "docs/public/diagrams/tech-stack-1.html"
+  },
+  "lanes": [
+    {
+      "id": "top",
+      "label": "使用者"
+    },
+    {
+      "id": "core",
+      "label": "控制面"
+    },
+    {
+      "id": "iface",
+      "label": "标准接口与能力"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "app",
+      "lane": "top",
+      "col": 0,
+      "type": "external",
+      "label": "应用与平台团队"
+    },
+    {
+      "id": "del",
+      "lane": "top",
+      "col": 1,
+      "type": "cloud",
+      "label": "交付 / GitOps"
+    },
+    {
+      "id": "pe",
+      "lane": "top",
+      "col": 3,
+      "type": "frontend",
+      "label": "平台工程",
+      "sublabel": "基础设施 / 门户 / 多集群"
+    },
+    {
+      "id": "k",
+      "lane": "core",
+      "col": 2,
+      "type": "security",
+      "label": "Kubernetes API",
+      "sublabel": "控制面"
+    },
+    {
+      "id": "cri",
+      "lane": "iface",
+      "col": 0,
+      "type": "backend",
+      "label": "CRI",
+      "sublabel": "容器运行时"
+    },
+    {
+      "id": "cni",
+      "lane": "iface",
+      "col": 1,
+      "type": "cloud",
+      "label": "CNI",
+      "sublabel": "Pod 网络"
+    },
+    {
+      "id": "csi",
+      "lane": "iface",
+      "col": 2,
+      "type": "database",
+      "label": "CSI",
+      "sublabel": "持久存储"
+    },
+    {
+      "id": "obs",
+      "lane": "iface",
+      "col": 3,
+      "type": "backend",
+      "label": "可观测性",
+      "sublabel": "指标 / 日志 / 链路"
+    },
+    {
+      "id": "sec",
+      "lane": "iface",
+      "col": 4,
+      "type": "security",
+      "label": "安全与策略",
+      "sublabel": "认证 / 准入 / 供应链"
+    },
+    {
+      "id": "edge",
+      "lane": "iface",
+      "col": 5,
+      "type": "messagebus",
+      "label": "边缘 / Serverless / AI"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-app-del",
+      "from": "app",
+      "to": "del"
+    },
+    {
+      "id": "e2-del-k",
+      "from": "del",
+      "to": "k"
+    },
+    {
+      "id": "e3-pe-k",
+      "from": "pe",
+      "to": "k"
+    },
+    {
+      "id": "e4-k-cri",
+      "from": "k",
+      "to": "cri"
+    },
+    {
+      "id": "e5-k-cni",
+      "from": "k",
+      "to": "cni"
+    },
+    {
+      "id": "e6-k-csi",
+      "from": "k",
+      "to": "csi"
+    },
+    {
+      "id": "e7-k-obs",
+      "from": "k",
+      "to": "obs"
+    },
+    {
+      "id": "e8-k-sec",
+      "from": "k",
+      "to": "sec"
+    },
+    {
+      "id": "e9-k-edge",
+      "from": "k",
+      "to": "edge"
+    }
+  ],
+  "mainPath": [
+    "app",
+    "del",
+    "k",
+    "csi"
+  ]
+}
