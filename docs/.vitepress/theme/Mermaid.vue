@@ -2,8 +2,9 @@
 // Mermaid 静态图：按类型着色的圆角卡片、点阵画布、标题栏，跟随站点深浅色。
 // 写法：源码第一行 `%% title: 标题`，节点加 `:::frontend` / `:::backend` / `:::database` / `:::cloud`
 // / `:::security` / `:::messagebus` / `:::external`，classDef 在渲染时自动注入。
-// 尺寸：宽度 = min(栏宽, 原始宽度 × 1.2)，窄屏等比收缩、宽屏适度放大，SVG 等比缩放所以文字不会溢出卡片。
-import { computed, onMounted, ref, watch } from 'vue'
+// 尺寸：宽度 = min(栏宽, 原始宽度 × 1.2)，窄屏等比收缩、宽屏适度放大，SVG 等比缩放所以文字不会溢出卡片；
+// 栏宽明显不够时自动换成另一个方向（横排↔竖排），取更宽松的一种。
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
 
 const props = defineProps<{ code: string }>()
@@ -64,6 +65,14 @@ function themeVariables(dark: boolean) {
       }
 }
 
+const canvas = ref<HTMLElement | null>(null)
+let lastRoom = 0
+
+function naturalWidth(markup: string): number {
+  const m = markup.match(/max-width:\s*([\d.]+)px/)
+  return m ? parseFloat(m[1]) : 0
+}
+
 // 把 Mermaid 写死的 max-width 换成自适应宽度
 function responsive(markup: string): string {
   const m = markup.match(/max-width:\s*([\d.]+)px/)
@@ -78,17 +87,32 @@ function responsive(markup: string): string {
 async function render() {
   try {
     const { default: mermaid } = await import('mermaid')
+    // 手机等窄栏：标签换行更早、间距更紧，让图更窄
+    const narrow = (canvas.value?.clientWidth ?? 680) < 480
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
       theme: 'base',
       themeVariables: { ...themeVariables(isDark.value), fontFamily: 'inherit', fontSize: '13px' },
-      flowchart: { curve: 'basis', nodeSpacing: 24, rankSpacing: 38, padding: 12, diagramPadding: 8, htmlLabels: true, wrappingWidth: 170 },
-      sequence: { mirrorActors: false, actorMargin: 20, messageMargin: 30, boxMargin: 6, noteMargin: 6, wrap: true, width: 96, height: 40 },
+      flowchart: narrow
+        ? { curve: 'basis', nodeSpacing: 12, rankSpacing: 26, padding: 8, diagramPadding: 4, htmlLabels: true, wrappingWidth: 96 }
+        : { curve: 'basis', nodeSpacing: 24, rankSpacing: 38, padding: 12, diagramPadding: 8, htmlLabels: true, wrappingWidth: 170 },
+      sequence: { mirrorActors: false, actorMargin: narrow ? 8 : 20, messageMargin: 30, boxMargin: 6, noteMargin: 6, wrap: true, width: narrow ? 64 : 96, height: 40 },
       state: { padding: 10 },
     })
-    const id = `mermaid-${Math.random().toString(36).slice(2)}-${seq++}`
-    const result = await mermaid.render(id, withClassDefs(source.value, isDark.value))
+    const code = withClassDefs(source.value, isDark.value)
+    let result = await mermaid.render(`mermaid-${Math.random().toString(36).slice(2)}-${seq++}`, code)
+    // 栏宽不够（会缩到 85% 以下）时，按另一个方向再排一次，取缩放后更大的那个：
+    // 横排的长流程改竖排，竖排的宽分叉改横排。桌面宽度下保持原设计。
+    const room = (canvas.value?.clientWidth ?? 680) - 28
+    const width = naturalWidth(result.svg)
+    const dir = code.match(/^(\s*flowchart\s+)(LR|TB)/m)
+    if (dir && width * 0.85 > room) {
+      const flipped = code.replace(dir[0], dir[1] + (dir[2] === 'LR' ? 'TB' : 'LR'))
+      const alt = await mermaid.render(`mermaid-${Math.random().toString(36).slice(2)}-${seq++}`, flipped)
+      if (naturalWidth(alt.svg) < width) result = alt
+    }
+    lastRoom = room
     svg.value = responsive(result.svg)
     error.value = ''
   } catch (e) {
@@ -96,14 +120,28 @@ async function render() {
   }
 }
 
-onMounted(render)
+// 旋转屏幕、调整窗口后栏宽变化较大时重新选择方向
+let timer: ReturnType<typeof setTimeout> | undefined
+function onResize() {
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    const room = (canvas.value?.clientWidth ?? 0) - 28
+    if (room > 0 && Math.abs(room - lastRoom) > 80) render()
+  }, 300)
+}
+
+onMounted(() => {
+  render()
+  window.addEventListener('resize', onResize)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 watch(isDark, render)
 </script>
 
 <template>
   <figure class="mermaid-diagram" :class="{ dark: isDark }">
     <header v-if="title" class="mermaid-title"><span class="dot" />{{ title }}</header>
-    <div class="mermaid-canvas">
+    <div ref="canvas" class="mermaid-canvas">
       <div v-if="svg" class="mermaid-svg" v-html="svg" />
       <pre v-else-if="error" class="mermaid-error">{{ error }}</pre>
       <div v-else class="mermaid-loading">图表加载中…</div>

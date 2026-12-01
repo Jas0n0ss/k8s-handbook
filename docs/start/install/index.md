@@ -33,16 +33,37 @@
 ```mermaid
 %% title: 选择部署工具
 flowchart TB
-  q1{{"用途？"}}:::security
-  q1 -- 学原理 --> ka("kubeadm"):::backend
-  q1 -- 批量建集群 --> ca("Cluster API"):::cloud
-  q1 -- 长期运行 --> q2{{"机器？"}}:::security
-  q2 -- 边缘 / 小主机 --> k3("k3s"):::frontend
-  q2 -- 服务器 / VM --> q3{{"偏好？"}}:::security
-  q3 -- 国内网络 --> kz("kubeasz"):::backend
-  q3 -- Ansible --> ks("Kubespray"):::backend
-  q3 -- 加固 ---> r2("RKE2"):::security
-  q3 -- 免运维 OS ---> ta("Talos"):::external
+  subgraph g0[" "]
+    direction LR
+    q0{{"只是学原理？"}}:::security -- 是 --> ka("kubeadm"):::backend
+  end
+  subgraph g1[" "]
+    direction LR
+    q1{{"批量交付很多集群？"}}:::security -- 是 --> ca("Cluster API"):::cloud
+  end
+  subgraph g2[" "]
+    direction LR
+    q2{{"边缘 / 小主机？"}}:::security -- 是 --> k3("k3s"):::frontend
+  end
+  subgraph g3[" "]
+    direction LR
+    q3{{"国内网络、要中文文档？"}}:::security -- 是 --> kz("kubeasz"):::backend
+  end
+  subgraph g4[" "]
+    direction LR
+    q4{{"团队熟悉 Ansible？"}}:::security -- 是 --> ks("Kubespray"):::backend
+  end
+  subgraph g5[" "]
+    direction LR
+    q5{{"要开箱加固？"}}:::security -- 是 --> r2("RKE2"):::security
+  end
+  ta("Talos<br/>不可变 OS"):::external
+  g0 -- 否 --> g1
+  g1 -- 否 --> g2
+  g2 -- 否 --> g3
+  g3 -- 否 --> g4
+  g4 -- 否 --> g5
+  g5 -- 否 --> ta
 ```
 
 只有 3 台机器：3 台都做控制面并兼跑业务。kubeasz 按其页面「最少节点」一行配置；k3s、RKE2 的控制面默认就能调度业务 Pod；kubeadm 需要去掉控制面的污点（`kubectl taint nodes --all node-role.kubernetes.io/control-plane-`）。

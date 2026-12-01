@@ -9,20 +9,9 @@
 ## 一、推荐部署顺序
 
 ```mermaid
-%% title: 实验环境组件依赖
+%% title: 实验环境组件依赖（推荐部署顺序）
 flowchart TB
-  cni("CNI"):::cloud --> lb("MetalLB"):::messagebus --> tr("Traefik"):::frontend
-  cni --> st[("存储<br/>local-path · NFS")]:::database
-  tr --> cm("cert-manager"):::security
-  tr --> ar("Argo CD"):::cloud
-  st --> pr("Prometheus"):::backend --> lo("Loki"):::backend
-  st --> ve("Velero"):::database
-  cm --> hb("Harbor"):::database
-  st --> hb
-  cm --> ra("Rancher"):::frontend
-  ar ---> ky("Kyverno"):::security
-  ar ---> app("业务应用"):::frontend
-  hb --> tv("Trivy"):::security
+  s0("-1 建集群<br/>kubeadm / Kubespray / RKE2 / k3s"):::external --> s1("0 CNI"):::cloud --> s2("1–2 MetalLB → Traefik<br/>+ Gateway API"):::frontend --> s3("3 cert-manager"):::security --> s4[("4–5 存储 + Velero 备份")]:::database --> s5("6 Argo CD"):::cloud --> s6("7–8 Rancher · Harbor"):::backend --> s7("9 监控 + 日志<br/>Prometheus · Loki"):::backend --> s8("10 安全<br/>Kyverno · Trivy"):::security --> s9("11 业务应用"):::frontend
 ```
 
 | 步骤 | 组件 | 目录 | 关键产出 |
