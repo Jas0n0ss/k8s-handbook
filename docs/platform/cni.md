@@ -101,30 +101,15 @@ Calico 把 Pod 地址池建模成 `IPPool`，仓库里的 `default-ipv4-ippool.y
 
 ```mermaid
 %% title: Pod 报文的转发路径
-flowchart LR
-  subgraph L_src["源节点"]
-    a("<b>Pod A 发出报文</b>"):::frontend
-    v("<b>veth 进入宿主机</b>"):::backend
-    same("<b>同节点？</b>"):::security
-  end
-  subgraph L_path["转发方式"]
-    mode("<b>封装模式</b>"):::security
-    tun("<b>IPIP / VXLAN<br/>隧道</b>"):::cloud
-    bgp("<b>BGP 下一跳</b>"):::cloud
-  end
-  subgraph L_dst["目的"]
-    local("<b>查路由</b><br/>直接转发"):::backend
-    peer("<b>对端 veth →<br/>Pod B</b>"):::frontend
-  end
-  a --> v
-  v --> same
-  same -- "是" --> local
-  same -- "否" --> mode
-  mode -- "overlay" --> tun
-  mode -- "BGP" --> bgp
+flowchart TB
+  a("Pod A 发出报文"):::frontend --> v("经 veth 进入宿主机"):::backend --> same{{"目标在同一节点？"}}:::security
+  same -- 是 --> local("查路由<br/>直接转发到 veth"):::backend
+  same -- 否 --> mode{{"封装模式"}}:::security
+  mode -- IPIP / VXLAN --> tun("隧道送到对端节点"):::cloud
+  mode -- BGP --> bgp("按 BGP 学到的<br/>下一跳转发"):::cloud
+  local --> peer("对端 veth → Pod B"):::frontend
   tun --> peer
   bgp --> peer
-  local --> peer
 ```
 
 > 图：一个 Pod 到另一个 Pod 的报文在 Calico 中的三条可能路径，分叉点是同节点判断与封装模式。

@@ -11,29 +11,9 @@ prereq: "Git、容器、Kubernetes 基础"
 
 ```mermaid
 %% title: DevOps 闭环
-flowchart LR
-  subgraph L_build["交付"]
-    p("<b>Plan</b><br/>需求与容量"):::external
-    c("<b>Code</b><br/>分支与评审"):::frontend
-    b("<b>Build</b><br/>构建与制品"):::backend
-    t("<b>Test</b><br/>测试与扫描"):::security
-    r("<b>Release</b><br/>版本与审批"):::messagebus
-    d("<b>Deploy</b><br/>GitOps 与灰度"):::cloud
-  end
-  subgraph L_run["运行与反馈"]
-    f("<b>Feedback</b><br/>复盘与改进"):::frontend
-    m[("<b>Observe</b><br/>指标 / 日志 / 链路")]:::database
-    o("<b>Operate</b><br/>SRE 与值班"):::backend
-  end
-  p --> c
-  c --> b
-  b --> t
-  t --> r
-  r --> d
-  d --> o
-  o --> m
-  m --> f
-  f -. "下一轮" .-> p
+flowchart TB
+  p("计划与编码<br/>需求 · 分支 · 评审"):::external --> b("构建与测试<br/>制品 · 扫描"):::backend --> r("发布与部署<br/>审批 · GitOps · 灰度"):::cloud --> o("运行与观测<br/>值班 · 指标 · 日志 · 链路"):::security --> f("反馈<br/>复盘与改进"):::frontend
+  f -. 下一轮 .-> p
 ```
 
 > 图：DevOps 是一个反馈闭环，而不是一条单向流水线。任何一段断开，交付都会退化成手工操作。

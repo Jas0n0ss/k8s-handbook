@@ -8,20 +8,10 @@
 
 ```mermaid
 %% title: Loki + Alloy：集群日志
-flowchart LR
-  subgraph L_src["来源"]
-    p("<b>Pod 日志</b>"):::frontend
-    ev("<b>Kubernetes<br/>Events</b>"):::messagebus
-  end
-  subgraph L_pipe["处理与查询"]
-    a("<b>Grafana Alloy</b>"):::backend
-    l[("<b>Loki</b><br/>单体模式")]:::database
-    g("<b>Grafana</b>"):::frontend
-  end
-  p --> a
-  ev --> a
-  a -- "push" --> l
-  l -- "LogQL" --> g
+flowchart TB
+  p("Pod 日志"):::frontend --> a("Grafana Alloy"):::backend
+  ev("Kubernetes Events"):::messagebus --> a
+  a -- push --> l[("Loki<br/>单体模式")]:::database --> g("Grafana"):::frontend
 ```
 
 | 文件 | 说明 |

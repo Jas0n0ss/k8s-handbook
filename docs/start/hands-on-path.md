@@ -4,26 +4,8 @@
 
 ```mermaid
 %% title: 动手路线：部署 → 理解 → 学习 → 掌握
-flowchart LR
-  subgraph L_stage["阶段"]
-    s1("<b>阶段 1 · 部署</b>"):::external
-    s2("<b>阶段 2 · 理解</b>"):::backend
-    s3("<b>阶段 3 · 学习</b>"):::cloud
-    s4("<b>阶段 4 · 掌握</b>"):::security
-  end
-  subgraph L_topic["重点内容"]
-    a1("<b>kind / k3s</b><br/>kubeadm"):::frontend
-    a2("<b>网络 存储</b><br/>入口"):::frontend
-    a3("<b>GitOps 监控</b><br/>日志 备份 安全"):::frontend
-    a4("<b>HA 升级</b><br/>故障演练 认证"):::frontend
-  end
-  s1 --> s2
-  s2 --> s3
-  s3 --> s4
-  s1 -.-> a1
-  s2 -.-> a2
-  s3 -.-> a3
-  s4 -.-> a4
+flowchart TB
+  s1("阶段 1 · 部署<br/>kind / k3s / kubeadm"):::external --> s2("阶段 2 · 理解<br/>网络 · 存储 · 入口"):::backend --> s3("阶段 3 · 学习<br/>GitOps · 监控 · 日志<br/>备份 · 安全"):::cloud --> s4("阶段 4 · 掌握<br/>HA · 升级<br/>故障演练 · 认证"):::security
 ```
 
 ## 阶段 1：部署 —— 先让集群跑起来

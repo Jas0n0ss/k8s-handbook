@@ -35,22 +35,14 @@ Kubernetes 对网络有三条基本要求：
 
 ```mermaid
 %% title: 跨节点 Pod 通信
-flowchart LR
-  subgraph L_n1["Node 1"]
-    pa("<b>Pod A</b><br/>10.244.1.10"):::frontend
-    v1("<b>veth</b>"):::backend
-    b1("<b>cni0 / 路由</b>"):::cloud
+flowchart TB
+  subgraph n1["Node 1"]
+    pa("Pod A<br/>10.244.1.10"):::frontend --> b1("veth → cni0"):::backend
   end
-  subgraph L_n2["Node 2"]
-    b2("<b>cni0 / 路由</b>"):::cloud
-    v2("<b>veth</b>"):::backend
-    pb("<b>Pod B</b><br/>10.244.2.20"):::frontend
+  subgraph n2["Node 2"]
+    b2("cni0 → veth"):::backend --> pb("Pod B<br/>10.244.2.20"):::frontend
   end
-  pa --> v1
-  v1 --> b1
-  b1 == "VXLAN / BGP / 路由" ==> b2
-  b2 --> v2
-  v2 --> pb
+  b1 == "VXLAN / BGP / 直接路由" ==> b2
 ```
 
 > 图：跨节点 Pod 通信由 CNI 负责；具体封装或路由方式取决于插件配置。

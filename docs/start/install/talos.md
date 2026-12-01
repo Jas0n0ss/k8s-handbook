@@ -13,24 +13,8 @@ Talos 是只为运行 Kubernetes 设计的 Linux：没有 SSH、没有 shell、�
 
 ```mermaid
 %% title: Talos 部署流程
-flowchart LR
-  subgraph L_boot["引导"]
-    iso("<b>启动 ISO</b><br/>维护模式 + DHCP"):::external
-  end
-  subgraph L_cp["控制面"]
-    gen("<b>生成配置</b><br/>talosctl gen<br/>config"):::security
-    ap("<b>apply-config</b><br/>controlplane.yaml"):::backend
-    boot1[("<b>bootstrap etcd</b><br/>只执行一次")]:::database
-  end
-  subgraph L_wk["工作节点"]
-    kc("<b>kubeconfig +<br/>CNI</b><br/>Cilium"):::cloud
-    ver("<b>验收</b><br/>talosctl health"):::frontend
-  end
-  iso --> gen
-  gen --> ap
-  ap --> boot1
-  boot1 --> kc
-  kc --> ver
+flowchart TB
+  iso("1 启动 ISO<br/>维护模式 · DHCP 保留地址"):::external --> gen("2 生成配置<br/>talosctl gen config"):::backend --> ap("3 apply-config<br/>下发到每台节点"):::messagebus --> boot("4 bootstrap etcd<br/>只执行一次"):::security --> kc("5 kubeconfig + Cilium"):::cloud --> ver("6 验收<br/>talosctl health"):::security
 ```
 
 ## 前置条件

@@ -99,30 +99,12 @@ Composition 把 `Database` 映射成一组托管资源（`RDSInstance`、`DBSubn
 
 ```mermaid
 %% title: 平台工程：从门户到集群
-flowchart LR
-  subgraph L_dev["开发者"]
-    d("<b>应用团队</b>"):::external
-    p("<b>Backstage</b><br/>模板 / 门户"):::frontend
-  end
-  subgraph L_plat["平台层"]
-    api("<b>Golden Path<br/>API</b><br/>Claim /<br/>Application"):::security
-    git[("<b>GitOps 仓库</b>")]:::database
-    xp("<b>Crossplane</b><br/>云资源"):::cloud
-    cd("<b>Argo CD /<br/>Fleet</b>"):::backend
-  end
-  subgraph L_run["运行环境"]
-    k("<b>Karmada</b><br/>放置策略"):::messagebus
-    cloud("<b>云 API</b>"):::cloud
-    c1("<b>成员集群 / 边缘</b>"):::cloud
-  end
-  d --> p
-  p --> api
-  api --> xp
-  api --> git
-  git --> cd
-  cd --> k
-  k --> c1
-  xp --> cloud
+flowchart TB
+  d("应用团队"):::external --> p("Backstage<br/>模板 / 门户"):::frontend --> api("Golden Path API<br/>Claim / Application"):::security
+  api --> xp("Crossplane"):::cloud --> cloud[("云 API")]:::database
+  api --> git[("GitOps 仓库")]:::database --> cd("Argo CD / Fleet"):::backend --> k("Karmada<br/>放置策略"):::messagebus
+  k --> c1("成员集群"):::cloud
+  k --> c2("边缘节点"):::cloud
 ```
 
 > 图：门户只负责入口与模板，真正的约束在 Golden Path API 与 GitOps 仓库上；放置与容灾交给多集群控制面。

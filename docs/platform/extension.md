@@ -24,24 +24,12 @@ CRD 是最轻的扩展：向 kube-apiserver 注册新的 group/version/kind，�
 
 ```mermaid
 %% title: 扩展 Kubernetes API 的三种方式
-flowchart LR
-  subgraph L_client["客户端"]
-    u("<b>kubectl /<br/>client-go</b>"):::external
-    c("<b>Controller /<br/>Operator</b><br/>watch +<br/>reconcile"):::backend
-  end
-  subgraph L_api["API Server"]
-    a("<b>kube-apiserver</b>"):::security
-    x("<b>extension<br/>apiserver</b><br/>APIService 代理"):::backend
-  end
-  subgraph L_store["存储"]
-    e[("<b>etcd</b><br/>内置资源 + CRD")]:::database
-    d[("<b>自有存储</b>")]:::database
-  end
-  u --> a
-  a -- "内置 / CRD" --> e
-  a -- "聚合层代理" --> x
-  x --> d
-  c -- "watch" --> a
+flowchart TB
+  u("kubectl / client-go"):::external --> api("kube-apiserver"):::security
+  api -- ① 内置资源 --> etcd[("etcd")]:::database
+  api -- ② CRD --> etcd
+  api -- ③ APIService 代理 --> ext("extension apiserver"):::backend --> own[("自有存储")]:::database
+  ctrl("Controller / Operator"):::cloud -- watch + reconcile --> api
 ```
 
 | 方式 | 新增资源类型 | 数据存储 | 适用场景 |

@@ -34,26 +34,12 @@ prereq: "StatefulSet、PVC、Service、Secret"
 
 ```mermaid
 %% title: WordPress + MySQL 的请求与存储
-flowchart LR
-  subgraph L_entry["入口"]
-    b("<b>浏览器</b>"):::external
-    i("<b>Traefik<br/>Ingress</b><br/>blog.home.arpa"):::frontend
-  end
-  subgraph L_app["应用"]
-    w("<b>wordpress × 2</b><br/>Deployment"):::backend
-    m[("<b>mysql-0</b><br/>headless mysql")]:::database
-  end
-  subgraph L_data["存储"]
-    u[("<b>wordpress-html</b><br/>RWX · nfs-csi")]:::database
-    p[("<b>data-mysql-0</b><br/>RWO")]:::database
-    bk("<b>备份 CronJob</b><br/>mysqldump"):::messagebus
-  end
-  b --> i
-  i --> w
-  w -- "mysql-0.mysql:3306" --> m
-  w -. "/var/www/html" .-> u
-  m -.-> p
-  bk -- "每日导出" --> m
+flowchart TB
+  b("浏览器"):::external --> ing("Traefik Ingress<br/>blog.home.arpa"):::frontend --> w("wordpress × 2<br/>Deployment"):::backend
+  w -- "mysql-0.mysql:3306" --> m("mysql-0<br/>StatefulSet"):::database
+  w --- html[("wordpress-html<br/>RWX · nfs-csi")]:::database
+  m --- data[("data-mysql-0<br/>RWO")]:::database
+  bk("备份 CronJob<br/>每日 mysqldump"):::messagebus -.-> m
 ```
 
 > 图：单容器路径的请求与存储关系。应用 Pod 无状态，状态分别落在 MySQL 数据卷和 WordPress 上传目录。

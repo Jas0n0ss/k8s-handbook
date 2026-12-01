@@ -13,17 +13,9 @@ prereq: "核心对象、网络、存储"
 
 ```mermaid
 %% title: 排障五步法
-flowchart LR
-  a("<b>定义现象</b>"):::external
-  b("<b>确定边界</b>"):::security
-  c[("<b>收集证据</b>")]:::database
-  d("<b>提出假设</b>"):::backend
-  e("<b>验证并修复</b>"):::cloud
-  a --> b
-  b --> c
-  c --> d
-  d --> e
-  e -. "未解决" .-> c
+flowchart TB
+  a("① 定义现象"):::external --> b("② 确定边界"):::security --> c("③ 收集证据"):::database --> d("④ 提出假设"):::backend --> e("⑤ 验证并修复"):::cloud
+  e -. 未解决 .-> c
 ```
 
 > 图：不要跳过「确定边界」。同一个 502，可能是 Pod、Service、Ingress、CNI 或外部 LB 的问题。

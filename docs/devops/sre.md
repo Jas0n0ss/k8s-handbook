@@ -35,24 +35,8 @@ SLO 不是越高越好。99.99% 意味着更贵的冗余与更慢的发布；先
 
 ```mermaid
 %% title: 事故响应流程
-flowchart LR
-  subgraph L_resp["响应"]
-    a("<b>检测</b><br/>告警 / 用户报告"):::external
-    b("<b>分级</b><br/>SEV1–4"):::security
-    c("<b>召集 IC</b><br/>指挥 + 沟通"):::messagebus
-    d("<b>止血</b><br/>回滚 / 降级 / 扩容"):::backend
-    e("<b>恢复验证</b><br/>SLI 回到正常"):::cloud
-  end
-  subgraph L_learn["复盘"]
-    f("<b>复盘</b><br/>无责"):::frontend
-    g[("<b>改进项</b><br/>有负责人和期限")]:::database
-  end
-  a --> b
-  b --> c
-  c --> d
-  d --> e
-  e --> f
-  f --> g
+flowchart TB
+  a("检测<br/>告警 / 用户报告"):::external --> b("分级<br/>SEV1–4"):::security --> c("召集 IC<br/>指挥与沟通"):::messagebus --> d("止血与恢复<br/>回滚 · 降级 · 扩容"):::backend --> e("复盘与改进<br/>无责复盘 · 改进项"):::frontend
 ```
 
 - **Incident Commander（IC）**：负责决策与协调，不亲自修。

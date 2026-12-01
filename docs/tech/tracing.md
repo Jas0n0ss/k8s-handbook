@@ -32,30 +32,17 @@ prereq: "Prometheus 监控、日志与 ELK / Loki"
 
 ```mermaid
 %% title: 可观测性数据流
-flowchart LR
-  subgraph L_app["应用"]
-    a("<b>业务 Pod</b><br/>OTel SDK"):::frontend
-  end
-  subgraph L_trace["链路与展示"]
-    col("<b>OTel Collector</b><br/>采样 / 脱敏"):::backend
-    t[("<b>Tempo</b>")]:::database
-    j[("<b>Jaeger</b>")]:::database
-    g("<b>Grafana</b>"):::frontend
-    am("<b>Alertmanager</b>"):::security
-  end
-  subgraph L_sig["指标与日志"]
-    p[("<b>Prometheus</b><br/>/metrics")]:::database
-    l[("<b>Loki</b><br/>stdout +<br/>trace_id")]:::database
-  end
-  a -- "OTLP" --> col
-  col --> t
-  col --> j
-  a -.-> p
-  a -.-> l
-  t --> g
+flowchart TB
+  a("业务 Pod<br/>OTel SDK"):::frontend -- OTLP --> col("OTel Collector<br/>采样 · 脱敏"):::backend
+  col --> t[("Tempo")]:::database
+  col --> j[("Jaeger")]:::database
+  a -- /metrics --> p[("Prometheus")]:::database
+  a -- stdout + trace_id --> l[("Loki")]:::database
+  t --> g("Grafana"):::frontend
+  j --> g
   p --> g
   l --> g
-  g -- "告警" --> am
+  g -- 告警 --> am("Alertmanager"):::security
 ```
 
 > 图：应用同时产出三类信号，Collector 负责加工与分流，Grafana 用 trace_id 把三者拼回一次请求。

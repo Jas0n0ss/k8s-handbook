@@ -10,42 +10,19 @@
 
 ```mermaid
 %% title: 实验环境组件依赖
-flowchart LR
-  subgraph L_net["网络与入口"]
-    cni("<b>CNI</b>"):::cloud
-    lb("<b>MetalLB</b>"):::messagebus
-    tr("<b>Traefik</b><br/>+ Gateway API"):::frontend
-    cm("<b>cert-manager</b>"):::security
-  end
-  subgraph L_plat["平台"]
-    ar("<b>Argo CD</b>"):::cloud
-    hb[("<b>Harbor</b><br/>依赖存储")]:::database
-    ra("<b>Rancher</b>"):::frontend
-  end
-  subgraph L_gov["治理与业务"]
-    app("<b>业务应用</b>"):::frontend
-    ky("<b>Kyverno</b>"):::security
-    tv("<b>Trivy Operator</b>"):::security
-  end
-  subgraph L_store["存储与观测"]
-    st[("<b>存储</b><br/>local-path /<br/>NFS / Longhorn")]:::database
-    ve[("<b>Velero</b><br/>+ SeaweedFS")]:::database
-    pr("<b>Prometheus</b><br/>+ Grafana"):::backend
-    lo("<b>Loki + Alloy</b>"):::backend
-  end
-  cni --> lb
-  lb --> tr
-  tr --> cm
-  cni --> st
-  st --> ve
-  st --> pr
-  pr --> lo
-  tr --> ar
-  cm --> hb
-  cm --> ra
-  ar --> app
-  ar --> ky
-  hb --> tv
+flowchart TB
+  cni("CNI"):::cloud --> lb("MetalLB"):::messagebus --> tr("Traefik"):::frontend
+  cni --> st[("存储<br/>local-path · NFS")]:::database
+  tr --> cm("cert-manager"):::security
+  tr --> ar("Argo CD"):::cloud
+  st --> pr("Prometheus"):::backend --> lo("Loki"):::backend
+  st --> ve("Velero"):::database
+  cm --> hb("Harbor"):::database
+  st --> hb
+  cm --> ra("Rancher"):::frontend
+  ar ---> ky("Kyverno"):::security
+  ar ---> app("业务应用"):::frontend
+  hb --> tv("Trivy"):::security
 ```
 
 | 步骤 | 组件 | 目录 | 关键产出 |

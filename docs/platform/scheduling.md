@@ -59,25 +59,11 @@ KEDA 是 CNCF 毕业项目，不替代 HPA，而是在它前面加一层事件�
 
 ```mermaid
 %% title: KEDA 事件驱动扩缩容
-flowchart LR
-  subgraph L_src["事件源"]
-    src("<b>事件源</b><br/>cron / Kafka /<br/>Prometheus"):::external
-  end
-  subgraph L_keda["KEDA"]
-    op("<b>KEDA Operator</b>"):::backend
-    so("<b>ScaledObject</b>"):::messagebus
-    ma("<b>Metrics API</b>"):::backend
-  end
-  subgraph L_k8s["Kubernetes"]
-    hpa("<b>HPA</b><br/>KEDA 托管"):::cloud
-    dep("<b>Deployment</b><br/>0 ↔ N"):::frontend
-  end
-  src -- "轮询" --> op
-  op -- "读取" --> so
-  so -- "生成" --> hpa
-  op --> ma
-  ma -- "external.metrics" --> hpa
-  hpa -- "扩缩" --> dep
+flowchart TB
+  src("事件源<br/>cron / Kafka / Prometheus"):::external -- 轮询 --> op("KEDA Operator"):::backend
+  op -- 读取 --> so("ScaledObject"):::messagebus -- 生成 --> hpa("HPA"):::cloud
+  op --> ma("KEDA Metrics API"):::backend -- external.metrics --> hpa
+  hpa -- 扩缩 --> dep("Deployment<br/>0 ↔ N"):::frontend
 ```
 
 > 图：KEDA 感知事件并生成外部指标，HPA 执行扩缩容，二者通过 ScaledObject 绑定。

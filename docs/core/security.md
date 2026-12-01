@@ -23,18 +23,14 @@ prereq: "架构与对象模型、网络"
 
 ```mermaid
 %% title: API 请求的三道关卡
-flowchart LR
-  u("<b>请求</b>"):::external
-  authn("<b>认证</b><br/>你是谁"):::security
-  authz("<b>授权</b><br/>你能做什么"):::security
-  adm("<b>准入</b><br/>请求是否合规"):::security
-  exec[("<b>持久化 / 执行</b><br/>写入 etcd")]:::database
-  audit("<b>审计日志</b>"):::messagebus
+flowchart TB
+  u("请求"):::external
+  subgraph apis["kube-apiserver"]
+    authn("认证<br/>你是谁"):::security --> authz("授权<br/>你能做什么"):::security --> adm("准入<br/>是否合规"):::security
+  end
   u --> authn
-  authn --> authz
-  authz --> adm
-  adm --> exec
-  exec --> audit
+  adm --> etcd[("持久化<br/>etcd")]:::database
+  apis -. 每个阶段都记录 .-> audit("审计日志"):::messagebus
 ```
 
 > 图：API Server 的请求处理链。任何一层拒绝，请求都不会落库。

@@ -15,54 +15,30 @@ kubeadm 是 Kubernetes 官方的集群引导工具，Kubespray、KubeKey 等工�
 
 ```mermaid
 %% title: kubeadm 高可用拓扑：堆叠 etcd + kube-vip
-flowchart LR
-  subgraph L_entry["入口"]
-    w1("<b>worker-1</b><br/>192.168.2.21"):::external
-    w2("<b>worker-2</b><br/>192.168.2.22"):::external
-    vip("<b>VIP :6443</b><br/>192.168.2.100 ·<br/>kube-vip"):::security
+flowchart TB
+  w1("worker-1<br/>192.168.2.21"):::external --> vip
+  w2("worker-2<br/>192.168.2.22"):::external --> vip
+  vip("VIP 192.168.2.100:6443<br/>kube-vip"):::messagebus
+  subgraph cps["控制面（每台：apiserver + etcd）"]
+    cp1("cp-1<br/>192.168.2.11"):::security
+    cp2("cp-2<br/>192.168.2.12"):::security
+    cp3("cp-3<br/>192.168.2.13"):::security
   end
-  subgraph L_cp["控制平面（每台：apiserver + etcd）"]
-    cp1("<b>cp-1</b><br/>192.168.2.11"):::backend
-    cp2("<b>cp-2</b><br/>192.168.2.12"):::backend
-    cp3("<b>cp-3</b><br/>192.168.2.13"):::backend
-  end
-  subgraph L_wk["工作节点"]
-    e[("<b>etcd 集群</b><br/>3 成员 Raft")]:::database
-  end
-  w1 --> vip
-  w2 --> vip
   vip --> cp1
   vip --> cp2
   vip --> cp3
-  cp1 -.-> e
-  cp2 -.-> e
-  cp3 -.-> e
+  cps -. etcd 3 成员 Raft .-> e[("etcd 集群")]:::database
 ```
 
 部署顺序：
 
 ```mermaid
 %% title: kubeadm 高可用部署流程
-flowchart LR
-  subgraph L_node["每台节点"]
-    prep("<b>准备系统</b><br/>swap / 内核 /<br/>containerd"):::external
-  end
-  subgraph L_cp["第一台控制面"]
-    kv("<b>kube-vip（<br/>cp-1）</b><br/>init 后 VIP 生效"):::security
-    init("<b>kubeadm init</b><br/>上传证书"):::backend
-    cni("<b>安装 CNI</b><br/>Cilium"):::cloud
-  end
-  subgraph L_join["其余节点"]
-    j1("<b>加入控制面</b><br/>join 后再装<br/>kube-vip"):::messagebus
-    j2("<b>加入工作节点</b><br/>kubeadm join"):::messagebus
-    ver("<b>验收</b><br/>Ready + CoreDNS"):::frontend
-  end
-  prep --> kv
-  kv --> init
-  init --> cni
-  cni --> j1
-  cni --> j2
-  j1 --> ver
+flowchart TB
+  prep("1 准备系统<br/>swap · 内核 · containerd"):::external --> kv("2 cp-1 准备 kube-vip"):::messagebus --> init("3 kubeadm init<br/>init 后 VIP 生效"):::security --> cni("4 安装 CNI<br/>Cilium"):::cloud
+  cni --> j1("5 cp-2 / cp-3 加入<br/>join 后再装 kube-vip"):::security
+  cni --> j2("5 工作节点加入"):::backend
+  j1 --> ver("验收<br/>Ready + CoreDNS"):::cloud
   j2 --> ver
 ```
 

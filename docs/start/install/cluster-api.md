@@ -8,24 +8,16 @@ Cluster API（CAPI）把「集群」本身变成 Kubernetes 资源：在一个**
 
 ```mermaid
 %% title: Cluster API：用一个管理集群创建多个集群
-flowchart LR
-  subgraph L_in["声明"]
-    yaml("<b>Cluster YAML</b><br/>MachineDeployment"):::external
+flowchart TB
+  yaml("Cluster / MachineDeployment<br/>YAML"):::external
+  subgraph mgmt["管理集群"]
+    capi("CAPI 核心控制器"):::backend
+    kcp("KubeadmControlPlane"):::security
+    infra("Infrastructure Provider<br/>Docker / vSphere / AWS"):::cloud
   end
-  subgraph L_mgmt["管理集群"]
-    capi("<b>CAPI 核心控制器</b>"):::backend
-    kcp("<b>KubeadmControlPlane</b>"):::security
-    infra("<b>Infrastructure<br/>Provider</b><br/>Docker /<br/>vSphere / AWS"):::cloud
-  end
-  subgraph L_out["工作负载集群"]
-    wa("<b>集群 A</b>"):::frontend
-    wb("<b>集群 B</b>"):::frontend
-  end
-  yaml -- "kubectl apply" --> capi
-  capi --> kcp
-  kcp --> infra
-  infra -- "创建机器并引导" --> wa
-  infra -- "创建机器并引导" --> wb
+  yaml -- kubectl apply --> mgmt
+  mgmt -- 创建机器并引导 --> wa("工作负载集群 A"):::frontend
+  mgmt -- 创建机器并引导 --> wb("工作负载集群 B"):::frontend
 ```
 
 | 文件 | 说明 |
@@ -34,22 +26,8 @@ flowchart LR
 
 ```mermaid
 %% title: Cluster API 本地实验流程
-flowchart LR
-  subgraph L_mgmt["管理集群"]
-    kind("<b>kind 建管理集群</b><br/>capi-mgmt"):::external
-    init("<b>clusterctl<br/>init</b><br/>docker provider"):::security
-    gen("<b>generate<br/>cluster</b><br/>capi-demo.yaml"):::backend
-    apply("<b>kubectl apply</b><br/>创建机器"):::messagebus
-  end
-  subgraph L_work["工作负载集群"]
-    kc("<b>取 kubeconfig</b><br/>+ Cilium"):::cloud
-    ver("<b>验收</b><br/>clusterctl<br/>describe"):::frontend
-  end
-  kind --> init
-  init --> gen
-  gen --> apply
-  apply --> kc
-  kc --> ver
+flowchart TB
+  k("1 kind 建管理集群<br/>capi-mgmt"):::external --> i("2 clusterctl init<br/>Docker provider"):::backend --> g("3 generate cluster<br/>capi-demo.yaml"):::backend --> a("4 kubectl apply<br/>创建机器"):::cloud --> kc("5 取 kubeconfig<br/>装 Cilium"):::messagebus --> v("6 验收<br/>clusterctl describe"):::security
 ```
 
 ## 前置条件

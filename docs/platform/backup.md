@@ -43,26 +43,19 @@ Velero 的定位就是这些局部场景：用 CRD 描述一次备份（Backup�
 
 ```mermaid
 %% title: Velero 备份的两条数据路径
-flowchart LR
-  subgraph L_ctrl["Velero"]
-    s("<b>velero server</b>"):::backend
-    n("<b>node-agent</b><br/>DaemonSet ·<br/>Kopia"):::backend
-  end
-  subgraph L_k8s["集群"]
-    api("<b>kube-apiserver</b><br/>Backup CR / 资源<br/>清单"):::security
-    pv[("<b>Pod 卷</b><br/>文件数据")]:::database
-    vsc("<b>CSI 快照</b><br/>VolumeSnapshotContent"):::messagebus
-  end
-  subgraph L_store["存储"]
-    o[("<b>对象存储</b><br/>SeaweedFS S3")]:::database
-    pvc("<b>新 PVC</b><br/>恢复"):::cloud
-  end
-  s -- "watch / 导出清单" --> api
-  s -- "请求快照" --> vsc
-  n -- "读取卷目录" --> pv
-  n -- "Kopia 上传" --> o
-  api -. "tar 清单" .-> o
-  vsc -- "dataSource 重建" --> pvc
+flowchart TB
+  srv("velero server<br/>对象与编排"):::backend
+  na("node-agent<br/>每节点 · Kopia"):::backend
+  api("kube-apiserver<br/>资源清单"):::security
+  vol[("Pod 卷数据")]:::database
+  snap("CSI 快照"):::messagebus
+  s3[("SeaweedFS S3")]:::database
+  srv -- 导出 --> api
+  srv -- 上传清单 --> s3
+  srv -- 请求快照 --> snap
+  na -- 读取 --> vol
+  na -- 上传数据 --> s3
+  snap -. 恢复时重建 .-> pvc("新 PVC"):::cloud
 ```
 
 > 图：server 只管对象与编排，真正搬数据的是每个节点上的 node-agent。

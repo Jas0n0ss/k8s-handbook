@@ -12,31 +12,14 @@ prereq: "无"
 ```mermaid
 %% title: Kubernetes 技术栈全景
 flowchart LR
-  subgraph L_top["使用者"]
-    app("<b>应用与平台团队</b>"):::external
-    del("<b>交付 / GitOps</b>"):::cloud
-    pe("<b>平台工程</b><br/>基础设施 / 门户<br/>/ 多集群"):::frontend
-  end
-  subgraph L_core["控制面"]
-    k("<b>Kubernetes API</b><br/>控制面"):::security
-  end
-  subgraph L_iface["标准接口与能力"]
-    cri("<b>CRI</b><br/>容器运行时"):::backend
-    cni("<b>CNI</b><br/>Pod 网络"):::cloud
-    csi[("<b>CSI</b><br/>持久存储")]:::database
-    obs("<b>可观测性</b><br/>指标 / 日志 / 链路"):::backend
-    sec("<b>安全与策略</b><br/>认证 / 准入 / 供<br/>应链"):::security
-    edge("<b>边缘 /<br/>Serverless /AI</b>"):::messagebus
-  end
-  app --> del
-  del --> k
-  pe --> k
-  k --> cri
-  k --> cni
-  k --> csi
-  k --> obs
-  k --> sec
-  k --> edge
+  app("应用与平台团队"):::external --> del("交付 / GitOps"):::cloud --> k("Kubernetes API<br/>与控制面"):::security
+  pe("平台工程<br/>基础设施 · 门户 · 多集群"):::frontend --> k
+  k --> cri("CRI<br/>容器运行时"):::backend
+  k --> cni("CNI<br/>Pod 网络"):::cloud
+  k --> csi[("CSI<br/>持久存储")]:::database
+  k --> obs("可观测性<br/>指标 · 日志 · 链路"):::backend
+  k --> sec("安全与策略<br/>认证 · 准入 · 供应链"):::security
+  k --> edge("边缘 / Serverless / AI"):::messagebus
 ```
 
 > 图：Kubernetes 是内核，插件接口是边界，平台工程与交付体系把边界组合成产品。

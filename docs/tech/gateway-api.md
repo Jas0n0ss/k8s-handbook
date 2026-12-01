@@ -29,25 +29,25 @@ Gateway API 把这些问题拆成 **GatewayClass → Gateway → HTTPRoute** 三
 
 ```mermaid
 %% title: Gateway API 的角色分层
-flowchart LR
-  subgraph L_infra["基础设施提供者"]
-    gc("<b>GatewayClass</b><br/>eg"):::cloud
+flowchart TB
+  subgraph infra["基础设施提供者"]
+    gc("GatewayClass<br/>eg"):::cloud
   end
-  subgraph L_ops["集群运维"]
-    g("<b>Gateway</b><br/>prod-gw"):::security
+  subgraph ops["集群运维"]
+    g("Gateway<br/>prod-gw · 监听与 TLS"):::security
   end
-  subgraph L_dev["应用开发"]
-    r1("<b>HTTPRoute</b><br/>demoapp"):::frontend
-    r2("<b>HTTPRoute</b><br/>api"):::frontend
-    s1("<b>demoapp-v1</b>"):::backend
-    s3("<b>api</b>"):::backend
-    s2("<b>demoapp-v2</b>"):::backend
+  subgraph dev["应用团队"]
+    r1("HTTPRoute<br/>demoapp"):::frontend
+    r2("HTTPRoute<br/>api"):::frontend
+    s1("demoapp-v1"):::backend
+    s2("demoapp-v2"):::backend
+    s3("api"):::backend
   end
   gc --> g
-  g -- "parentRefs" --> r1
-  g --> r2
-  r1 -- "90%" --> s1
-  r1 -- "10%" --> s2
+  g -- 挂载路由 --> r1
+  g -- 挂载路由 --> r2
+  r1 -- 90% --> s1
+  r1 -- 10% --> s2
   r2 --> s3
 ```
 

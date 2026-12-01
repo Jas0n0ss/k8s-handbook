@@ -104,26 +104,15 @@ Collector 内部是一条条 pipeline：**receivers → processors → exporters
 
 ```mermaid
 %% title: Collector 的 agent 与 gateway 形态
-flowchart LR
-  subgraph L_node["节点"]
-    a1("<b>应用 Pod</b>"):::frontend
-    a2("<b>应用 Pod</b>"):::frontend
-    ag("<b>Collector<br/>agent</b><br/>DaemonSet"):::backend
+flowchart TB
+  subgraph node["节点"]
+    a1("应用 Pod"):::frontend --> ag("Collector agent<br/>DaemonSet"):::backend
+    a2("应用 Pod"):::frontend --> ag
   end
-  subgraph L_gw["网关"]
-    a3("<b>应用 Pod</b><br/>直连网关"):::frontend
-    g("<b>Collector<br/>gateway</b><br/>采样 / 脱敏 / 路由"):::security
-  end
-  subgraph L_be["后端"]
-    t[("<b>Tempo</b><br/>全量")]:::database
-    j[("<b>Jaeger</b><br/>采样后")]:::database
-  end
-  a1 -- "OTLP" --> ag
-  a2 --> ag
-  ag --> g
-  a3 -- "OTLP" --> g
-  g -- "全量" --> t
-  g -- "采样后" --> j
+  a3("应用 Pod"):::frontend -- 直连 --> gw("Collector gateway<br/>采样 · 脱敏 · 路由"):::security
+  ag --> gw
+  gw -- 全量 --> t[("Tempo")]:::database
+  gw -- 采样后 --> j[("Jaeger")]:::database
 ```
 
 | 形态 | 部署方式 | 适合做的事 |

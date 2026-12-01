@@ -3,7 +3,6 @@ import DefaultTheme from 'vitepress/theme'
 import type { Theme } from 'vitepress'
 import ArticleMeta from './ArticleMeta.vue'
 import Mermaid from './Mermaid.vue'
-import ArchifyDiagram from './ArchifyDiagram.vue'
 import './style.css'
 
 export default {
@@ -15,6 +14,5 @@ export default {
     }),
   enhanceApp({ app }) {
     app.component('Mermaid', Mermaid)
-    app.component('ArchifyDiagram', ArchifyDiagram)
   },
 } satisfies Theme

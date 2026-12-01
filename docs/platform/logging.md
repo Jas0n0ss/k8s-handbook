@@ -38,30 +38,15 @@ Loki 只索引标签，不索引正文。`{namespace="default", pod="demoapp-xxx
 
 ```mermaid
 %% title: Loki 日志链路
-flowchart LR
-  subgraph L_collect["采集"]
-    al("<b>Alloy</b><br/>DaemonSet"):::backend
-    g("<b>Grafana</b>"):::frontend
-  end
-  subgraph L_loki["Loki"]
-    gw("<b>loki-gateway</b>"):::security
-    d("<b>distributor</b>"):::backend
-    i("<b>ingester</b>"):::backend
-  end
-  subgraph L_store["存储与查询"]
-    q("<b>querier</b>"):::backend
-    s[("<b>对象存储</b><br/>SeaweedFS S3")]:::database
-  end
-  al -- "push" --> gw
-  gw --> d
-  d --> i
-  i -- "刷块" --> s
-  q -- "读块" --> s
-  g -. "LogQL" .-> gw
-  gw -.-> q
+flowchart TB
+  al("Alloy<br/>DaemonSet"):::backend -- push --> gw("loki-gateway"):::security --> d("distributor"):::backend --> i("ingester"):::backend -- flush --> s3[("对象存储<br/>SeaweedFS S3")]:::database
+  g("Grafana"):::frontend -- LogQL --> gw
+  gw --> q("querier"):::backend
+  q --> i
+  q --> s3
 ```
 
-> 图：采集器写入经 distributor 到 ingester，ingester flush 到对象存储；querier 同时读 ingester 和对象存储。（图中的 Promtail、MinIO 在实验中分别换成了 Alloy 和 SeaweedFS。）
+> 图：采集器写入经 distributor 到 ingester，ingester flush 到对象存储；querier 同时读 ingester 和对象存储。
 
 MinIO 里通常建三个 bucket：`chunks` 存压缩日志块，`ruler` 存告警规则，`admin` 存管理数据。Loki 访问 MinIO 必须开 `s3ForcePathStyle: true`，因为 MinIO 使用路径风格寻址；没有 TLS 时还要 `insecure: true`。Loki 有单体、简单可扩展和微服务三种模式，实验使用简单可扩展模式。
 

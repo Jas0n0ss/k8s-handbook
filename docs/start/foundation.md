@@ -52,7 +52,30 @@ Docker 依然是本地构建镜像的好工具，Kubernetes 也照样运行 Dock
 | CNI | 创建/删除 Pod 网络与 IP 的调用约定 | Calico、Cilium、Flannel |
 | CSI | 卷的创建、挂载、快照的调用约定 | csi-driver-nfs、Ceph CSI、EBS CSI |
 
-<ArchifyDiagram name="start-foundation-1" title="Kubernetes 组件关系" />
+```mermaid
+%% title: Kubernetes 组件关系
+flowchart TB
+  subgraph cp["控制平面"]
+    sch("kube-scheduler"):::backend
+    cm("controller-manager"):::backend
+    api("kube-apiserver<br/>唯一入口"):::security
+    etcd[("etcd")]:::database
+  end
+  subgraph node["工作节点"]
+    kl("kubelet"):::backend
+    kp("kube-proxy"):::messagebus
+    cr("containerd"):::backend
+    rc("runc"):::backend
+  end
+  sch -- 绑定 Pod --> api
+  cm -- watch / 写 status --> api
+  api <--> etcd
+  api -- 下发 PodSpec --> kl
+  kl -- CRI --> cr -- OCI --> rc
+  kp -- watch Service --> api
+  cni("CNI 插件"):::cloud -. 分配 Pod IP .-> kl
+  csi("CSI 驱动"):::database -. 挂载卷 .-> kl
+```
 
 > 图：组件只与 API Server 对话，kubelet 只认 CRI，运行时不认识 Kubernetes API。
 
@@ -84,27 +107,16 @@ Kubernetes 对网络只提出四条要求：
 
 ```mermaid
 %% title: Pod 网络：跨节点通信与 Service 访问
-flowchart LR
-  subgraph L_n1["节点 1"]
-    pa("<b>Pod A</b><br/>10.244.1.5"):::frontend
-    br1("<b>cni0 网桥</b><br/>veth 对"):::backend
-    dns("<b>CoreDNS</b><br/>解析 Service 名"):::security
+flowchart TB
+  subgraph n1["节点 1"]
+    pa("Pod A<br/>10.244.1.5"):::frontend --> br1("cni0 网桥"):::backend
   end
-  subgraph L_fabric["节点之间"]
-    rt("<b>路由 /<br/>overlay 隧道</b><br/>VXLAN / BGP"):::cloud
-    kp("<b>kube-proxy /<br/>eBPF</b><br/>Service VIP 转发"):::messagebus
+  subgraph n2["节点 2"]
+    br2("cni0 网桥"):::backend --> pb("Pod B<br/>10.244.2.7"):::frontend
   end
-  subgraph L_n2["节点 2"]
-    br2("<b>cni0 网桥</b>"):::backend
-    pb("<b>Pod B</b><br/>10.244.2.7"):::frontend
-  end
-  pa -- "veth" --> br1
-  br1 --> rt
-  rt --> br2
-  br2 --> pb
-  dns -. "解析" .-> pa
-  pa -. "访问 Service VIP" .-> kp
-  kp -. "DNAT" .-> pb
+  br1 -- "overlay / 路由" --> br2
+  dns("CoreDNS"):::security -. 解析 Service 名 .-> pa
+  pa -. 访问 Service VIP .-> kp("kube-proxy / eBPF"):::messagebus -. DNAT .-> pb
 ```
 
 由此可以推出四条需要分别排查的路径：同 Pod 内容器之间、Pod 之间、Pod 到 Service、集群外到 Service。很多「网络不通」的问题，其实卡在第二条之外的 DNS 或 Service 选后端阶段。

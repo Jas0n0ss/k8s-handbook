@@ -41,23 +41,17 @@ prereq: "Service 与 DNS、Ingress、NetworkPolicy"
 
 ```mermaid
 %% title: 服务网格：控制面与 sidecar
-flowchart LR
-  subgraph L_cp["控制面"]
-    i("<b>istiod</b><br/>证书签发 + xDS"):::security
+flowchart TB
+  i("istiod<br/>证书签发 + xDS"):::security
+  subgraph pa["Pod A"]
+    a("app 容器"):::frontend --> sa("sidecar 代理"):::messagebus
   end
-  subgraph L_pa["Pod A"]
-    a("<b>app 容器</b>"):::frontend
-    sa("<b>sidecar 代理</b>"):::messagebus
+  subgraph pb["Pod B"]
+    sb("sidecar 代理"):::messagebus --> b("app 容器"):::backend
   end
-  subgraph L_pb["Pod B"]
-    sb("<b>sidecar 代理</b>"):::messagebus
-    b("<b>app 容器</b>"):::backend
-  end
-  a --> sa
-  sa == "双向 TLS" ==> sb
-  sb --> b
-  i -. "证书 + 配置" .-> sa
-  i -. "证书 + 配置" .-> sb
+  sa == 双向 TLS ==> sb
+  i -. 证书 + 配置 .-> sa
+  i -. 证书 + 配置 .-> sb
 ```
 
 > 图：业务流量不经过控制面，控制面只发证书与配置；控制面挂掉时既有连接继续工作，但新配置不再生效。

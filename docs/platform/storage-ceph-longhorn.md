@@ -49,30 +49,12 @@ Longhorn 把每个节点的本地磁盘切成副本，卷由「一个 engine + N
 
 ```mermaid
 %% title: Longhorn 卷的组成
-flowchart LR
-  subgraph L_k8s["Kubernetes"]
-    pvc("<b>PVC</b>"):::frontend
-    pod("<b>Pod</b>"):::frontend
-  end
-  subgraph L_lh["Longhorn"]
-    p("<b>CSI<br/>provisioner</b>"):::backend
-    m("<b>longhorn-manager</b><br/>DaemonSet"):::backend
-    v("<b>Volume CR</b>"):::messagebus
-    e("<b>Engine</b><br/>每卷一个"):::security
-  end
-  subgraph L_rep["副本（分布在不同节点）"]
-    r1[("<b>Replica A</b>")]:::database
-    r2[("<b>Replica B</b>")]:::database
-    r3[("<b>Replica C</b>")]:::database
-  end
-  pvc --> p
-  p --> m
-  m --> v
-  v --> e
-  e -- "同步写" --> r1
-  e --> r2
-  e --> r3
-  e -. "块设备" .-> pod
+flowchart TB
+  pvc("PVC"):::frontend --> p("CSI provisioner"):::backend --> m("longhorn-manager<br/>DaemonSet"):::backend --> v("Volume CR"):::messagebus --> e("Engine<br/>每卷一个"):::security
+  e -- 同步写 --> r1[("Replica A")]:::database
+  e -- 同步写 --> r2[("Replica B")]:::database
+  e -- 同步写 --> r3[("Replica C")]:::database
+  e -. iSCSI 块设备 .-> pod("Pod 所在节点"):::frontend
 ```
 
 > 图：PVC 触发 provisioner 建 Volume CR，manager 在节点上调度 engine 与 replica，engine 把块设备暴露给 Pod 所在节点。

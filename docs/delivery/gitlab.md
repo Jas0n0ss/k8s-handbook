@@ -56,29 +56,16 @@ Omnibus 有三个目录：
 
 ```mermaid
 %% title: GitLab Omnibus on Kubernetes
-flowchart LR
-  subgraph L_entry["入口"]
-    u("<b>浏览器 / git</b>"):::external
-    ing("<b>Traefik<br/>Ingress</b><br/>gitlab.home.arpa"):::frontend
-    ssh("<b>gitlab-ssh</b><br/>192.168.2.211:22"):::messagebus
-  end
-  subgraph L_app["GitLab"]
-    g("<b>gitlab-0</b><br/>Omnibus<br/>StatefulSet"):::backend
-    r("<b>gitlab-runner</b><br/>K8s executor"):::cloud
-  end
-  subgraph L_data["持久化"]
-    cfg[("<b>PVC config</b><br/>/etc/gitlab")]:::database
-    dat[("<b>PVC data</b><br/>/var/opt/gitlab")]:::database
-    job("<b>Job Pod</b><br/>每个 Job 一个"):::frontend
-  end
-  u -- "HTTP" --> ing
-  ing --> g
-  u -- "SSH" --> ssh
+flowchart TB
+  u("浏览器 / git 客户端"):::external
+  u -- HTTP --> ing("Traefik Ingress<br/>gitlab.home.arpa"):::frontend
+  u -- SSH --> ssh("gitlab-ssh<br/>192.168.2.211:22"):::messagebus
+  ing --> g("gitlab-0<br/>Omnibus StatefulSet"):::backend
   ssh --> g
-  g -.-> cfg
-  g -.-> dat
-  r -- "轮询任务" --> g
-  r -- "创建" --> job
+  g --- cfg[("PVC config<br/>/etc/gitlab")]:::database
+  g --- dat[("PVC data<br/>/var/opt/gitlab")]:::database
+  r("gitlab-runner"):::cloud -- 轮询任务 --> g
+  r -- 每个 Job 一个 --> job("Job Pod"):::frontend
 ```
 
 > 图：Web 请求经 Traefik 进入 gitlab Pod，SSH 走 MetalLB 单独分配的地址；状态全部落在两个 PVC 上。

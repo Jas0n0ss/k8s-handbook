@@ -3,7 +3,7 @@
 
 - 按侧边栏顺序拼接 index + 各工具页，每页标题降一级
 - 开头生成带缩进的目录：一级为章节，二级为各页的「##」小节
-- 交互图替换为在线链接；VitePress 容器转成引用块；站内链接补全为在线地址
+- VitePress 容器转成引用块；站内链接补全为在线地址；Mermaid 代码块原样保留
 用法：python3 scripts/export-install-chapter.py [输出路径]
 """
 import re
@@ -47,9 +47,6 @@ def convert(md: str, page: str) -> str:
             in_container = False
             out.append('')
             continue
-        d = re.match(r'<ArchifyDiagram name="([\w-]+)" title="([^"]*)"\s*/>', line.strip())
-        if d:
-            line = f'> 交互流程图：[{d.group(2)}]({SITE}/diagrams/{d.group(1)}.html)'
         if line.startswith('#'):
             line = '#' + line  # 每页标题降一级
         # 站内链接补全
@@ -76,7 +73,7 @@ def main() -> None:
                 toc.append(f'    - [{sub}](#{anchor(sub)})')  # 二级目录缩进 4 格
         parts.append(body)
     head = ('# 生产级集群部署工具\n\n'
-            f'> 本文导出自 K8s 学习手册：{SITE}/start/install/ 。文中交互流程图请点链接在浏览器中打开。\n\n'
+            f'> 本文导出自 K8s 学习手册：{SITE}/start/install/ 。\n\n'
             '## 目录\n\n' + '\n'.join(toc) + '\n')
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(head + '\n---\n\n' + '\n---\n\n'.join(parts))

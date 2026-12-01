@@ -29,23 +29,10 @@ prereq: "Deployment、Service、Ingress、PVC"
 
 ```mermaid
 %% title: Jenkins 在 Kubernetes 上动态创建 agent
-flowchart LR
-  subgraph L_entry["入口"]
-    u("<b>浏览器</b>"):::external
-    s("<b>Ingress</b><br/>jenkins.home.arpa"):::frontend
-  end
-  subgraph L_ctrl["Jenkins"]
-    c("<b>controller Pod</b><br/>jenkins:lts-jdk21"):::backend
-  end
-  subgraph L_k8s["Kubernetes"]
-    api("<b>kube-apiserver</b>"):::security
-    a("<b>agent Pod</b><br/>jnlp + maven"):::cloud
-  end
-  u --> s
-  s -- ":8080" --> c
-  c -- "创建 Pod" --> api
-  api --> a
-  a -. "WebSocket / 50000 回连" .-> c
+flowchart TB
+  u("浏览器"):::external --> ing("Traefik Ingress<br/>jenkins.home.arpa"):::frontend --> c("controller Pod<br/>只调度，不跑构建"):::backend
+  c -- 创建 Pod --> api("kube-apiserver"):::security --> a("agent Pod<br/>jnlp + maven"):::cloud
+  a -. 反向连回 controller .-> c
 ```
 
 > 图：controller 不跑构建，它通过 API Server 创建 agent Pod，agent 用 JNLP 反向连回 controller。

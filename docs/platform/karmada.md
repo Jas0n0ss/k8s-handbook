@@ -34,25 +34,14 @@ prereq: "Deployment、Service、RBAC"
 
 ```mermaid
 %% title: Karmada 多集群分发
-flowchart LR
-  subgraph L_ctrl["Karmada 控制面"]
-    u("<b>kubectl /<br/>GitOps</b>"):::external
-    a("<b>karmada-apiserver</b><br/>+ etcd"):::security
-    cm("<b>controller-manager</b>"):::backend
-    b("<b>ResourceBinding<br/>/ Work</b>"):::messagebus
-    sch("<b>scheduler</b>"):::backend
-  end
-  subgraph L_member["成员集群"]
-    m2("<b>成员集群<br/>kube03</b>"):::cloud
-    m1("<b>成员集群<br/>kube02</b>"):::cloud
-  end
-  u --> a
-  a --> cm
-  cm --> b
-  b --> sch
-  sch -- "分发" --> m1
-  sch -- "分发" --> m2
-  m1 -. "状态回流" .-> cm
+flowchart TB
+  u("kubectl / GitOps<br/>资源模板 + 策略"):::external --> a("karmada-apiserver<br/>+ etcd"):::security
+  a --> sch("karmada-scheduler<br/>选择目标集群"):::backend --> b("ResourceBinding"):::messagebus
+  b --> cm("controller-manager<br/>生成 Work"):::backend
+  cm --> m1("成员集群 kube02"):::cloud
+  cm --> m2("成员集群 kube03"):::cloud
+  m1 -. 状态回流 .-> a
+  m2 -. 状态回流 .-> a
 ```
 
 > 图：模板与策略进 karmada-apiserver，scheduler 决定落到哪些集群，Work 才是真正下发到成员集群的对象。

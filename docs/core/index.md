@@ -30,21 +30,12 @@ spec:
 
 ```mermaid
 %% title: 控制循环：期望状态与实际状态
-flowchart LR
-  subgraph L_state["状态"]
-    spec("<b>期望状态</b><br/>spec"):::frontend
-    status[("<b>实际状态</b><br/>status")]:::database
-  end
-  subgraph L_ctrl["控制器"]
-    cmp("<b>比较</b><br/>watch 变化"):::security
-    noop("<b>什么都不做</b>"):::external
-    act("<b>采取行动</b><br/>创建 / 删除 / 更新"):::backend
-  end
-  spec --> cmp
-  status --> cmp
-  cmp -- "一致" --> noop
-  cmp == "不一致" ==> act
-  act -- "改变现实" --> status
+flowchart TB
+  spec("期望状态<br/>spec"):::frontend --> cmp{{"控制器<br/>比较"}}:::security
+  status[("实际状态<br/>status")]:::database --> cmp
+  cmp -- 一致 --> noop("什么都不做"):::external
+  cmp -- 不一致 --> act("采取行动<br/>创建 / 删除 / 更新"):::backend
+  act -. 改变现实 .-> status
 ```
 
 > 图：控制器是「水平触发」的：它不关心事件本身，只关心当前状态与期望状态的差异。
@@ -63,7 +54,27 @@ flowchart LR
 | kube-controller-manager | 运行各类控制器 | Deployment、Node、Job、Endpoint 等控制循环 |
 | cloud-controller-manager | 对接云厂商 | 负载均衡、节点生命周期、路由 |
 
-<ArchifyDiagram name="core-index-2" title="控制平面与节点的通信关系" />
+```mermaid
+%% title: 控制平面与节点的通信关系
+flowchart TB
+  u("kubectl / API 客户端"):::external
+  subgraph cp["控制平面"]
+    api("kube-apiserver"):::security
+    etcd[("etcd")]:::database
+    sch("kube-scheduler"):::backend
+    cm("controller-manager"):::backend
+  end
+  subgraph nodes["工作节点"]
+    k1("kubelet<br/>node-01"):::backend
+    k2("kubelet<br/>node-02"):::backend
+  end
+  u -- REST --> api
+  api <--> etcd
+  sch -- watch / 绑定 Pod --> api
+  cm -- watch / 更新 status --> api
+  k1 -- watch / 上报状态 --> api
+  k2 -- watch / 上报状态 --> api
+```
 
 > 图：所有组件都通过 API Server 通信，组件之间不直接对话。
 
@@ -99,7 +110,26 @@ kubelet 不直接创建 Pod，它只是「让实际状态靠近 spec」：拉镜
 
 ## 一次 apply 的完整路径
 
-<ArchifyDiagram name="core-index-3" title="一次 kubectl apply 背后发生了什么" />
+```mermaid
+%% title: 一次 kubectl apply 背后发生了什么
+sequenceDiagram
+  autonumber
+  participant U as kubectl
+  participant A as API Server
+  participant E as etcd
+  participant C as 控制器
+  participant S as Scheduler
+  participant K as kubelet
+  U->>A: 提交 Deployment
+  Note over A,E: 认证 → 授权 → 准入
+  A->>E: 写入对象
+  A-->>U: 201 Created
+  C->>A: 创建 ReplicaSet / Pod
+  S->>A: 为 Pod 绑定节点
+  K->>A: 发现分到本节点的 Pod
+  Note over S,K: 经 CRI 拉镜像、启动容器
+  K-->>A: 更新 Pod status
+```
 
 > 图：一次部署的简化时序。真实链路还包括 CNI 分配 IP、CSI 挂载卷、探针上报等。
 

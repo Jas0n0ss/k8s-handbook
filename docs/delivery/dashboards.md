@@ -50,27 +50,14 @@ Kuboard 的风险在另一处：它有自己的账号体系（默认 `admin/Kubo
 
 ```mermaid
 %% title: 集群面板：身份决定权限
-flowchart LR
-  subgraph L_user["浏览器"]
-    b("<b>用户</b>"):::external
-    ing("<b>Traefik<br/>Ingress</b><br/>*.home.arpa"):::frontend
-  end
-  subgraph L_panel["面板"]
-    hl("<b>Headlamp</b><br/>登录 Token 的身份"):::frontend
-    kb("<b>Kuboard</b><br/>导入集群的身份"):::backend
-  end
-  subgraph L_k8s["Kubernetes"]
-    api("<b>kube-apiserver</b><br/>RBAC"):::security
-    v[("<b>ClusterRole<br/>view</b><br/>只读")]:::database
-    e[("<b>RoleBinding<br/>edit</b><br/>仅 dev")]:::database
-  end
-  b --> ing
-  ing --> hl
-  ing --> kb
-  hl -- "Bearer Token" --> api
-  kb -- "长期 Token" --> api
-  api -- "鉴权" --> v
-  api -- "鉴权" --> e
+flowchart TB
+  b("浏览器"):::external --> ing("Traefik Ingress<br/>*.home.arpa"):::frontend
+  ing --> hl("Headlamp<br/>用登录 Token 的身份"):::frontend
+  ing --> kb("Kuboard<br/>用导入集群时的身份"):::backend
+  hl -- Bearer Token --> api("kube-apiserver<br/>RBAC 鉴权"):::security
+  kb -- 长期 Token --> api
+  api --> v("ClusterRole view<br/>全集群只读"):::database
+  api --> e("RoleBinding edit<br/>仅 dev 命名空间"):::database
 ```
 
 > 图：浏览器经 Traefik 进入面板，面板再带着某个身份访问 API Server；真正决定能做什么的是那个身份上的 RBAC。

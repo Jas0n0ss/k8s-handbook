@@ -47,7 +47,21 @@ prereq: "链路追踪原理、cert-manager、准入控制"
 
 ### 注入是怎么发生的
 
-<ArchifyDiagram name="platform-otel-operator-m1" title="Operator 自动注入的过程" />
+```mermaid
+%% title: Operator 自动注入的过程
+sequenceDiagram
+  autonumber
+  participant D as Deployment 控制器
+  participant A as API Server
+  participant W as Operator webhook
+  participant K as kubelet
+  D->>A: 创建 Pod（带 inject-python 注解）
+  A->>W: AdmissionReview（mutating）
+  Note over A,W: 查找同命名空间的 Instrumentation
+  W-->>A: JSONPatch：init 容器 + 共享卷 + OTEL_* 变量
+  A->>K: 调度修改后的 Pod
+  Note over A,K: init 容器拷贝埋点库，应用通过 PYTHONPATH 加载
+```
 
 对 Python 来说，注入后 Pod 多了这些东西：
 

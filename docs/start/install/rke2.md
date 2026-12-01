@@ -13,22 +13,8 @@ RKE2（又称 RKE Government）是 SUSE Rancher 的 Kubernetes 发行版：单�
 
 ```mermaid
 %% title: RKE2 高可用部署流程
-flowchart LR
-  subgraph L_lb["固定注册地址"]
-    vip("<b>VIP :9345 /<br/>:6443</b><br/>kube-vip 或外部LB"):::security
-  end
-  subgraph L_cp["控制面"]
-    s1("<b>首台 server</b><br/>生成 token"):::backend
-    s2("<b>其余 server</b><br/>server: VIP"):::backend
-  end
-  subgraph L_wk["工作节点"]
-    agent("<b>rke2-agent</b><br/>token + server"):::messagebus
-    ver("<b>验收</b><br/>Ready + CoreDNS"):::frontend
-  end
-  vip -- "注册地址" --> s1
-  s1 -- "加入" --> s2
-  s2 -- "注册" --> agent
-  agent --> ver
+flowchart TB
+  vip("固定注册地址<br/>VIP :9345 / :6443"):::messagebus --> s1("1 首台 server<br/>写好 token 与 tls-san"):::security --> s2("2 其余 server<br/>server: VIP"):::security --> ag("3 rke2-agent<br/>token + server"):::backend --> v("4 验收<br/>Ready + CoreDNS"):::cloud
 ```
 
 ## 前置条件

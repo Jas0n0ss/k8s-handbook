@@ -28,13 +28,9 @@
 > Pod 之间通过 Flannel 提供的 Overlay 网络直接通信。Flannel 只负责连通，不实现 NetworkPolicy。
 
 ```mermaid
-%% title: 默认网络：Pod 之间全通
+%% title: Flannel：Pod 之间全通
 flowchart LR
-  a("<b>Pod A</b>"):::frontend
-  b("<b>Pod B</b>"):::frontend
-  c("<b>Pod C</b>"):::frontend
-  a --> b
-  b --> c
+  a("Pod A"):::frontend <--> b("Pod B"):::frontend <--> c("Pod C"):::frontend
 ```
 
 - 官方文档: https://github.com/flannel-io/flannel
@@ -48,21 +44,10 @@ kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/
 ## 2. Calico
 
 ```mermaid
-%% title: NetworkPolicy：只放行指定来源
+%% title: Calico：NetworkPolicy 只放行指定来源
 flowchart LR
-  subgraph L_net["Cluster Network"]
-    fe("<b>frontend Pod</b>"):::frontend
-    be("<b>backend Pod</b>"):::backend
-    db[("<b>Database Pod</b>")]:::database
-  end
-  subgraph L_deny["被拒绝"]
-    r("<b>rogue Pod</b>"):::external
-  end
-  class L_deny exceptionLane
-  fe -- "允许" --> be
-  be --> db
-  r -- "拒绝" --> be
-  linkStyle 2 stroke:#e11d48,color:#e11d48
+  fe("frontend Pod"):::frontend -- 允许 --> be("backend Pod"):::backend --> db[("Database Pod")]:::database
+  rogue("rogue Pod"):::external -. 拒绝 .-x be
 ```
 
 > Calico 可以阻止不符合策略的 Pod 访问后端。
@@ -128,18 +113,11 @@ spec:
 
 ```mermaid
 %% title: Cilium：eBPF 数据面
-flowchart LR
-  subgraph L_node["节点（eBPF 数据面）"]
-    fe("<b>frontend Pod</b>"):::frontend
-    be("<b>backend Pod</b>"):::backend
-    db[("<b>Database Pod</b>")]:::database
+flowchart TB
+  subgraph node["节点（eBPF 数据面）"]
+    fe("frontend Pod"):::frontend -- eBPF 转发 + 策略 --> be("backend Pod"):::backend --> db[("Database Pod")]:::database
   end
-  subgraph L_obs["可观测性"]
-    h("<b>Hubble</b><br/>流量可视化"):::messagebus
-  end
-  fe -- "eBPF 转发 + 策略" --> be
-  be --> db
-  be -. "流日志" .-> h
+  node -. 流日志 .-> h("Hubble<br/>可观测性"):::messagebus
 ```
 
 - 官方文档: https://docs.cilium.io/
@@ -188,21 +166,10 @@ Weaveworks 公司已于 2024 年关闭，Weave Net 仓库已归档，不再有�
 > Kube-router 一个组件同时提供三件事：BGP 路由打通 Pod 网络、基于 iptables/ipset 的 NetworkPolicy、基于 IPVS 的 Service 代理（可替代 kube-proxy）。
 
 ```mermaid
-%% title: Calico：BGP 路由 + Service
+%% title: kube-router：BGP 路由 + IPVS Service
 flowchart LR
-  subgraph L_net["Cluster Network"]
-    fe("<b>frontend Pod</b>"):::frontend
-    svc("<b>Service</b><br/>IPVS 代理"):::messagebus
-    be("<b>backend Pod</b>"):::backend
-    db[("<b>Database Pod</b>")]:::database
-  end
-  subgraph L_route["节点路由"]
-    bgp("<b>BGP</b><br/>节点间 Pod 网段<br/>互通"):::cloud
-  end
-  fe --> svc
-  svc --> be
-  be --> db
-  bgp -.-> svc
+  fe("frontend Pod"):::frontend --> svc("Service<br/>IPVS 代理"):::messagebus --> be("backend Pod"):::backend --> db[("Database Pod")]:::database
+  bgp("BGP 路由<br/>节点间 Pod 网段互通"):::cloud -.-> svc
 ```
 
 - 官方文档: https://www.kube-router.io/
@@ -221,18 +188,8 @@ kubectl apply -f https://raw.githubusercontent.com/cloudnativelabs/kube-router/m
 
 ```mermaid
 %% title: Istio Sidecar 模式
-flowchart LR
-  ig("<b>Ingress<br/>Gateway</b>"):::security
-  fe("<b>frontend Pod</b>"):::frontend
-  e1("<b>Sidecar Proxy</b>"):::messagebus
-  be("<b>backend Pod</b>"):::backend
-  e2("<b>Sidecar Proxy</b>"):::messagebus
-  db[("<b>Database Pod</b>")]:::database
-  ig --> fe
-  fe --> e1
-  e1 -- "mTLS" --> be
-  be --> e2
-  e2 -- "mTLS" --> db
+flowchart TB
+  ig("Ingress Gateway"):::security --> fe("frontend Pod<br/>app + sidecar"):::frontend == mTLS ==> be("backend Pod<br/>app + sidecar"):::backend --> db[("Database Pod")]:::database
 ```
 
 - 官方文档: https://istio.io/
@@ -268,14 +225,8 @@ spec:
 
 ```mermaid
 %% title: Ingress / Gateway 七层入口
-flowchart LR
-  u("<b>外部客户端</b>"):::external
-  i("<b>Traefik /<br/>Gateway</b>"):::frontend
-  s("<b>ClusterIP<br/>Service</b>"):::messagebus
-  p("<b>后端 Pod</b>"):::backend
-  u -- "HTTP" --> i
-  i -- "Host / Path" --> s
-  s --> p
+flowchart TB
+  u("外部客户端"):::external -- HTTP --> i("Traefik / Gateway"):::frontend -- Host / Path --> s("ClusterIP Service"):::messagebus --> p("后端 Pod"):::backend
 ```
 
 | 方案 | 状态 | 本仓库 |
@@ -312,14 +263,8 @@ spec:
 
 ```mermaid
 %% title: LoadBalancer 四层入口
-flowchart LR
-  u("<b>外部客户端</b>"):::external
-  lb("<b>MetalLB IP</b>"):::cloud
-  s("<b>LoadBalancer<br/>Service</b>"):::messagebus
-  p("<b>后端 Pod</b>"):::backend
-  u -- "TCP" --> lb
-  lb --> s
-  s --> p
+flowchart TB
+  u("外部客户端"):::external -- TCP --> lb("MetalLB IP"):::cloud --> s("LoadBalancer Service"):::messagebus --> p("后端 Pod"):::backend
 ```
 
 - 官方文档: https://metallb.io/

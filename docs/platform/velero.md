@@ -9,17 +9,9 @@ Velero 把 Kubernetes 资源清单和 PV 数据备份到 S3 兼容存储，支�
 ```mermaid
 %% title: Velero + SeaweedFS
 flowchart LR
-  subgraph L_src["备份来源"]
-    v("<b>Velero</b><br/>资源清单"):::backend
-    n("<b>node-agent /<br/>Kopia</b><br/>PV 文件数据"):::backend
-  end
-  subgraph L_dst["存储与恢复"]
-    s[("<b>SeaweedFS S3</b><br/>bucket: velero")]:::database
-    c("<b>同集群或新集群</b>"):::cloud
-  end
-  v --> s
-  n --> s
-  s -- "restore" --> c
+  v("Velero<br/>资源清单"):::backend --> s[("SeaweedFS S3<br/>bucket: velero")]:::database
+  n("node-agent / Kopia<br/>PV 文件数据"):::backend --> s
+  s -- restore --> c("同集群或新集群"):::cloud
 ```
 
 | 文件 | 说明 |

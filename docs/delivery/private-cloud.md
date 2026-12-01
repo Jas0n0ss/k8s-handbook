@@ -33,28 +33,9 @@ prereq: "集群部署、CNI、Ingress、存储、集群面板"
 
 ```mermaid
 %% title: 私有云的分层交付
-flowchart LR
-  subgraph L_infra["主机与集群"]
-    h("<b>6 台主机</b><br/>prepare-node"):::external
-    k("<b>kubeadm +<br/>Calico</b><br/>控制平面"):::security
-  end
-  subgraph L_plat["平台层"]
-    lb("<b>MetalLB +<br/>Traefik</b><br/>192.168.2.210"):::messagebus
-    st[("<b>存储</b><br/>local-path +<br/>NFS CSI")]:::database
-    ms("<b>metrics-server</b>"):::backend
-    acc("<b>acceptance.sh</b><br/>按层验收"):::security
-  end
-  subgraph L_biz["工具与业务"]
-    tool("<b>Headlamp /<br/>GitLab</b>"):::frontend
-    app("<b>WordPress / 商城</b>"):::cloud
-  end
-  h --> k
-  k --> lb
-  lb --> st
-  st --> ms
-  ms --> tool
-  tool --> app
-  ms -.-> acc
+flowchart TB
+  l1("1 主机<br/>6 台节点 + NFS"):::external --> l2("2 控制平面 + CNI<br/>kubeadm + Calico"):::security --> l3("3 网络服务<br/>MetalLB + Traefik"):::messagebus --> l4[("4 存储<br/>local-path + NFS CSI")]:::database --> l5("5 指标<br/>metrics-server"):::backend --> l6("6 平台工具<br/>Headlamp / GitLab"):::frontend --> l7("7 业务<br/>WordPress / 商城"):::cloud
+  acc("acceptance.sh<br/>按层验收"):::security -. 每装一层跑一次 .-> l5
 ```
 
 > 图：私有云的分层交付顺序，下层未就绪时上层不要开始。

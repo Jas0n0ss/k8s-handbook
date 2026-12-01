@@ -33,16 +33,8 @@ prereq: "Linux 基础、网络基础"
 
 ```mermaid
 %% title: 学习路线：五个阶段
-flowchart LR
-  env("<b>01 环境</b><br/>3–5 天"):::external
-  core("<b>02 核心对象</b><br/>2 周"):::backend
-  plat("<b>03 平台能力</b><br/>3 周"):::cloud
-  deliv("<b>04 交付实战</b><br/>2 周"):::messagebus
-  prod("<b>05 生产化</b><br/>持续"):::security
-  env --> core
-  core --> plat
-  plat --> deliv
-  deliv --> prod
+flowchart TB
+  a("01 环境<br/>3–5 天"):::external --> b("02 核心对象<br/>2 周"):::backend --> c("03 平台能力<br/>3 周"):::cloud --> d("04 交付实战<br/>2 周"):::messagebus --> e("05 生产化<br/>持续"):::security
 ```
 
 > 图：建议顺序。02 和 03 的部分章节可以穿插，但不要跳过 02 直接学平台组件。

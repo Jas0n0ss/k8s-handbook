@@ -4,39 +4,38 @@ Kubernetes 本身只是编排层。真正把一个集群用起来，需要下面
 
 ```mermaid
 %% title: 运维工具全景
-flowchart LR
-  subgraph L_dev["开发与交付"]
-    iac("<b>IaC</b><br/>Terraform /<br/>Ansible"):::external
-    git("<b>Git</b>"):::frontend
-    ci("<b>CI 构建</b><br/>BuildKit /<br/>Kaniko"):::backend
-    go("<b>GitOps</b><br/>Argo CD"):::cloud
-    reg[("<b>镜像仓库</b><br/>Harbor")]:::database
+flowchart TB
+  subgraph dev["开发与交付"]
+    git("Git"):::external
+    ci("CI 构建<br/>BuildKit / Kaniko"):::backend
+    reg[("镜像仓库<br/>Harbor")]:::database
+    go("GitOps<br/>Argo CD"):::cloud
   end
-  subgraph L_k8s["Kubernetes 集群"]
-    etcd[("<b>etcd</b>")]:::database
-    api("<b>API Server</b>"):::security
-    kl("<b>kubelet</b>"):::backend
-    cri("<b>containerd</b><br/>CRI"):::backend
-    cni("<b>CNI / CSI</b><br/>网络与存储"):::cloud
+  subgraph k8s["Kubernetes 集群"]
+    api("API Server"):::security
+    etcd[("etcd")]:::database
+    kl("kubelet"):::backend
+    cri("containerd"):::backend
+    plug("CNI / CSI"):::cloud
   end
-  subgraph L_ops["运维与安全"]
-    obs("<b>可观测性</b><br/>Prometheus /<br/>Loki / Grafana"):::backend
-    sec("<b>安全</b><br/>Kyverno / Trivy<br/>/ RBAC"):::security
-    bak[("<b>备份</b><br/>Velero / etcd 快照")]:::database
+  subgraph ops["运维与安全"]
+    obs("可观测性<br/>Prometheus / Loki / Grafana"):::backend
+    sec("安全<br/>Kyverno / Trivy / RBAC"):::security
+    bak("备份<br/>Velero / etcd 快照"):::database
   end
-  git --> ci
-  ci --> reg
+  iac("IaC<br/>Terraform / Ansible"):::external
+  git --> ci --> reg
   git --> go
-  go -- "同步" --> api
-  iac -. "建集群" .-> etcd
-  api --> etcd
+  go -- 同步 --> api
+  iac -- 创建集群 --> api
+  api <--> etcd
   api --> kl
   kl --> cri
-  kl --> cni
-  reg -. "拉镜像" .-> cri
-  kl -.-> obs
-  api -.-> sec
-  api -.-> bak
+  kl --> plug
+  reg -. 拉镜像 .-> cri
+  k8s --> obs
+  k8s --> sec
+  k8s --> bak
 ```
 
 ## Linux 与网络基础

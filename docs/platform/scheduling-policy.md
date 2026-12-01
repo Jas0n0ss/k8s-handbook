@@ -24,31 +24,12 @@ kube-scheduler 只处理 `spec.nodeName` 为空的 Pod。它从 watch 流里拿�
 
 ```mermaid
 %% title: 调度框架的扩展点
-flowchart LR
-  subgraph L_cycle["调度周期"]
-    q("<b>入队排序</b><br/>QueueSort"):::external
-    pf("<b>PreFilter</b>"):::backend
-    f("<b>Filter</b><br/>硬约束"):::security
-    s("<b>Score</b><br/>打分"):::backend
-  end
-  subgraph L_fail["无可行节点"]
-    post("<b>PostFilter</b><br/>抢占"):::security
-    pend("<b>Pending</b><br/>FailedScheduling<br/>事件"):::external
-  end
-  subgraph L_bind["绑定周期"]
-    r("<b>Reserve /<br/>Permit</b>"):::messagebus
-    b("<b>Bind</b><br/>写入 nodeName"):::cloud
-  end
-  q --> pf
-  pf --> f
-  f -- "有可行节点" --> s
-  f -- "全部不可行" --> post
-  post -. "腾出空间" .-> f
-  post -- "失败" --> pend
-  s --> r
-  r --> b
-  linkStyle 3 stroke:#e11d48,color:#e11d48
-  linkStyle 5 stroke:#e11d48,color:#e11d48
+flowchart TB
+  q("入队排序<br/>QueueSort"):::external --> pf("PreFilter"):::backend --> f{{"Filter<br/>过滤硬约束"}}:::security
+  f -- 有可行节点 --> s("Score 打分"):::backend --> r("Reserve / Permit"):::messagebus --> b("Bind<br/>写入 nodeName"):::cloud
+  f -- 全部不可行 --> post("PostFilter<br/>抢占"):::security
+  post -. 腾出空间后重试 .-> f
+  post -- 失败 --> pend("Pending<br/>FailedScheduling 事件"):::external
 ```
 
 > 图：Filter 与 Score 是默认路径，抢占只在没有可行节点时触发。

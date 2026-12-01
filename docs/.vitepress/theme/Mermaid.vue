@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// 静态 Mermaid 图：配色、卡片、标题栏与 archify 保持一致，跟随站点深浅色。
-// 源码第一行可写 `%% title: 标题`；节点用 `:::frontend` 等类型 class，classDef 在渲染时自动注入。
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+// Mermaid 静态图：按类型着色的圆角卡片、点阵画布、标题栏，跟随站点深浅色。
+// 写法：源码第一行 `%% title: 标题`，节点加 `:::frontend` / `:::backend` / `:::database` / `:::cloud`
+// / `:::security` / `:::messagebus` / `:::external`，classDef 在渲染时自动注入。
+// 尺寸：宽度 = min(栏宽, 原始宽度 × 1.2)，窄屏等比收缩、宽屏适度放大，SVG 等比缩放所以文字不会溢出卡片。
+import { computed, onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
 
 const props = defineProps<{ code: string }>()
@@ -13,7 +15,10 @@ let seq = 0
 const source = computed(() => decodeURIComponent(props.code))
 const title = computed(() => source.value.match(/^%%\s*title:\s*(.+)$/m)?.[1]?.trim() ?? '')
 
-// archify classic 调色板：[深色描边, 深色底, 浅色描边, 浅色底]
+// 宽屏时最多放大到原始尺寸的 1.2 倍
+const MAX_SCALE = 1.2
+
+// 调色板：[深色描边, 深色底, 浅色描边, 浅色底]
 const PALETTE: Record<string, [string, string, string, string]> = {
   frontend: ['#22d3ee', '#06222b', '#0891b2', '#ecfeff'],
   backend: ['#34d399', '#06231b', '#059669', '#ecfdf5'],
@@ -23,22 +28,12 @@ const PALETTE: Record<string, [string, string, string, string]> = {
   messagebus: ['#fb923c', '#261306', '#ea580c', '#fff7ed'],
   external: ['#94a3b8', '#0f172a', '#64748b', '#f8fafc'],
 }
-const STATE_TYPE: Record<string, string> = {
-  st_start: 'frontend', st_active: 'backend', st_waiting: 'cloud', st_decision: 'messagebus',
-  st_success: 'backend', st_failure: 'security', st_neutral: 'external', st_external: 'external',
-}
 
 function classDefs(dark: boolean): string[] {
-  const line = (name: string, type: string) => {
-    const [ds, df, ls, lf] = PALETTE[type]
+  return Object.entries(PALETTE).map(([name, [ds, df, ls, lf]]) => {
     const [stroke, fill] = dark ? [ds, df] : [ls, lf]
-    const text = dark ? '#e2e8f0' : '#0f172a'
-    return `classDef ${name} fill:${fill},stroke:${stroke},stroke-width:1.5px,color:${text}`
-  }
-  const defs = Object.keys(PALETTE).map((t) => line(t, t))
-  defs.push(...Object.entries(STATE_TYPE).map(([n, t]) => line(n, t)))
-  defs.push(`classDef exceptionLane fill:${dark ? '#1a0a10' : '#fff7f8'},stroke:${dark ? '#fb7185' : '#e11d48'},stroke-dasharray:5 4`)
-  return defs
+    return `classDef ${name} fill:${fill},stroke:${stroke},stroke-width:1.5px,color:${dark ? '#e2e8f0' : '#0f172a'}`
+  })
 }
 
 function withClassDefs(src: string, dark: boolean): string {
@@ -69,13 +64,15 @@ function themeVariables(dark: boolean) {
       }
 }
 
-// 先按源码方向（通常 LR）渲染；放不下当前栏宽时改成 TB 再渲染一次，始终不缩小、不横向滚动
-const canvas = ref<HTMLElement | null>(null)
-let lastRoom = 0
-
-function naturalWidth(markup: string): number {
-  const m = markup.match(/max-width:\s*([\d.]+)px/) || markup.match(/viewBox="[\d.-]+ [\d.-]+ ([\d.]+)/)
-  return m ? parseFloat(m[1]) : 0
+// 把 Mermaid 写死的 max-width 换成自适应宽度
+function responsive(markup: string): string {
+  const m = markup.match(/max-width:\s*([\d.]+)px/)
+  if (!m) return markup
+  const natural = parseFloat(m[1])
+  return markup.replace(
+    m[0],
+    `width: min(100%, ${Math.round(natural * MAX_SCALE)}px); max-width: 100%`,
+  )
 }
 
 async function render() {
@@ -86,88 +83,31 @@ async function render() {
       securityLevel: 'strict',
       theme: 'base',
       themeVariables: { ...themeVariables(isDark.value), fontFamily: 'inherit', fontSize: '13px' },
-      flowchart: { curve: 'basis', nodeSpacing: 26, rankSpacing: 42, padding: 12, diagramPadding: 8, htmlLabels: true },
-      sequence: { mirrorActors: false, actorMargin: 48, messageMargin: 34, boxMargin: 8, noteMargin: 8 },
+      flowchart: { curve: 'basis', nodeSpacing: 24, rankSpacing: 38, padding: 12, diagramPadding: 8, htmlLabels: true, wrappingWidth: 170 },
+      sequence: { mirrorActors: false, actorMargin: 20, messageMargin: 30, boxMargin: 6, noteMargin: 6, wrap: true, width: 96, height: 40 },
       state: { padding: 10 },
     })
-    const room = (canvas.value?.clientWidth ?? 680) - 28
-    lastRoom = room
-    const base = withClassDefs(source.value, isDark.value)
-    // 候选：原方向 → 换方向 → 去掉泳道框后两个方向；取第一个放得下的，都放不下取最窄的
-    const candidates = [base]
-    if (/^\s*flowchart\s+(LR|TB)/m.test(base)) {
-      const flip = (src: string) =>
-        src.replace(/^(\s*flowchart\s+)(LR|TB)/m, (_, p, d) => p + (d === 'LR' ? 'TB' : 'LR'))
-      const flat = base
-        .split('\n')
-        .filter((l) => !/^\s*subgraph\b/.test(l) && !/^\s*end\s*$/.test(l) && !/^\s*class L_\w+ /.test(l))
-        .join('\n')
-      // 最后再试一轮紧凑间距（只影响仍放不下的宽图）
-      const tight = (src: string) =>
-        "%%{init: {'flowchart': {'nodeSpacing': 12, 'rankSpacing': 26, 'padding': 8}}}%%\n" + src
-      candidates.push(flip(base), flat, flip(flat), tight(flat), tight(flip(flat)))
-    }
-    let result: { svg: string } | undefined
-    let best: { svg: string; w: number } | undefined
-    for (const code of candidates) {
-      const r = await mermaid.render(`mermaid-${Math.random().toString(36).slice(2)}-${seq++}`, code)
-      const w = naturalWidth(r.svg)
-      if (w <= room) {
-        result = r
-        break
-      }
-      if (!best || w < best.w) best = { svg: r.svg, w }
-    }
-    result ??= best
-    svg.value = result!.svg
-    shrunk.value = naturalWidth(result!.svg) * 0.8 > room
+    const id = `mermaid-${Math.random().toString(36).slice(2)}-${seq++}`
+    const result = await mermaid.render(id, withClassDefs(source.value, isDark.value))
+    svg.value = responsive(result.svg)
     error.value = ''
   } catch (e) {
     error.value = String(e)
   }
 }
 
-// 窄屏上被缩得太小的图：点击后全屏按原始尺寸查看（可双指缩放），页面本身不横向滚动
-const shrunk = ref(false)
-const zoomed = ref(false)
-const naturalPx = computed(() => `${Math.ceil(naturalWidth(svg.value))}px`)
-function openZoom() {
-  if (shrunk.value) zoomed.value = true
-}
-
-// 栏宽变化明显时（旋转屏幕、打开侧栏）重新选择方向
-let resizeTimer: ReturnType<typeof setTimeout> | undefined
-function onResize() {
-  clearTimeout(resizeTimer)
-  resizeTimer = setTimeout(() => {
-    const room = (canvas.value?.clientWidth ?? 0) - 28
-    if (room > 0 && Math.abs(room - lastRoom) > 60) render()
-  }, 250)
-}
-
-onMounted(() => {
-  render()
-  window.addEventListener('resize', onResize)
-})
-onBeforeUnmount(() => window.removeEventListener('resize', onResize))
+onMounted(render)
 watch(isDark, render)
 </script>
 
 <template>
   <figure class="mermaid-diagram" :class="{ dark: isDark }">
     <header v-if="title" class="mermaid-title"><span class="dot" />{{ title }}</header>
-    <div ref="canvas" class="mermaid-canvas" :class="{ zoomable: shrunk }" @click="openZoom">
+    <div class="mermaid-canvas">
       <div v-if="svg" class="mermaid-svg" v-html="svg" />
       <pre v-else-if="error" class="mermaid-error">{{ error }}</pre>
       <div v-else class="mermaid-loading">图表加载中…</div>
     </div>
-    <figcaption v-if="shrunk" class="mermaid-hint">点击图片放大查看</figcaption>
-    <Teleport to="body">
-      <div v-if="zoomed" class="mermaid-zoom" :class="{ dark: isDark }" @click="zoomed = false">
-        <button class="mermaid-zoom-close" aria-label="关闭">×</button>
-        <div class="mermaid-zoom-body" :style="{ '--natural-width': naturalPx }" @click.stop v-html="svg" />
-      </div>
-    </Teleport>
   </figure>
 </template>
 
@@ -196,6 +136,7 @@ watch(isDark, render)
   color: #e2e8f0;
 }
 .mermaid-title .dot {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -208,7 +149,7 @@ watch(isDark, render)
 }
 .mermaid-canvas {
   margin: 12px;
-  padding: 18px 12px;
+  padding: 18px 14px;
   border-radius: 10px;
   background-color: #f8fafc;
   background-image: radial-gradient(#e2e7ec 1px, transparent 1px);
@@ -221,10 +162,10 @@ watch(isDark, render)
   background-image: radial-gradient(#1e293b 1px, transparent 1px);
 }
 .mermaid-svg :deep(svg) {
-  max-width: 100%;
   height: auto;
+  margin: 0 auto;
 }
-/* 卡片圆角与 archify 一致 */
+/* 卡片与分组框圆角 */
 .mermaid-svg :deep(.node rect),
 .mermaid-svg :deep(.cluster rect),
 .mermaid-svg :deep(rect.actor),
@@ -232,61 +173,13 @@ watch(isDark, render)
   rx: 10px;
   ry: 10px;
 }
-/* VitePress 给正文里的 p 加了外边距和 28px 行高；Mermaid 量文字时没有这些样式，
-   不重置的话文字会被挤出卡片（截字、与连线重叠） */
+/* VitePress 正文的 p 有外边距和 28px 行高，Mermaid 量文字时没有这些样式；
+   不重置的话文字会被挤出卡片、与连线重叠 */
 .mermaid-svg :deep(foreignObject p),
 .mermaid-svg :deep(foreignObject div),
 .mermaid-svg :deep(foreignObject span) {
   margin: 0;
   line-height: 1.5;
-}
-.mermaid-canvas.zoomable {
-  cursor: zoom-in;
-}
-.mermaid-hint {
-  margin: -4px 16px 10px;
-  font-size: 12px;
-  text-align: right;
-  color: #94a3b8;
-}
-.mermaid-zoom {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: #f8fafc;
-  overflow: auto;
-  -webkit-overflow-scrolling: touch;
-}
-.mermaid-zoom.dark {
-  background: #020617;
-}
-.mermaid-zoom-body {
-  display: block;
-  width: max-content;
-  padding: 56px 20px 24px;
-}
-.mermaid-zoom-body :deep(svg) {
-  max-width: none !important;
-  width: var(--natural-width) !important;
-  height: auto;
-}
-.mermaid-zoom-body :deep(foreignObject p),
-.mermaid-zoom-body :deep(foreignObject div),
-.mermaid-zoom-body :deep(foreignObject span) {
-  margin: 0;
-  line-height: 1.5;
-}
-.mermaid-zoom-close {
-  position: fixed;
-  top: 12px;
-  right: 16px;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  font-size: 22px;
-  line-height: 36px;
-  color: #64748b;
-  background: rgba(148, 163, 184, 0.18);
 }
 .mermaid-loading {
   color: var(--vp-c-text-3);
