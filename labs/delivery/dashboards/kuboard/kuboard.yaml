@@ -1,0 +1,102 @@
+# Kuboard v3 单实例：内置 etcd，数据在 /data（PVC）
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kuboard
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kuboard
+  namespace: kuboard
+spec:
+  selector:
+    app: kuboard
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kuboard
+  namespace: kuboard
+spec:
+  serviceName: kuboard
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kuboard
+  template:
+    metadata:
+      labels:
+        app: kuboard
+    spec:
+      containers:
+        - name: kuboard
+          image: eipwork/kuboard:v3.5.2.10
+          env:
+            # 浏览器访问 Kuboard 的地址，Agent 注册与页面跳转都依赖它
+            - name: KUBOARD_ENDPOINT
+              value: http://kuboard.home.arpa
+            - name: KUBOARD_AGENT_SERVER_TCP_PORT
+              value: "10081"
+            - name: KUBOARD_AGENT_SERVER_UDP_PORT
+              value: "10081"
+          ports:
+            - name: http
+              containerPort: 80
+            - name: agent-tcp
+              containerPort: 10081
+              protocol: TCP
+            - name: agent-udp
+              containerPort: 10081
+              protocol: UDP
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /kuboard-resources/version.json
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kuboard
+  namespace: kuboard
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: kuboard.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kuboard
+                port:
+                  name: http

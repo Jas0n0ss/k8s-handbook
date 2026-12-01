@@ -1,0 +1,13 @@
+# helm install headlamp headlamp/headlamp --version 0.46.0 -n headlamp --create-namespace -f headlamp-values.yaml
+# chart 默认给 headlamp 自己的 ServiceAccount 绑 cluster-admin；关掉，权限完全由登录用的 Token 决定
+clusterRoleBinding:
+  create: false
+
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  hosts:
+    - host: headlamp.home.arpa
+      paths:
+        - path: /
+          type: Prefix

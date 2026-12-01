@@ -13,7 +13,7 @@
 | `setup-traefik.sh` | 一键安装 `values.yaml` 版本并写入 hosts |
 | `apps-path.yml` | 按路径路由到 v1/v2/v3（标准 Ingress，需要 Ingress provider） |
 | `apps-weighted.yml` | 50/30/20 权重灰度（TraefikService + IngressRoute） |
-| `whoami.yml` | 最小 Ingress 测试（需要 Ingress provider） |
+| `whoami.yml` | 最小 Ingress 测试（values 已启用 Ingress provider 与默认 IngressClass `traefik`） |
 | `issuer.yaml` | Let's Encrypt ClusterIssuer |
 | `pv.yml` | 可选：给 Traefik 持久化 ACME 数据的静态 PV/PVC |
 

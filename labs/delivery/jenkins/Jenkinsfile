@@ -1,0 +1,47 @@
+// 在 Kubernetes 上为每次构建临时创建一个 Pod：jnlp 容器负责与 Jenkins 通信，maven 容器负责构建
+pipeline {
+  agent {
+    kubernetes {
+      yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+    - name: maven
+      image: maven:3.9-eclipse-temurin-17
+      command: ["sleep"]
+      args: ["infinity"]
+      resources:
+        requests: {cpu: 500m, memory: 1Gi}
+'''
+      defaultContainer 'maven'
+    }
+  }
+  stages {
+    stage('Checkout') {
+      steps {
+        git url: 'https://github.com/jenkins-docs/simple-java-maven-app.git', branch: 'master'
+      }
+    }
+    stage('Build') {
+      steps {
+        sh 'mvn -B -DskipTests clean package'
+      }
+    }
+    stage('Test') {
+      steps {
+        sh 'mvn -B test'
+      }
+      post {
+        always {
+          junit 'target/surefire-reports/*.xml'
+        }
+      }
+    }
+    stage('Archive') {
+      steps {
+        archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+      }
+    }
+  }
+}

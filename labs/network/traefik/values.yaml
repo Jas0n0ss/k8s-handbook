@@ -1,8 +1,8 @@
-# ✅ values-lb-notls.yaml — Helm values for Traefik v3 with LoadBalancer (No TLS)
-# ✅ Namespace: traefik-system
+# Traefik v3 Helm values：LoadBalancer 入口，HTTP（无 TLS）
+# namespace: traefik-system
 
 # -------------------------------
-# 🌐 Ports
+# Ports
 # -------------------------------
 ports:
   web:
@@ -16,7 +16,7 @@ api:
 ingressRoute:
   dashboard:
     enabled: true
-    # ✅ 使用 Host 匹配规则
+    # 使用 Host 匹配规则
     matchRule: 'Host(`traefik.home.arpa`)'
     entryPoints:
       - web # 改为使用 HTTP 入口点
@@ -24,10 +24,10 @@ ingressRoute:
     middlewares:
       - name: dashboard-auth
 
-# ✅ 添加 BasicAuth 中间件保护 Dashboard
-# ⚠️ extraObjects: 添加命名空间
+# 添加 BasicAuth 中间件保护 Dashboard
+# extraObjects: 添加命名空间
 extraObjects:
-  # 🔐 Secret for BasicAuth
+  # Secret for BasicAuth
   - apiVersion: v1
     kind: Secret
     metadata:
@@ -38,7 +38,7 @@ extraObjects:
       username: admin
       password: "ChangeMe-dashboard"  # 部署前修改
   
-  # 🔐 Middleware CR
+  # Middleware CR
   - apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -48,33 +48,38 @@ extraObjects:
       basicAuth:
         secret: dashboard-auth-secret
 
-# 🚫 禁用旧版 Ingress 和 Gateway
+# 创建名为 traefik 的 IngressClass 并设为默认：手册里所有 Ingress 都写 ingressClassName: traefik
 ingressClass:
-  enabled: false
+  enabled: true
+  isDefaultClass: true
+  name: traefik
 
 providers:
   kubernetesIngress:
-    enabled: false
+    enabled: true
+    # 让 Ingress 的 ADDRESS 列显示 LoadBalancer IP
+    publishedService:
+      enabled: true
   kubernetesGateway:
     enabled: false # 禁用 Gateway API
   kubernetesCRD:
     enabled: true # 确保启用
-    # 🔑 关键：允许跨命名空间读取 CRD (IngressRoute, Middleware 等)
+    # 关键：允许跨命名空间读取 CRD (IngressRoute, Middleware 等)
     allowCrossNamespace: true
 
 gateway:
   enabled: false # 禁用 Gateway
 
 # -------------------------------
-# 🌐 Service: LoadBalancer
+# Service: LoadBalancer
 # -------------------------------
 # chart v41+ 把 service.type 移到了 service.spec.type
 service:
   spec:
     type: LoadBalancer
-  # 可选：添加云服务商特定的注解
-  # annotations:
-  #   service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+  # 固定入口 IP，与统一实验环境约定一致（*.home.arpa -> 192.168.2.210）
+  annotations:
+    metallb.io/loadBalancerIPs: 192.168.2.210
 
 # chart v41+ 把 logs.general / logs.access 拆成了 log / accessLog
 log:

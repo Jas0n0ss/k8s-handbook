@@ -1,0 +1,19 @@
+# 只读身份：内置 ClusterRole view，可看大部分对象，不能改，也读不到 Secret
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: viewer
+  namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-viewer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: viewer
+    namespace: headlamp

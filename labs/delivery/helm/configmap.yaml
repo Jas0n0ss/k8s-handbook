@@ -1,0 +1,13 @@
+{{- /* 复制到 demo/templates/configmap.yaml：把 values 渲染成应用配置 */ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "demo.fullname" . }}-config
+  labels:
+    {{- include "demo.labels" . | nindent 4 }}
+data:
+  LOG_LEVEL: {{ .Values.logLevel | default "info" | quote }}
+  REPLICAS: {{ .Values.replicaCount | quote }}
+  {{- if .Values.ingress.enabled }}
+  PUBLIC_URL: "http://{{ (index .Values.ingress.hosts 0).host }}"
+  {{- end }}

@@ -2,243 +2,482 @@
 level: "L4 · 实战"
 difficulty: "实战"
 duration: "90 分钟"
-prereq: "StatefulSet、Ingress、存储、可观测性"
+prereq: "Deployment、Service、Ingress、Kustomize"
 ---
 
 # 微服务商城实战
 
-> 单体应用出错，看一个日志文件就够；微服务出错，你面对的是注册中心、配置中心、消息队列、缓存、搜索、对象存储和一条跨十个服务的调用链。本章按依赖顺序把这些组件装起来，再用 SkyWalking 把一次请求还原出来。
+> 单体应用出错，看一个日志文件就够；微服务出错，你面对的是十几个服务、几种语言和一条跨服务的调用链。本章部署一套 11 个服务的商城 Online Boutique，接上 OpenTelemetry 和 Jaeger，把一次下单请求从前端一路追到支付和邮件，再故意弄坏一个服务，看故障怎么在链路上暴露出来。
 
 ## 你将学到
 
-- mall 商城的组件拓扑与启动依赖，为什么顺序不能乱
-- Nacos 集群 + MySQL 主从的部署方式与注册/配置地址
-- Redis、RabbitMQ、MongoDB、MinIO、ElasticStack 的部署与健康检查
-- 用 Cilium Ingress 与 MetalLB 暴露商家端
+- 微服务之间靠什么互相找到：Service 名、端口、环境变量与跨 namespace 寻址
+- 用 Kustomize 引用上游发布清单，再叠加自己的补丁（删 Service、加环境变量、加 Ingress）
+- OpenTelemetry 的数据路径：应用 SDK → Collector → Jaeger，以及为什么中间要放 Collector
+- 从 Trace 里定位故障服务、看延迟分布
+- 扩缩容与故障注入对链路的影响
 
 ## 为什么需要它
 
-这套案例的价值不在「装八个中间件」，而在于让你体会**依赖顺序**和**跨命名空间寻址**。mall 的每个服务启动时都要连 Nacos 拿配置、注册自己，再连 MySQL/Redis/Mongo/ES/MinIO 干活。任何一个地址写错，表现都是 `CrashLoopBackOff` 或启动后 500，日志里往往只有一句 `Connection refused`。
+这套案例的价值不在「装十一个服务」，而在于让你体会**服务发现**和**可观测性**。每个服务启动时只知道一组 `XXX_SERVICE_ADDR` 环境变量，任何一个地址写错，表现都是前端 500，日志里往往只有一句 `connection refused` 或 `context deadline exceeded`。没有链路追踪，你只能挨个服务翻日志。
 
-| 组件 | 命名空间 | 工作负载 | 端口 | 存储 |
-| --- | --- | --- | --- | --- |
-| MySQL + Nacos | `nacos` | StatefulSet ×2 与 ×3 | 3306 / 8848 | 10Gi/副本 |
-| Elasticsearch + Kibana | `elastic` | StatefulSet ×3 / Deployment | 9200 / 5601 | 10Gi/副本 |
-| Redis + Sentinel | `redis` | StatefulSet ×3 | 6379 / 5000 | 10Gi/副本 |
-| RabbitMQ | `rabbit` | StatefulSet ×3 | 5672 / 15672 | `emptyDir` |
-| MongoDB / MinIO | `mongo` / `minio` | StatefulSet ×3 / ×4 | 27017 / 9000 | 10Gi/副本 |
-| SkyWalking | `tracing` | Deployment | 11800 / 12800 / 8080 | 无（存 ES） |
-| mall 应用 | `mall` | Deployment ×7 | 8201 等 | 无 |
+Online Boutique 是 Google 维护的微服务演示项目，服务用 Go、C#、Node.js、Python、Java 五种语言写成，彼此用 gRPC 通信，只依赖一个 Redis，单个发布清单就能跑起来，很适合在实验集群里练手。
+
+| 服务 | 语言 | 端口 | 作用 |
+| --- | --- | --- | --- |
+| frontend | Go | 8080 | Web 前端，调用所有后端 |
+| cartservice | C# | 7070 | 购物车，数据存 Redis |
+| productcatalogservice | Go | 3550 | 商品目录 |
+| currencyservice | Node.js | 7000 | 汇率换算，调用最频繁 |
+| paymentservice | Node.js | 50051 | 模拟扣款 |
+| shippingservice | Go | 50051 | 运费与发货 |
+| emailservice | Python | 8080 | 下单确认邮件（模拟） |
+| checkoutservice | Go | 5050 | 下单编排：购物车 → 支付 → 发货 → 邮件 |
+| recommendationservice | Python | 8080 | 推荐 |
+| adservice | Java | 9555 | 广告 |
+| loadgenerator | Python/Locust | — | 持续模拟用户访问 |
+| redis-cart | — | 6379 | 购物车存储 |
 
 ![架构图](../_images/diagrams/delivery-microservices-1.svg)
 
-> 图：请求从网关进入业务服务，横切依赖是 Nacos、MySQL、Redis、MQ、ES、MinIO，链路数据汇入 OAP。
+> 图：请求从入口进入 frontend，再扇出到各后端；checkout 串起购物车、支付、发货、邮件；链路数据经 Collector 汇入 Jaeger。
+
+::: tip Java 生态的同类案例
+国内课程常用 mall 商城 + Nacos + SkyWalking 做这一章，组件更多（MySQL 主从、Nacos 集群、Redis Sentinel、RabbitMQ、MongoDB、Elasticsearch），完整跑起来至少要 3 台 4C8G。思路完全一样：先基础服务、后业务服务，注册中心与配置中心先于应用。本章选 Online Boutique 是因为它能在小集群里完整复现，链路追踪改用厂商中立的 OpenTelemetry。
+:::
 
 ## 核心概念
 
-### 依赖关系决定部署顺序
+### 服务之间怎么找到彼此
 
-目录编号就是顺序：`00-Prometheus` → `01-Nacos` → `02-ElasticStack` → `03-Redis` → `04-RabbitMQ` → `05-MongoDB` → `06-MinIO` → `07-Skywalking`，最后才是 `mall-and-skywalking`。两条硬依赖必须记住：
+frontend 的 Deployment 里有这样一组环境变量：
 
-1. **Nacos 依赖 MySQL**。配置与注册信息落在 `nacosdb`，MySQL 没起来 Nacos 会一直重连。仓库把 MySQL 做成主从：`mysql-0` 写、`mysql-read` 读，Nacos 连 `mysql-0.mysql`。
-2. **SkyWalking OAP 依赖 Elasticsearch**。`SW_STORAGE=elasticsearch`、`SW_STORAGE_ES_CLUSTER_NODES=elasticsearch.elastic.svc:9200`，ES 未就绪时 OAP 的 readiness 一直失败。
+```yaml
+env:
+  - name: PRODUCT_CATALOG_SERVICE_ADDR
+    value: "productcatalogservice:3550"
+  - name: CURRENCY_SERVICE_ADDR
+    value: "currencyservice:7000"
+  - name: CART_SERVICE_ADDR
+    value: "cartservice:7070"
+  - name: CHECKOUT_SERVICE_ADDR
+    value: "checkoutservice:5050"
+```
 
-### 集群外的四项能力
+`productcatalogservice` 是同一 namespace 下的 Service 名，CoreDNS 会补全成 `productcatalogservice.shop.svc.cluster.local`。这里没有注册中心——Kubernetes 的 Service + DNS 本身就是服务发现。
 
-清单假定集群已具备 Cilium（启用 Cilium Ingress）、MetalLB 与 OpenEBS 的 `openebs-hostpath`，可选 `nfs-csi` 和 Metrics Server。缺 Cilium 则 `ingressClassName: cilium` 不生效、域名 404；缺 MetalLB 则 LoadBalancer Service 永远 `<pending>`；缺 OpenEBS 则 PVC `Pending`、Pod 卡在 `ContainerCreating`；缺 Metrics Server 则 `kubectl top` 与 HPA 都不可用。
+跨 namespace 时短名就不够了。本章的 Jaeger 放在 `tracing` namespace，Collector 在 `shop`，所以 Collector 的导出地址必须写成 `jaeger.tracing.svc.cluster.local:4317`（或至少 `jaeger.tracing`）。只写 `jaeger:4317` 会在 `shop` 里解析失败。
 
-### 地址与 Ingress 的两个坑
+### 启动顺序与依赖
 
-跨命名空间访问有两种写法，仓库里都出现过：`nacos.nacos.svc:8848`（省略 `cluster.local`，合法）和 `mysql-0.mysql`（只在同命名空间成立，跨命名空间要写全 `mysql-0.mysql.nacos.svc.cluster.local`）。
+Kubernetes 不保证启动顺序，Online Boutique 的做法是：服务启动不依赖下游，调用失败时返回错误，等下游就绪后自然恢复。所以你会看到部署初期 frontend 偶尔报错、几十秒后全部正常。这比「用 initContainer 等待依赖」更健壮：下游重启时上游不需要跟着重启。
 
-::: warning 同一个案例里混用了两套 Ingress
+有状态依赖（数据库、注册中心）则不同。mall 那类架构里 Nacos 必须先于业务服务就绪，否则业务服务启动时拉不到配置会直接退出，这类场景才需要 initContainer 或 startupProbe 兜底。
 
-`01-Nacos/06-nacos-ingress.yaml` 同时写了 Cilium 注解和 `ingressClassName: nginx`；`06-MinIO/04-ingress-minio.yaml` 用 `cilium`；`07-Skywalking` 又回到 nginx。部署前用 `kubectl get ingressclass` 核对，把注解和 class 统一，否则会出现「Ingress 创建成功但不通」。
-:::
+### 为什么中间放一个 Collector
 
-### SkyWalking Agent 怎么进去
+应用可以直接把 OTLP 发给 Jaeger，但中间放一个 OpenTelemetry Collector 有三个好处：
 
-每个 Java 服务都用同一个套路：initContainer（`apache/skywalking-java-agent:9.0.0-java8`）把 `/skywalking/agent` 拷到 `emptyDir`；主容器挂载到 `/skywalking`；`JAVA_TOOL_OPTIONS` 加 `-javaagent`，`SW_AGENT_COLLECTOR_BACKEND_SERVICES` 指向 `skywalking-oap.tracing.svc:11800`。镜像不用改造，Agent 版本由 initContainer 控制。
+1. **解耦后端**：应用只认识 `opentelemetrycollector:4317`，后端从 Jaeger 换成 Tempo、SkyWalking 或云厂商，只改 Collector 配置，不重启应用。
+2. **批量与限流**：`batch` 处理器攒批发送，`memory_limiter` 防止后端变慢时 Collector 自己 OOM。
+3. **加工数据**：采样、加属性、脱敏都在 Collector 里做。
 
-### 资源规划与观测串联
+```mermaid
+flowchart LR
+  subgraph shop
+    FE[frontend] --> OC[opentelemetrycollector:4317]
+    CO[checkoutservice] --> OC
+    PAY[paymentservice] --> OC
+  end
+  subgraph tracing
+    J[jaeger:4317] --> UI[Jaeger UI :16686]
+  end
+  OC -->|jaeger.tracing.svc:4317| J
+```
 
-资源上先看 requests：Nacos 每副本 2Gi 内存、ES 每副本 1Gi heap、MinIO 四副本各 10Gi 卷，再加 Redis 与 Mongo，完整环境建议 3 台 4C8G 起步，否则 Pod 会大面积 `Pending`。
+### Kustomize 叠加上游清单
 
-观测上，`00-Prometheus` 靠 `prometheus.io/scrape` 注解抓 Nacos actuator、redis-exporter(9121)、RabbitMQ(15692)、MongoDB(9216)、ES(9114) 与 MinIO；SkyWalking 负责 trace，Grafana 用 763、10991 等面板。指标看趋势、trace 看单次请求。
+上游发布的 `kubernetes-manifests.yaml` 是一份完整清单，但有两处不合本环境：它带一个 `type: LoadBalancer` 的 `frontend-external`，也没开 tracing。直接改上游文件，下次升级就要重新改一遍；用 Kustomize 引用固定 tag 的上游文件，再叠三个补丁，升级时只改 tag：
+
+- `namespace: shop`：所有资源放进 `shop`
+- `$patch: delete`：删掉 `frontend-external`
+- 带 `target` 的补丁：用正则一次匹配五个 Deployment，追加 tracing 环境变量
+
+### 资源规划
+
+上游清单给每个服务都写了 requests（多数 100m CPU / 64–220Mi 内存），整套加起来约 1.5 核、2Gi 内存，三台 2C4G 的 worker 足够。adservice（Java）启动最慢、内存最大，loadgenerator 默认 10 个并发用户。
 
 ## 动手实验
 
-### 实验：按顺序部署基础服务，再让 mall 跑起来
+### 实验：部署商城，接通链路追踪，再做故障注入
 
-**目标**：每个服务都有可用的 Endpoint，SkyWalking 能看到调用链，商家端能通过 Ingress 打开。
+**目标**：商城能通过 `shop.home.arpa` 打开并下单；Jaeger 里能看到一次下单经过 frontend → checkout → payment/shipping/email 的完整链路；能从链路里定位被注入故障的服务。
+
+**环境**：统一实验环境，需要 Traefik（入口 192.168.2.210）和 metrics-server；工作机能访问 GitHub（Kustomize 要拉上游清单）。
+
+清单在仓库 [`labs/delivery/microservices/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/microservices)：
+
+```text
+microservices/
+├── tracing/
+│   ├── kustomization.yaml
+│   ├── namespace.yaml
+│   └── jaeger.yaml
+└── shop/
+    ├── kustomization.yaml
+    ├── namespace.yaml
+    ├── otel-collector.yaml
+    └── ingress.yaml
+```
 
 **步骤 1 · 前置检查**
 
 ```bash
-kubectl get ingressclass,storageclass
-kubectl get pods -n metallb-system
+kubectl get ingressclass
+kubectl top nodes
+kubectl get nodes -o custom-columns=NAME:.metadata.name,CPU:.status.allocatable.cpu,MEM:.status.allocatable.memory
 ```
 
-至少要看到 `cilium` 或 `nginx` 之一、`openebs-hostpath`，以及 MetalLB 的 controller/speaker `Running`。
+确认有 `traefik` IngressClass，worker 合计空闲至少 2 核、3Gi。
 
-**步骤 2 · 部署 Nacos 与 MySQL**
+**步骤 2 · 部署 Jaeger**
 
-```bash
-kubectl create namespace nacos
-kubectl apply -f infra-services-with-prometheus/01-Nacos/01-secrets-mysql.yaml \
-              -f infra-services-with-prometheus/01-Nacos/02-mysql-persistent.yaml -n nacos
-kubectl get pods -n nacos -w
-```
-
-MySQL 主从就绪后创建 Nacos 专用账号（Secret 中密码为 `magedu.com`），再部署 Nacos 三副本：
-
-```bash
-kubectl exec -n nacos mysql-0 -- mysql -uroot -e \
-  "GRANT ALL ON nacosdb.* TO 'nacos'@'%' IDENTIFIED BY 'magedu.com'; FLUSH PRIVILEGES;"
-kubectl apply -f infra-services-with-prometheus/01-Nacos/03-nacos-cfg.yaml \
-              -f infra-services-with-prometheus/01-Nacos/04-nacos-persistent.yaml \
-              -f infra-services-with-prometheus/01-Nacos/05-nacos-service.yaml -n nacos
-kubectl get endpoints nacos -n nacos
-```
-
-```console
-NAME    ENDPOINTS                                                AGE
-nacos   10.244.1.37:8848,10.244.2.21:8848,10.244.3.18:8848     3m
-```
-
-三个地址说明 3 副本都通过了 readiness。若只有一两个，先看 `kubectl logs nacos-1 -n nacos` 里的数据库连接错误。
-
-**步骤 3 · 部署 ElasticStack**
-
-```bash
-kubectl create namespace elastic
-kubectl apply -f infra-services-with-prometheus/02-ElasticStack/01-elasticsearch-cluster-persistent.yaml -n elastic
-kubectl rollout status statefulset/es-cluster -n elastic --timeout=600s
-kubectl apply -f infra-services-with-prometheus/02-ElasticStack/02-fluentbit.yaml \
-              -f infra-services-with-prometheus/02-ElasticStack/03-kibana.yaml -n elastic
-```
-
-ES 的 initContainer 会 `chown` 数据目录并改 `vm.max_map_count`，需要 `privileged`；PodSecurity 为 `restricted` 的集群要先改节点级 `sysctl`。
-
-**步骤 4 · 部署 Redis 与 RabbitMQ**
-
-```bash
-kubectl create namespace redis
-kubectl apply -f infra-services-with-prometheus/03-Redis/ -n redis
-kubectl get endpoints redis -n redis
-```
-
-```console
-NAME    ENDPOINTS                                                AGE
-redis   10.244.1.42:6379,10.244.2.33:6379,10.244.3.27:6379     4m
-```
-
-Redis 的 master 是 `redis-0.redis.redis.svc`。接着部署 RabbitMQ，管理台默认 `admin/magedu.com`：
-
-```bash
-kubectl create namespace rabbit
-kubectl apply -f infra-services-with-prometheus/04-RabbitMQ/ -n rabbit
-kubectl get pods -n rabbit
-```
-
-mall 需要独立账号与 vhost：
-
-```bash
-kubectl exec -n rabbit rabbitmq-0 -- rabbitmqctl add_user malladmin magedu.com
-kubectl exec -n rabbit rabbitmq-0 -- rabbitmqctl add_vhost /mall
-kubectl exec -n rabbit rabbitmq-0 -- rabbitmqctl set_permissions -p /mall malladmin ".*" ".*" ".*"
-```
-
-**步骤 5 · 部署 MongoDB 与 MinIO**
-
-```bash
-kubectl create namespace mongo && kubectl apply -f infra-services-with-prometheus/05-MongoDB/ -n mongo
-kubectl exec -n mongo mongodb-0 -- mongo --quiet --eval 'rs.status().ok'
-```
-
-返回 `1` 表示副本集已选主。再部署 MinIO：4 副本、纠删码模式，必须四个都就绪才能提供读写：
-
-```bash
-kubectl create namespace minio && kubectl apply -f infra-services-with-prometheus/06-MinIO/ -n minio
-kubectl get pods -n minio
-```
-
-**步骤 6 · 部署 SkyWalking**
-
-```bash
-kubectl create namespace tracing
-kubectl apply -f infra-services-with-prometheus/07-Skywalking/ -n tracing
-kubectl get endpoints skywalking-oap skywalking-ui -n tracing
-```
-
-**步骤 7 · 部署 mall 应用**
-
-```bash
-kubectl create namespace mall
-kubectl apply -f mall-and-skywalking/ -n mall
-kubectl get pods -n mall
-```
-
-七个 Deployment 都应 `1/1 Running`。若某个服务反复重启，先看 `spring.cloud.nacos.config.server-addr`：示例写的是 `nacos.nacos.svc:8848`，只有 Nacos 在 `nacos` 命名空间时才成立。
-
-这批清单的 Ingress 写的是 `ingressClassName: cilium`，而本环境只有 nginx。用一份补丁文件批量改：
-
-```yaml [ingress-class-patch.yaml]
+```yaml [labs/delivery/microservices/tracing/jaeger.yaml（节选）]
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
 spec:
-  ingressClassName: nginx
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jaeger
+  template:
+    metadata:
+      labels:
+        app: jaeger
+    spec:
+      containers:
+        - name: jaeger
+          image: jaegertracing/jaeger:2.23.0
+          ports:
+            - name: otlp-grpc
+              containerPort: 4317
+            - name: otlp-http
+              containerPort: 4318
+            - name: ui
+              containerPort: 16686
 ```
+
+Jaeger v2 基于 OpenTelemetry Collector 重写，原生接收 OTLP，all-in-one 模式默认内存存储，Pod 重启数据就没了，生产要接 Elasticsearch / OpenSearch / Cassandra。
 
 ```bash
-kubectl get ingress -n mall -o name | xargs -I{} kubectl patch {} -n mall --patch-file ingress-class-patch.yaml
+cd labs/delivery/microservices
+kubectl apply -k tracing/
+kubectl -n tracing rollout status deploy/jaeger
+kubectl -n tracing get svc,ingress
 ```
 
-**步骤 8 · 用 MetalLB + Cilium Ingress 暴露商家端**
+```console
+NAME             TYPE        CLUSTER-IP     PORT(S)
+service/jaeger   ClusterIP   10.96.31.205   4317/TCP,4318/TCP,16686/TCP
+
+NAME                               CLASS     HOSTS              ADDRESS
+ingress.networking.k8s.io/jaeger   traefik   jaeger.home.arpa   192.168.2.210
+```
+
+**步骤 3 · 看懂 Collector 配置**
+
+```yaml [labs/delivery/microservices/shop/otel-collector.yaml（ConfigMap 部分）]
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+processors:
+  batch: {}
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+exporters:
+  otlp:
+    endpoint: jaeger.tracing.svc.cluster.local:4317
+    tls:
+      insecure: true
+  debug:
+    verbosity: basic
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp, debug]
+```
+
+一条 pipeline 由 receivers → processors → exporters 组成。`debug` exporter 把收到的 span 数量打到 Collector 日志里，排查「应用到底有没有发数据」时很有用。
+
+**步骤 4 · 看懂 Kustomize 叠加**
+
+```yaml [labs/delivery/microservices/shop/kustomization.yaml]
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/GoogleCloudPlatform/microservices-demo/v0.10.7/release/kubernetes-manifests.yaml
+  - otel-collector.yaml
+  - ingress.yaml
+patches:
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: frontend-external
+  - target:
+      kind: Deployment
+      name: "checkoutservice|currencyservice|emailservice|frontend|paymentservice"
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: tracing
+      spec:
+        template:
+          spec:
+            containers:
+              - name: server
+                env:
+                  - name: ENABLE_TRACING
+                    value: "1"
+                  - name: COLLECTOR_SERVICE_ADDR
+                    value: "opentelemetrycollector:4317"
+                  - name: OTEL_SERVICE_NAME
+                    valueFrom:
+                      fieldRef:
+                        fieldPath: metadata.labels['app']
+```
+
+第二个补丁里 `metadata.name: tracing` 只是占位，真正生效的是 `target.name` 的正则。`OTEL_SERVICE_NAME` 用 Downward API 取 Pod 的 `app` 标签，五个服务共用一份补丁也能各自报出正确的服务名。
+
+先渲染看看结果，再应用：
 
 ```bash
-kubectl get ingress -n mall
-curl -I http://mall-admin-web.magedu.com
+kubectl kustomize shop/ | grep -c "^kind:"
+kubectl kustomize shop/ | grep -A8 "name: ENABLE_TRACING" | head -12
+kubectl kustomize shop/ | grep frontend-external || echo "frontend-external removed"
 ```
 
-Service 的 `EXTERNAL-IP` 为 `<none>` 不影响访问：Cilium 会用自管的 LB IP 做入口，把域名解析过去即可。
+```console
+39
+            - name: ENABLE_TRACING
+              value: "1"
+            - name: COLLECTOR_SERVICE_ADDR
+              value: opentelemetrycollector:4317
+            - name: OTEL_SERVICE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['app']
+frontend-external removed
+```
 
-**步骤 9 · 在 SkyWalking UI 里看链路**
+**步骤 5 · 部署商城**
 
-访问 `http://skywalking.magedu.com`，服务列表里应出现 `mall-gateway`、`mall-auth`。点一次商家端登录再看拓扑与 Trace；没数据先查 OAP Endpoint、`SW_AGENT_COLLECTOR_BACKEND_SERVICES` 和 ES 里的 `sw_*` 索引。
+```bash
+kubectl apply -k shop/
+kubectl -n shop get pods -w
+```
+
+镜像来自 `us-central1-docker.pkg.dev`，第一次拉取要几分钟。等全部就绪：
+
+```bash
+kubectl -n shop wait --for=condition=available deploy --all --timeout=10m
+kubectl -n shop get pods -o wide
+```
+
+```console
+NAME                                     READY   STATUS    RESTARTS   NODE
+adservice-6b7c9d8f4-2x9kp                1/1     Running   0          worker-1
+cartservice-5c8f7d6b9-7qz4m              1/1     Running   0          worker-2
+checkoutservice-7d9f8c6b5-k2p8n          1/1     Running   0          worker-3
+currencyservice-6f8b9c7d4-m4x7q          1/1     Running   0          worker-1
+emailservice-5b9c8d7f6-p8k2m             1/1     Running   0          worker-2
+frontend-7c8d9f6b5-q2m4x                 1/1     Running   0          worker-3
+loadgenerator-6d9f8b7c5-x7k2p            1/1     Running   0          worker-1
+opentelemetrycollector-5f7d8c9b6-r4n2k   1/1     Running   0          worker-2
+paymentservice-8c7d6f9b5-z2x4m           1/1     Running   0          worker-3
+productcatalogservice-6b8c9d7f5-n4k7p    1/1     Running   0          worker-1
+recommendationservice-7f9b8c6d5-w2m8q    1/1     Running   0          worker-2
+redis-cart-5d8f9c7b6-t4p2k               1/1     Running   0          worker-3
+shippingservice-9c8b7d6f5-y7n2m          1/1     Running   0          worker-1
+```
+
+部署初期 loadgenerator 或 frontend 出现一两次重启是正常的（下游还没就绪），之后应该稳定。
+
+**步骤 6 · 验证服务发现**
+
+在 frontend 所在的 namespace 里起一个调试 Pod，看 DNS 怎么解析短名和全名：
+
+```bash
+kubectl -n shop run dns --rm -it --restart=Never --image=busybox:1.38 -- sh -c '
+  nslookup productcatalogservice
+  nslookup jaeger 2>&1 | tail -2
+  nslookup jaeger.tracing'
+```
+
+```console
+Name:      productcatalogservice.shop.svc.cluster.local
+Address:   10.96.120.33
+** server can't find jaeger.shop.svc.cluster.local: NXDOMAIN
+Name:      jaeger.tracing.svc.cluster.local
+Address:   10.96.31.205
+```
+
+短名 `jaeger` 在 `shop` 里查不到，这正是跨 namespace 必须写全的原因。
+
+**步骤 7 · 打开商城并下单**
+
+```bash
+echo "192.168.2.210 shop.home.arpa jaeger.home.arpa" | sudo tee -a /etc/hosts
+curl -s -o /dev/null -w '%{http_code}\n' http://shop.home.arpa/
+```
+
+```console
+200
+```
+
+浏览器打开 `http://shop.home.arpa`，随便挑一件商品 Add to Cart，再点 Place Order。页面显示订单号即为成功。
+
+**步骤 8 · 在 Jaeger 里看链路**
+
+先确认 Collector 收到了数据：
+
+```bash
+kubectl -n shop logs deploy/opentelemetrycollector --tail=5
+```
+
+```console
+info  Traces  {"resource spans": 3, "spans": 27}
+info  Traces  {"resource spans": 5, "spans": 64}
+```
+
+打开 `http://jaeger.home.arpa`：
+
+1. Service 下拉框里应该有 `frontend`、`checkoutservice`、`currencyservice`、`paymentservice`、`emailservice` 五个服务。
+2. Service 选 `frontend`，Operation 选 `/cart/checkout`（或 `POST /cart/checkout`），点 Find Traces。
+3. 打开一条 Trace，展开后能看到 frontend → checkoutservice → `PlaceOrder` 下的 currency、payment、email 等子调用，每个 span 都有耗时。
+4. 右上角切到 Trace Graph / System Architecture，看服务之间的依赖拓扑。
+
+没开 tracing 的服务（cartservice、productcatalog、shipping 等）不会出现为独立的 Service，但调用它们的 client span 会出现在调用方下面。
+
+**步骤 9 · 扩缩容**
+
+loadgenerator 默认 10 个用户，加大压力再看 HPA 前后的变化：
+
+```bash
+kubectl -n shop set env deploy/loadgenerator USERS=50
+kubectl -n shop top pods --sort-by=cpu | head -6
+kubectl -n shop autoscale deploy frontend --cpu-percent=60 --min=1 --max=4
+kubectl -n shop get hpa frontend -w
+```
+
+```console
+NAME       REFERENCE             TARGETS        MINPODS   MAXPODS   REPLICAS
+frontend   Deployment/frontend   cpu: 142%/60%  1         4         1
+frontend   Deployment/frontend   cpu: 142%/60%  1         4         3
+frontend   Deployment/frontend   cpu: 51%/60%   1         4         3
+```
+
+frontend 扩到多副本后，Service 自动把流量分给所有就绪的 Pod，Jaeger 里每个 span 的 `hostname` tag 会出现不同的 Pod 名。
+
+**步骤 10 · 故障注入：让 currencyservice 消失**
+
+```bash
+kubectl -n shop scale deploy currencyservice --replicas=0
+curl -s -o /dev/null -w '%{http_code}\n' http://shop.home.arpa/
+kubectl -n shop logs deploy/frontend --tail=3
+```
+
+```console
+500
+{"error":"could not retrieve currencies: rpc error: code = Unavailable desc = connection error: ..."}
+```
+
+回到 Jaeger，Service 选 `frontend`，勾选 Tags 输入 `error=true`，找到最新的 Trace：出错的 span 被标红，展开能看到调用 `CurrencyService/GetSupportedCurrencies` 失败。这就是链路追踪的价值——不用挨个服务翻日志，一眼看出故障点。
+
+恢复：
+
+```bash
+kubectl -n shop scale deploy currencyservice --replicas=1
+kubectl -n shop rollout status deploy/currencyservice
+```
+
+**步骤 11 · 故障注入：地址写错**
+
+模拟一次「配置错误」：把 checkoutservice 的支付地址改成不存在的 Service。
+
+```bash
+kubectl -n shop set env deploy/checkoutservice PAYMENT_SERVICE_ADDR=paymentsvc:50051
+kubectl -n shop rollout status deploy/checkoutservice
+```
+
+页面上浏览商品正常，但下单失败。Jaeger 里看 `checkoutservice` 的 `PlaceOrder`，失败的子 span 指向 `paymentsvc`，错误信息里有 `name resolver error` 或 `produced zero addresses`。改回来：
+
+```bash
+kubectl -n shop set env deploy/checkoutservice PAYMENT_SERVICE_ADDR=paymentservice:50051
+```
+
+**步骤 12 · 清理**
+
+```bash
+kubectl delete -k shop/
+kubectl delete -k tracing/
+```
 
 ### 验证清单
 
-- [ ] `kubectl get endpoints -n nacos nacos` 有三个地址
-- [ ] `kubectl get endpoints redis -n redis` 三个地址，`redis-0` 为 master
-- [ ] `kubectl get pods -n mall` 全部 `1/1 Running` 且无重启
-- [ ] `curl -I http://mall-admin-web.magedu.com` 返回 200
+- [ ] `kubectl -n shop get pods` 13 个 Pod 全部 `1/1 Running`，且无持续重启
+- [ ] `http://shop.home.arpa` 返回 200，能完成一次下单
+- [ ] Collector 日志里持续出现 `Traces` 统计
+- [ ] Jaeger 中能看到 5 个服务，下单 Trace 包含 checkout → payment / email 子调用
+- [ ] 缩容 currencyservice 后能在 Jaeger 里找到 `error=true` 的 span
+- [ ] HPA 能在加压后把 frontend 扩容
 
 ## 常见问题与排错
 
 | 现象 | 可能原因 | 处理方式 |
 | --- | --- | --- |
-| Nacos `CrashLoopBackOff` | MySQL 未就绪；`nacosdb` 或账号未创建 | 先建库建用户，再看日志里的 JDBC 报错 |
-| Nacos 只有 1 个副本就绪 | peer-finder 初始化失败；PVC 不足 | 看 `kubectl logs nacos-1 -n nacos`；确认 SC 可动态置备 |
-| SkyWalking 无数据 | Agent 未注入；OAP 地址错；ES 磁盘满 | 查启动日志里的 `SkyWalking agent started` |
-| OAP readiness 一直失败 | Elasticsearch 未就绪或索引创建失败 | 先 `curl es-cluster-0.elasticsearch.elastic.svc:9200` |
-
-::: tip 旧 API 检查
-
-本目录的 `apiVersion` 基本都能在 v1.31 直接用：StatefulSet `apps/v1`、Ingress `networking.k8s.io/v1`、RBAC `rbac.authorization.k8s.io/v1`。若你从旧教程抄到 `extensions/v1beta1` 的 Ingress 或 `apps/v1beta1` 的 StatefulSet，API Server 会直接拒绝；`batch/v1beta1` 的 CronJob 也已移除，应改为 `batch/v1`。
-:::
+| `kubectl apply -k shop/` 报无法获取 URL | 工作机访问不了 GitHub | 先下载 `kubernetes-manifests.yaml` 到 `shop/`，把 resources 改成本地文件名 |
+| Pod `ImagePullBackOff` | 节点访问不了 `us-central1-docker.pkg.dev` | 配镜像代理，或推到 Harbor 后用 Kustomize `images:` 改地址 |
+| frontend 持续 500 | 某个后端未就绪或地址写错 | `kubectl -n shop logs deploy/frontend`，看错误里的服务名 |
+| Jaeger 没有任何服务 | Collector 导出地址错；应用没开 tracing | 看 Collector 日志里的 `Exporting failed`；确认 Pod 里有 `ENABLE_TRACING=1` |
+| Collector 日志 `connection refused` 指向 `jaeger:4317` | 跨 namespace 用了短名 | 改成 `jaeger.tracing.svc.cluster.local:4317` |
+| Jaeger 重启后链路全没了 | all-in-one 默认内存存储 | 实验正常现象；生产接持久化存储 |
+| adservice 反复重启 | Java 启动慢、内存不足 | 看 `describe pod` 是否 OOMKilled，适当调大 limit |
 
 ## 进阶挑战
 
-1. 给 Nacos 加 Prometheus 抓取（`/nacos/actuator/prometheus`），在 Grafana 做一个「注册实例数」面板。
-2. 把 mall-gateway 扩到 3 副本，观察 SkyWalking 拓扑里同一服务的多实例是否被正确聚合。
+1. 启用上游的 `network-policies` 组件（在 `components:` 里引用 `https://github.com/GoogleCloudPlatform/microservices-demo//kustomize/components/network-policies?ref=v0.10.7`），验证只有 frontend 能访问 cartservice。
+2. 把 Collector 的 exporter 换成 Grafana Tempo，在 Grafana 里用 TraceQL 查询 `{ status = error }`，体会「后端换了，应用不动」。
+3. 在 Collector 加一个 `tail_sampling` 处理器（需要 contrib 发行版 `otel/opentelemetry-collector-contrib`），只保留出错或耗时超过 500ms 的链路。
+4. 用 Kustomize `images:` 把所有镜像改到自建 Harbor（`harbor.home.arpa/library/...`），模拟离线环境部署。
 
 ## 小结
 
-- 顺序不是形式：MySQL 先于 Nacos，ES 先于 OAP，基础服务先于 mall。
-- SkyWalking 的接入点是 initContainer + `-javaagent`，链路能否出现取决于 OAP、Agent 地址与 ES 三者。
+- Kubernetes 的 Service + DNS 就是最基础的服务发现：同 namespace 用短名，跨 namespace 写 `<svc>.<ns>.svc.cluster.local`。
+- 引用上游固定 tag 的清单，再用 Kustomize 补丁做本地定制，升级时只改 tag。
+- 链路追踪的路径是 SDK → Collector → 后端；Collector 让应用和后端解耦。
+- 故障排查先看 Trace 定位服务，再看那个服务的日志和指标。
 
 ## 延伸阅读
 
-- [Nacos 官方文档](https://nacos.io/docs/latest/)
-- [SkyWalking 文档](https://skywalking.apache.org/docs/)
-- [原仓库 Mall-MicroService](https://github.com/iKubernetes/learning-k8s/tree/master/Mall-MicroService)
-- 相关章节：[私有云环境综合案例](private-cloud)、[集群面板：Kuboard 与 Dashboard](dashboards)
+- [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo)
+- [OpenTelemetry Collector 配置](https://opentelemetry.io/docs/collector/configuration/)
+- [Jaeger v2 文档](https://www.jaegertracing.io/docs/latest/)
+- 相关章节：[Kustomize](kustomize)、[私有云环境综合案例](private-cloud)

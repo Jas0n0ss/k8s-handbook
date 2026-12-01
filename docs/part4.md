@@ -43,5 +43,5 @@
 - [WordPress 综合实战](delivery/wordpress)
 - [微服务商城实战](delivery/microservices)
 - [私有云环境综合案例](delivery/private-cloud)
-- [集群面板：Kuboard 与 Dashboard](delivery/dashboards)
+- [集群面板：Headlamp 与 Kuboard](delivery/dashboards)
 - [LunaTV](delivery/lunatv)

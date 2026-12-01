@@ -122,80 +122,270 @@ kubectl apply -k demoapp/prod                     # 提交
 
 ### 实验：base 到 dev/prod 两级 overlay
 
-**目标**：一份 base 支撑 dev 与 prod，prod 额外叠加生成器、探针、TLS 卷与 Service 端口。
+**目标**：一份 base 支撑 dev 与 prod，prod 额外叠加生成器、探针、TLS 卷与 Service 端口；观察「改配置即滚动」。
 
-**前置**：Kubernetes v1.31；`ikubernetes/demoapp` 镜像可拉取；本机有 `openssl`。
+**环境**：任意 1.30+ 集群，kubectl 1.27+（内置 kustomize v5）；本机有 `openssl`。完整目录在 [`labs/delivery/kustomize/demoapp/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/kustomize/demoapp)：
 
-### 步骤 1 · 建 base 并渲染
+```text
+demoapp/
+├── base/
+│   ├── kustomization.yaml
+│   ├── deploy-demoapp.yaml
+│   └── service-demoapp.yaml
+├── dev/
+│   ├── kustomization.yaml
+│   └── namespace.yaml
+└── prod/
+    ├── kustomization.yaml
+    ├── namespace.yaml
+    ├── patches/
+    │   ├── deploy-demoapp-env.yaml
+    │   ├── deploy-demoapp-probes.yaml
+    │   └── patch-service-targetport.yaml
+    └── secrets/          # 证书在本地生成，不入库
+```
 
-按上面的结构放好 base 的三个文件（Deployment 用 `ikubernetes/demoapp:v1.0`，Service 暴露 80），然后 `kubectl kustomize demoapp/base | head -12` 确认渲染，再 `kubectl create namespace dev`。注意 `kubectl apply -k demoapp/base -n dev` 的 `-n` 只作用于请求，不会写进渲染结果，容易被误认为「已经分环境」；分环境请用 overlay 的 `namespace` 字段。
+```bash
+cd k8s-handbook/labs/delivery/kustomize
+```
 
-### 步骤 2 · dev overlay：只改副本与镜像
+**步骤 1 · base 并渲染**
+
+```yaml [base/kustomization.yaml]
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deploy-demoapp.yaml
+  - service-demoapp.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: demoapp
+```
+
+base 中的 Deployment 是 1 个副本的 `ikubernetes/demoapp:v1.0`，Service 暴露 80。
+
+```bash
+kubectl kustomize demoapp/base | grep -E '^kind:|part-of|image:|replicas:'
+```
+
+```text
+kind: Service
+    app.kubernetes.io/part-of: demoapp
+kind: Deployment
+    app.kubernetes.io/part-of: demoapp
+  replicas: 1
+        app.kubernetes.io/part-of: demoapp
+        image: ikubernetes/demoapp:v1.0
+```
+
+`labels` 把标签加到了每个资源的 metadata 和 Pod 模板上，但**没有**改 selector（默认 `includeSelectors: false`）。
+
+**步骤 2 · dev overlay：只改副本与镜像**
 
 ```yaml [dev/kustomization.yaml]
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: [../base]
+resources:
+  - ../base
+  - namespace.yaml
 namespace: dev
 labels:
-- pairs: {environment: dev}
+  - pairs: {environment: dev}
 images:
-- {name: ikubernetes/demoapp, newTag: v1.1}
+  - name: ikubernetes/demoapp
+    newTag: v1.1
 replicas:
-- {name: demoapp, count: 2}
+  - name: demoapp
+    count: 2
 ```
 
 ```bash
 kubectl apply -k demoapp/dev
-kubectl -n dev get deploy demoapp -o jsonpath='{.spec.replicas}{"\n"}{..image}{"\n"}'
 ```
 
-预期输出 `2` 与 `ikubernetes/demoapp:v1.1`。`labels` 没写 `includeSelectors`，selector 仍是 base 里的 `app: demoapp`，不会触发不可变错误。
+```text
+namespace/dev created
+service/demoapp created
+deployment.apps/demoapp created
+```
 
-### 步骤 3 · prod overlay：生成器 + patch
+```bash
+kubectl -n dev get deploy demoapp -o jsonpath='{.spec.replicas} {..image}{"\n"}'
+```
 
-先备证书：`openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=demoapp" -keyout prod/secrets/tls.key -out prod/secrets/tls.crt`。
+```text
+2 ikubernetes/demoapp:v1.1
+```
+
+overlay 中的 `namespace` 写进了渲染结果，所以 `kubectl apply -k` 不需要 `-n`。反过来，`kubectl apply -k demoapp/base -n dev` 的 `-n` 只作用于这次请求，不会写进清单，GitOps 工具读取同一目录时就会部署到别的命名空间。
+
+**步骤 3 · prod overlay：生成器 + patch**
+
+先生成实验证书：
+
+```bash
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=demoapp" -keyout demoapp/prod/secrets/tls.key -out demoapp/prod/secrets/tls.crt
+```
 
 ```yaml [prod/kustomization.yaml]
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: [../base, namespace.yaml]
+resources:
+  - ../base
+  - namespace.yaml
 namespace: prod
 labels:
-- pairs: {environment: prod}
+  - pairs: {environment: prod}
 images:
-- {name: ikubernetes/demoapp, newTag: v1.2}
+  - name: ikubernetes/demoapp
+    newTag: v1.2
+replicas:
+  - name: demoapp
+    count: 3
 configMapGenerator:
-- name: demoapp-conf
-  literals: [port=8080, host=0.0.0.0]
+  - name: demoapp-conf
+    literals:
+      - port=8080
+      - host=0.0.0.0
 secretGenerator:
-- name: demoapp-ssl
-  files: [secrets/tls.crt, secrets/tls.key]
-  type: kubernetes.io/tls
+  - name: demoapp-ssl
+    files:
+      - secrets/tls.crt
+      - secrets/tls.key
+    type: kubernetes.io/tls
 patches:
-- path: patches/deploy-demoapp-env.yaml
-- path: patches/deploy-demoapp-probes.yaml
-- target: {version: v1, kind: Service, name: demoapp}
-  path: patches/patch-service-targetport.yaml
+  - path: patches/deploy-demoapp-env.yaml
+  - path: patches/deploy-demoapp-probes.yaml
+  - target:
+      version: v1
+      kind: Service
+      name: demoapp
+    path: patches/patch-service-targetport.yaml
 ```
 
-`deploy-demoapp-probes.yaml` 给容器加 `/livez`、`/readyz` 探针，`patch-service-targetport.yaml` 就是上面的 JSON6902 片段。原书 prod 的 patch 以 `demoapp.port` 为键引用 ConfigMap，而生成器产出的键是 `port`，两者不一致，Pod 会卡在 `CreateContainerConfigError`；实验里统一成 `port`。
+```yaml [prod/patches/deploy-demoapp-env.yaml]
+# strategic merge patch：从生成的 ConfigMap 注入端口和监听地址，并挂载 TLS 证书
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demoapp
+spec:
+  template:
+    spec:
+      containers:
+        - name: demoapp
+          env:
+            - name: PORT
+              valueFrom:
+                configMapKeyRef: {name: demoapp-conf, key: port}
+            - name: HOST
+              valueFrom:
+                configMapKeyRef: {name: demoapp-conf, key: host}
+          volumeMounts:
+            - name: certs
+              mountPath: /etc/demoapp/certs
+              readOnly: true
+      volumes:
+        - name: certs
+          secret:
+            secretName: demoapp-ssl
+```
 
-### 步骤 4 · 渲染、提交、验证
+```yaml [prod/patches/patch-service-targetport.yaml]
+# JSON6902 patch：按下标修改端口，并新增一个 base 中不存在的端口
+- op: replace
+  path: /spec/ports/0/targetPort
+  value: 8080
+- op: add
+  path: /spec/ports/1
+  value: {name: https, protocol: TCP, port: 443, targetPort: 8443}
+```
+
+`deploy-demoapp-probes.yaml` 给容器加 8080 端口上的 `/livez`、`/readyz` 探针。demoapp 读取 `PORT` 环境变量决定监听端口，所以 prod 中应用监听 8080，Service 的 `targetPort` 也被 JSON6902 改成 8080。
+
+::: tip 原书 prod 的两处问题
+原书的 patch 以 `demoapp.port` 为键引用 ConfigMap，而生成器产出的键是 `port`，Pod 会卡在 `CreateContainerConfigError`，这里统一成 `port`。另外，在 strategic merge patch 里改容器端口要小心：`containers[].ports` 的合并键是 `containerPort` 而不是 `name`，写一个新端口会被**追加**而不是替换，同名端口会让 Deployment 校验失败。
+:::
+
+**步骤 4 · 渲染、预览、提交**
+
+先只渲染，看生成器和 patch 的结果：
 
 ```bash
-kubectl kustomize demoapp/prod > /tmp/prod.yaml
-kubectl diff -k demoapp/prod | head -40
-kubectl apply -k demoapp/prod && kubectl -n prod get cm,secret
+kubectl kustomize demoapp/prod | grep -E '^kind:|name: demoapp-(conf|ssl)|targetPort|image:|replicas:'
 ```
 
-名字带 hash（如 `demoapp-conf-8m2kt`）说明生成器生效，patch 里的 `demoapp-conf`、`demoapp-ssl` 已被改写成带 hash 的全名。再改一次 `images.newTag` 并重新 apply，观察 Pod 是否滚动——这就是「配置即版本」的实际效果。
+```text
+kind: ConfigMap
+  name: demoapp-conf-85bhm9d64h
+kind: Secret
+  name: demoapp-ssl-d8d57thcg5
+kind: Service
+    targetPort: 8080
+    targetPort: 8443
+kind: Deployment
+  replicas: 3
+                name: demoapp-conf-85bhm9d64h
+                name: demoapp-conf-85bhm9d64h
+        image: ikubernetes/demoapp:v1.2
+            secretName: demoapp-ssl-d8d57thcg5
+```
+
+ConfigMap 和 Secret 的名字带上了内容 hash，Deployment 里所有引用它们的地方都被同步改写。
+
+```bash
+kubectl apply -k demoapp/prod && kubectl -n prod rollout status deploy/demoapp
+```
+
+```bash
+kubectl -n prod run t --rm -it --restart=Never --image=busybox:1.36 -- wget -qO- http://demoapp/
+```
+
+```text
+iKubernetes demoapp v1.2 !! ClientIP: 10.244.2.60, ServerName: demoapp-6f7d8c9b5d-x2k8p, ServerIP: 10.244.1.80!
+```
+
+Service 的 80 端口转发到容器的 8080，证明 ConfigMap 注入的 `PORT` 和 Service 的 patch 都生效了。
+
+**步骤 5 · 改配置即滚动**
+
+把 `prod/kustomization.yaml` 中的 `port=8080` 改成 `port=8081`，同时把 probes patch 和 Service patch 中的 8080 改成 8081，先 diff 再 apply：
+
+```bash
+kubectl diff -k demoapp/prod | grep -E '^[+-] ' | grep -vE 'generation|resourceVersion' | head -8
+```
+
+```text
+-  name: demoapp-conf-85bhm9d64h
++  name: demoapp-conf-m7g9t2f4bk
+-                name: demoapp-conf-85bhm9d64h
++                name: demoapp-conf-m7g9t2f4bk
+```
+
+```bash
+kubectl apply -k demoapp/prod && kubectl -n prod rollout status deploy/demoapp
+```
+
+ConfigMap 内容变 → 名字 hash 变 → Pod 模板变 → Deployment 自动滚动。如果用 `disableNameSuffixHash: true` 关掉 hash，ConfigMap 会被原地修改，已运行的 Pod 却不会重启，环境变量还是旧值。
+
+**步骤 6 · 清理**
+
+```bash
+kubectl delete -k demoapp/prod && kubectl delete -k demoapp/dev
+```
+
+```bash
+rm -f demoapp/prod/secrets/tls.*
+```
+
+旧版本生成的 ConfigMap（`demoapp-conf-85bhm9d64h`）不会被 `apply` 自动删除，长期运行时用 `kubectl apply --prune` 或交给 Argo CD 的 prune 处理。
 
 ### 验证清单
 
 - [ ] `kubectl kustomize demoapp/prod` 里所有命名空间级资源都是 `namespace: prod`。
 - [ ] ConfigMap 与 Secret 名字带 hash，Deployment 里的引用同步更新。
 - [ ] Pod 有 `livenessProbe` 与 `readinessProbe`，容器内 `/etc/demoapp/certs/tls.crt` 存在。
+- [ ] 修改 ConfigMap 字面量后，ConfigMap 名字 hash 改变且 Deployment 自动滚动。
 - [ ] Service 的 `targetPort` 是 8080，且多出 443→8443。
 - [ ] dev 副本数为 2、镜像 `v1.1`，prod 为 `v1.2`，两者互不影响。
 

@@ -1,0 +1,23 @@
+# helm install gitlab-runner gitlab/gitlab-runner --version 0.95.1 -n gitlab -f runner-values.yaml
+# 集群内直接访问 Service，不依赖 gitlab.home.arpa 的解析
+gitlabUrl: http://gitlab.gitlab.svc.cluster.local/
+
+concurrent: 4
+
+rbac:
+  create: true
+serviceAccount:
+  create: true
+
+runners:
+  # 包含 runner-token（glrt- 开头）的 Secret，见实验步骤 7
+  secret: gitlab-runner-token
+  config: |
+    [[runners]]
+      # Job 里 git clone 也走集群内地址
+      clone_url = "http://gitlab.gitlab.svc.cluster.local"
+      [runners.kubernetes]
+        namespace = "{{ .Release.Namespace }}"
+        image = "alpine:3.22"
+        cpu_request = "100m"
+        memory_request = "128Mi"

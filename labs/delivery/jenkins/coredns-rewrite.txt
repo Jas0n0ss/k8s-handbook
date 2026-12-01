@@ -1,0 +1,6 @@
+# 放进 CoreDNS ConfigMap 的 Corefile「.:53 { }」块内（kubectl -n kube-system edit cm coredns）
+# 让集群内访问 *.home.arpa 的 Jenkins 域名时直接解析到 Service，而不是绕到外部入口
+rewrite stop {
+    name regex (jenkins.*)\.home\.arpa {1}.jenkins.svc.cluster.local
+    answer name (jenkins.*)\.jenkins\.svc\.cluster\.local {1}.home.arpa
+}

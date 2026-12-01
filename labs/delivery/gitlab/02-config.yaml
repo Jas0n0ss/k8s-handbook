@@ -1,0 +1,23 @@
+# Omnibus 的 gitlab.rb 片段，通过 GITLAB_OMNIBUS_CONFIG 注入，每次容器启动都会重新 reconfigure
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitlab-omnibus
+  namespace: gitlab
+data:
+  gitlab.rb: |
+    external_url 'http://gitlab.home.arpa'
+    # SSH 走单独的 LoadBalancer IP（gitlab-ssh.home.arpa -> 192.168.2.211）
+    gitlab_rails['gitlab_ssh_host'] = 'gitlab-ssh.home.arpa'
+    gitlab_rails['gitlab_shell_ssh_port'] = 22
+    # TLS 在 Traefik 终止，容器内只听 80
+    nginx['listen_port'] = 80
+    nginx['listen_https'] = false
+    # 实验环境瘦身：关掉内置监控，减少 worker
+    prometheus_monitoring['enable'] = false
+    puma['worker_processes'] = 2
+    sidekiq['concurrency'] = 10
+    # 让 kubelet 探针能访问 /-/readiness 与 /-/liveness
+    gitlab_rails['monitoring_whitelist'] = ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']
+    # 内置备份保留 7 天
+    gitlab_rails['backup_keep_time'] = 604800

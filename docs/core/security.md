@@ -302,19 +302,20 @@ kubectl delete namespace quota-demo
 
 `LimitRange` 负责给未写 requests/limits 的容器补默认值，`ResourceQuota` 负责限制命名空间总量。两者经常一起使用：没有 LimitRange 时，未设置 requests 的 Pod 可能绕过配额计算。
 
-### Dashboard 的认证与最小权限
+### 面板的认证与最小权限
 
-Kubernetes Dashboard 不是“装了就能用”的匿名面板。推荐流程：
+集群面板（Headlamp、Kuboard 等）不是“装了就能用”的匿名入口，用户在面板里的每个操作都以登录身份调用 API Server。推荐给面板一个只读身份：
 
 ```bash
-kubectl create serviceaccount dashboard-readonly -n kubernetes-dashboard
-kubectl create clusterrolebinding dashboard-readonly \
+kubectl create namespace headlamp
+kubectl create serviceaccount viewer -n headlamp
+kubectl create clusterrolebinding headlamp-viewer \
   --clusterrole=view \
-  --serviceaccount=kubernetes-dashboard:dashboard-readonly
-TOKEN=$(kubectl create token dashboard-readonly -n kubernetes-dashboard)
+  --serviceaccount=headlamp:viewer
+TOKEN=$(kubectl create token viewer -n headlamp --duration=8h)
 ```
 
-把 Token 粘贴到 Dashboard 登录页。只给 `view` 权限，避免使用 `cluster-admin` 的长期 Token。Dashboard 的部署与 Ingress 示例见 [集群面板](../delivery/dashboards)。
+把 Token 粘贴到面板登录页。只给 `view` 权限，避免使用 `cluster-admin` 的长期 Token。Kubernetes Dashboard 已退役，部署 Headlamp 与 Kuboard 的完整步骤见 [集群面板](../delivery/dashboards)。
 
 ::: warning 准入控制器不是“可选插件”
 Pod Security、ResourceQuota、LimitRange 都是内置准入能力；关闭它们会让命名空间隔离形同虚设。外部 Webhook 故障时，要评估 `failurePolicy: Fail` 是否会导致整个集群无法创建 Pod。

@@ -1,0 +1,89 @@
+# 上传目录：RWX，多副本、跨节点都能挂。需要 nfs-csi StorageClass（见「存储扩展」章节）
+# 没有 RWX 存储时：删掉 storageClassName、改成 ReadWriteOnce，并把 Deployment 策略改为 Recreate
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wordpress-html
+  namespace: blog
+spec:
+  storageClassName: nfs-csi
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wordpress
+  namespace: blog
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: wordpress
+  template:
+    metadata:
+      labels:
+        app: wordpress
+    spec:
+      containers:
+        - name: wordpress
+          image: wordpress:7.1.4-php8.4-apache
+          env:
+            # 用 headless 记录精确指向 0 号 Pod；同 namespace 可省略 .blog.svc.cluster.local
+            - name: WORDPRESS_DB_HOST
+              value: mysql-0.mysql
+            - name: WORDPRESS_DB_NAME
+              valueFrom:
+                secretKeyRef: {name: mysql, key: database}
+            - name: WORDPRESS_DB_USER
+              valueFrom:
+                secretKeyRef: {name: mysql, key: user}
+            - name: WORDPRESS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: mysql, key: password}
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          readinessProbe:
+            # 未安装时 / 会 302 到 install.php，用 TCP 判断 Apache 已就绪
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          volumeMounts:
+            - name: html
+              mountPath: /var/www/html
+      volumes:
+        - name: html
+          persistentVolumeClaim:
+            claimName: wordpress-html
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wordpress
+  namespace: blog
+spec:
+  selector:
+    app: wordpress
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

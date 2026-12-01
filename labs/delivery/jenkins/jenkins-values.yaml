@@ -1,0 +1,19 @@
+# Jenkins 官方 Helm chart（jenkins/jenkins 5.x）
+# helm upgrade --install jenkins jenkins/jenkins -n jenkins --create-namespace -f jenkins-values.yaml
+controller:
+  # 管理员密码由 chart 随机生成，存放在 Secret jenkins 的 jenkins-admin-password 键中
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hostName: jenkins.home.arpa
+  # Jenkins 的 URL，agent 回连与邮件链接都依赖它
+  jenkinsUrl: http://jenkins.home.arpa
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {memory: 3Gi}
+persistence:
+  enabled: true
+  size: 8Gi          # 使用默认 StorageClass
+# chart 默认已通过 JCasC 配置好名为 kubernetes 的 Cloud 与默认 agent 模板
+agent:
+  enabled: true

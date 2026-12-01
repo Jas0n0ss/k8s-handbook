@@ -75,7 +75,7 @@ helm upgrade app ./demo --set-string podAnnotations."prometheus\.io/scrape"="tru
 helm upgrade app ./demo --set-string image.tag="1.10"         # 否则 1.10 会变成 1.1
 ```
 
-仓库 `helm-examples/README.md` 部署 ingress-nginx 时用的正是 `--set-string controller.podAnnotations."prometheus\.io/scrape"="true"`——注解键里带 `/` 和 `.`，不转义就渲染不出预期结构。
+给 Pod 加 Prometheus 抓取注解是典型例子： `--set-string controller.podAnnotations."prometheus\.io/scrape"="true"`——注解键里带 `/` 和 `.`，不转义就渲染不出预期结构。
 
 ### install、upgrade、rollback 与 hooks
 
@@ -96,127 +96,338 @@ version: 0.1.0
 dependencies:
   - name: redis
     version: "19.x.x"
-    repository: https://charts.bitnami.com/bitnami
+    repository: oci://harbor.home.arpa/charts   # 依赖可以来自 HTTP 仓库或 OCI 仓库
     condition: redis.enabled      # 由父 values 的开关控制
 ```
 
-`helm dependency update` 把子 Chart 拉到 `charts/`。分发三步：`helm package demo -d ./repo` 生成 `demo-0.1.0.tgz`；`helm repo index ./repo --url http://<host>` 生成索引，用任意静态服务器托管就是私有仓库；`helm push demo-0.1.0.tgz oci://registry.magedu.com/charts` 推到 Harbor 的 OCI 仓库，需先 `helm registry login`。
+`helm dependency update` 把子 Chart 拉到 `charts/`。分发三步：`helm package demo -d ./repo` 生成 `demo-0.1.0.tgz`；`helm repo index ./repo --url http://<host>` 生成索引，用任意静态服务器托管就是私有仓库；`helm push demo-0.1.0.tgz oci://harbor.home.arpa/charts` 推到 Harbor 的 OCI 仓库，需先 `helm registry login`。
 
 ### 生产注意事项
 
 - **values 不是秘密**：Release Secret 里的 values 只是 base64，`helm get values` 有权限就能看。密码应放外部 Secret（`existingSecret`）或走 External Secrets / helm-secrets + SOPS。
 - **CRD 不随 upgrade 更新**：`crds/` 只在 install 时安装，升级 Chart 不会升级 CRD，需单独 `kubectl apply`。
 - **先 diff 再升级**：`helm diff upgrade`（插件）或 `helm template . | kubectl diff -f -`，比 `--dry-run` 更接近真实结果。
-- **固定版本**：`--version` 明确指定 Chart 版本，别让 CI 每次拉到不同的 latest；仓库 `prometheus-adapter.yml` 里的 `k8s.gcr.io` 早已冻结，v1.31 上应换成 `registry.k8s.io/prometheus-adapter/prometheus-adapter`。
+- **固定版本**：`--version` 明确指定 Chart 版本，别让 CI 每次拉到不同的 latest；旧教程里的 `k8s.gcr.io` 镜像地址早已冻结，values 里出现时要换成 `registry.k8s.io`。
 
 ## 动手实验
 
-### 实验：从 helm create 到私有仓库，再装一个 Harbor
+### 实验：从 helm create 到私有仓库，再部署 Harbor
 
-**目标**：手写 Chart、改 values、完成 upgrade/rollback、打包成仓库，最后用仓库里的 values 部署 Harbor。
+**目标**：生成 Chart、写一个自己的模板、用 values 覆盖默认配置，完成 upgrade / rollback，打包成 HTTP 仓库和 OCI 仓库。
 
-**前置**：Helm 3.x；集群有 `nfs-csi` StorageClass 与 ingress-nginx；可选装 `helm-diff` 插件。
-
-### 步骤 1 · 创建并检查 Chart
+**环境**：Helm 4（Helm 3 也可以，差异见文中说明）；集群有 [Traefik](../platform/loadbalancer)（Ingress 实验）。清单位于 [`labs/delivery/helm/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/helm)。
 
 ```bash
-helm create demo && helm lint demo && helm template demo ./demo | head -12
+helm version --short
 ```
 
-```console
+```text
+v4.2.3+g43e8b7f
+```
+
+```bash
+cd k8s-handbook/labs/delivery/helm
+```
+
+**步骤 1 · 创建并检查 Chart**
+
+```bash
+helm create demo
+```
+
+```bash
+find demo -type f | sort
+```
+
+```text
+demo/.helmignore
+demo/Chart.yaml
+demo/templates/NOTES.txt
+demo/templates/_helpers.tpl
+demo/templates/deployment.yaml
+demo/templates/hpa.yaml
+demo/templates/httproute.yaml
+demo/templates/ingress.yaml
+demo/templates/service.yaml
+demo/templates/serviceaccount.yaml
+demo/templates/tests/test-connection.yaml
+demo/values.yaml
+```
+
+`_helpers.tpl` 里定义了 `demo.fullname`、`demo.labels` 等命名模板，其他模板用 `include` 复用；`values.yaml` 是所有可调参数的默认值。
+
+```bash
+helm lint demo && helm template demo ./demo | grep -E '^kind:|image:'
+```
+
+```text
 ==> Linting demo
+[INFO] Chart.yaml: icon is recommended
+
 1 chart(s) linted, 0 chart(s) failed
-# Source: demo/templates/serviceaccount.yaml
 kind: ServiceAccount
-metadata:
-  name: demo
+kind: Service
+kind: Deployment
+          image: "nginx:1.16.0"
+kind: Pod
+          image: busybox
 ```
 
-### 步骤 2 · 用 values 覆盖默认配置
+镜像 tag `1.16.0` 来自 `Chart.yaml` 的 `appVersion`：模板里写的是 `.Values.image.tag | default .Chart.AppVersion`。最后的 `Pod` 是 `helm test` 用的测试 Pod。
+
+**步骤 2 · 用 values 覆盖默认配置**
 
 ```yaml [my-values.yaml]
+# 覆盖 helm create 生成的默认值：换成 demoapp 镜像、2 副本、开启 Ingress（Traefik）
 replicaCount: 2
-image: {repository: ikubernetes/demoapp, tag: "v1.0"}
-logLevel: debug
-service: {type: ClusterIP}
+image:
+  repository: ikubernetes/demoapp
+  tag: "v1.0"
+logLevel: debug          # 供 templates/configmap.yaml 使用（步骤 3 添加）
+service:
+  type: ClusterIP
 ingress:
   enabled: true
-  className: nginx
-  hosts: [{host: demo.magedu.com, paths: [{path: /, pathType: Prefix}]}]
+  className: traefik
+  hosts:
+    - host: helm-demo.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix
 ```
 
 ```bash
-helm install demo ./demo -n demo --create-namespace -f my-values.yaml
-helm get values demo -n demo && kubectl -n demo get deploy,ingress
+helm template demo ./demo -f my-values.yaml | grep -E 'replicas:|image:|ingressClassName|host:'
 ```
 
-```console
+```text
+  replicas: 2
+          image: "ikubernetes/demoapp:v1.0"
+  ingressClassName: traefik
+    - host: "helm-demo.home.arpa"
+```
+
+`helm template` 只在本地渲染、不碰集群，改模板时先用它检查输出。
+
+**步骤 3 · 写一个自己的模板**
+
+```yaml [configmap.yaml]
+{{- /* 复制到 demo/templates/configmap.yaml：把 values 渲染成应用配置 */ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "demo.fullname" . }}-config
+  labels:
+    {{- include "demo.labels" . | nindent 4 }}
+data:
+  LOG_LEVEL: {{ .Values.logLevel | default "info" | quote }}
+  REPLICAS: {{ .Values.replicaCount | quote }}
+  {{- if .Values.ingress.enabled }}
+  PUBLIC_URL: "http://{{ (index .Values.ingress.hosts 0).host }}"
+  {{- end }}
+```
+
+```bash
+cp configmap.yaml demo/templates/ && helm template demo ./demo -f my-values.yaml -s templates/configmap.yaml
+```
+
+```text
+---
+# Source: demo/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo-config
+  labels:
+    helm.sh/chart: demo-0.1.0
+    app.kubernetes.io/name: demo
+    app.kubernetes.io/instance: demo
+    app.kubernetes.io/version: "1.16.0"
+    app.kubernetes.io/managed-by: Helm
+data:
+  LOG_LEVEL: "debug"
+  REPLICAS: "2"
+  PUBLIC_URL: "http://helm-demo.home.arpa"
+```
+
+几个常用写法都在这里：`include ... | nindent 4` 复用标签并缩进，`default` 提供缺省值，`quote` 保证输出是字符串，`if` 按开关渲染。
+
+**步骤 4 · 安装**
+
+```bash
+helm install demo ./demo -n helm-demo --create-namespace -f my-values.yaml --wait
+```
+
+```text
+NAME: demo
+NAMESPACE: helm-demo
+STATUS: deployed
+REVISION: 1
+NOTES:
+1. Get the application URL by running these commands:
+  http://helm-demo.home.arpa/
+```
+
+```bash
+kubectl -n helm-demo get deploy,svc,ingress,cm -l app.kubernetes.io/instance=demo
+```
+
+```text
+NAME                   READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/demo   2/2     2            2           30s
+
+NAME           TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
+service/demo   ClusterIP   10.96.140.21   <none>        80/TCP    30s
+
+NAME                             CLASS     HOSTS                 ADDRESS         PORTS   AGE
+ingress.networking.k8s.io/demo   traefik   helm-demo.home.arpa   192.168.2.210   80      30s
+
+NAME                    DATA   AGE
+configmap/demo-config   3      30s
+```
+
+```bash
+curl -s -H 'Host: helm-demo.home.arpa' http://192.168.2.210/ | cut -c1-40
+```
+
+```text
+iKubernetes demoapp v1.0 !! ClientIP: 1
+```
+
+`helm get values` 只显示你覆盖的部分，加 `-a` 才是合并后的全量值：
+
+```bash
+helm get values demo -n helm-demo | head -5
+```
+
+```text
 USER-SUPPLIED VALUES:
 image:
   repository: ikubernetes/demoapp
   tag: v1.0
+ingress:
 ```
 
-`helm get values` 只显示你覆盖的部分，加 `-a` 才是合并后的全量值——排查「为什么渲染出来是空」时先看这个；此时 `kubectl -n demo get deploy` 应显示 `2/2`。
-
-### 步骤 3 · upgrade 与 rollback
+**步骤 5 · upgrade 与 rollback**
 
 ```bash
-helm upgrade demo ./demo -n demo -f my-values.yaml --set image.tag=v1.1 --atomic
-helm history demo -n demo
-helm rollback demo 1 -n demo && helm history demo -n demo
+helm upgrade demo ./demo -n helm-demo -f my-values.yaml --set image.tag=v1.1 --rollback-on-failure
 ```
 
-```console
-REVISION   STATUS       CHART        APP VERSION   DESCRIPTION
-1          superseded   demo-0.1.0   1.0           Install complete
-2          deployed     demo-0.1.0   1.0           Upgrade complete
-3          deployed     demo-0.1.0   1.0           Rollback to 1
+Helm 4 把 Helm 3 的 `--atomic` 改名为 `--rollback-on-failure`：升级失败（例如新 Pod 起不来）时自动回滚到上一个成功版本。
+
+再故意做一次失败的升级——镜像不存在：
+
+```bash
+helm upgrade demo ./demo -n helm-demo -f my-values.yaml --set image.tag=v9.9 --rollback-on-failure --timeout 60s
 ```
 
-rollback 不是删除 revision 2，而是以 revision 1 的内容生成 revision 3。看差异用 `helm diff revision demo 1 2`，看渲染结果用 `helm get manifest demo -n demo`。
+```text
+Error: UPGRADE FAILED: release demo failed, and has been rolled back due to rollback-on-failure being set: context deadline exceeded
+```
 
-### 步骤 4 · 打包并建一个私有仓库
+```bash
+helm history demo -n helm-demo
+```
+
+```text
+REVISION   UPDATED                    STATUS       CHART        APP VERSION   DESCRIPTION
+1          Mon Dec  1 13:00:00 2026   superseded   demo-0.1.0   1.16.0        Install complete
+2          Mon Dec  1 13:01:00 2026   superseded   demo-0.1.0   1.16.0        Upgrade complete
+3          Mon Dec  1 13:02:00 2026   failed       demo-0.1.0   1.16.0        Upgrade "demo" failed: context deadline exceeded
+4          Mon Dec  1 13:03:00 2026   deployed     demo-0.1.0   1.16.0        Rollback to 2
+```
+
+手动回滚到第一个版本：
+
+```bash
+helm rollback demo 1 -n helm-demo && kubectl -n helm-demo get deploy demo -o jsonpath='{..image}'; echo
+```
+
+```text
+Rollback was a success! Happy Helming!
+ikubernetes/demoapp:v1.0
+```
+
+回滚不会删除历史，而是以 revision 1 的内容生成新的 revision 5。查看任一版本实际下发的清单：`helm get manifest demo -n helm-demo --revision 2`。
+
+**步骤 6 · 打包成 HTTP 仓库**
 
 ```bash
 helm package demo -d ./repo && helm repo index ./repo --url http://127.0.0.1:8879
+```
+
+```text
+Successfully packaged chart and saved it to: repo/demo-0.1.0.tgz
+```
+
+`index.yaml` 就是仓库的目录：每个 Chart 的名字、版本、下载地址和摘要。任何静态 HTTP 服务器都能当 Helm 仓库：
+
+```bash
 python3 -m http.server 8879 -d ./repo &
+```
+
+```bash
 helm repo add local http://127.0.0.1:8879 && helm search repo local/demo
 ```
 
-```console
-Successfully packaged chart and saved it to: repo/demo-0.1.0.tgz
-NAME        CHART VERSION   APP VERSION   DESCRIPTION
-local/demo  0.1.0           1.0           A Helm chart for Kubernetes
+```text
+NAME         CHART VERSION   APP VERSION   DESCRIPTION
+local/demo   0.1.0           1.16.0        A Helm chart for Kubernetes
 ```
 
-推到 OCI 仓库（Harbor 2.x 自带）：`helm registry login registry.magedu.com -u admin`，再 `helm push repo/demo-0.1.0.tgz oci://registry.magedu.com/charts`，之后可以直接 `helm install demo2 oci://registry.magedu.com/charts/demo --version 0.1.0`。
+**步骤 7 · 推送到 OCI 仓库（Harbor）**
 
-### 步骤 5 · 用仓库里的 values 部署 Harbor
+Harbor 2.x 原生支持 OCI 格式的 Chart，不需要 `index.yaml`。按 [Harbor](../platform/harbor) 部署好后，先在 Harbor 界面创建项目 `charts`：
 
 ```bash
-helm repo add harbor https://helm.goharbor.io && helm repo update
-helm install harbor -f source-repo/helm-examples/harbor/harbor-values.yaml harbor/harbor -n harbor --create-namespace --atomic --timeout 10m
-kubectl -n harbor get pod,pvc
+helm registry login harbor.home.arpa -u admin
 ```
 
-```console
-pod/harbor-core-6f7b9c8d4-2xk9p       1/1     Running   0          3m
-NAME                            STATUS   VOLUME    CAPACITY   STORAGECLASS
-persistentvolumeclaim/harbor-registry   Bound   pvc-...   5Gi        nfs-csi
+```bash
+helm push repo/demo-0.1.0.tgz oci://harbor.home.arpa/charts
 ```
 
-这份 values 的关键是把 `expose.type` 设成 `ingress`、`className` 设成 `nginx`，并给每个组件指定 `storageClass: nfs-csi` 与合适的 `accessMode`（registry 用 `ReadWriteMany`）。`harbor-values-openebs.yaml` 则换成 `openebs-hostpath` + `ReadWriteOnce`，适合单节点或本地盘场景。WordPress 同理，仓库里给了 bitnami 仓库与 OCI 两种引用方式（`oci://registry-1.docker.io/bitnamicharts/wordpress`），后者是 bitnami 现在推荐的路径。
+```text
+Pushed: harbor.home.arpa/charts/demo:0.1.0
+Digest: sha256:4f2c...e9a0
+```
 
-另外两个仓库示例更省事：ingress-nginx 用 `helm upgrade ingress-nginx ingress-nginx --install --repo https://kubernetes.github.io/ingress-nginx --namespace ingress-nginx --create-namespace --set controller.metrics.enabled=true`；OpenEBS 先 `helm repo add openebs https://openebs.github.io/charts`，再 `helm upgrade openebs --install --namespace openebs openebs/openebs --set engines.replicated.mayastor.enabled=false --create-namespace`，不需要的 zfs / lvm 引擎同样用 `--set engines.local.zfs.enabled=false` 关掉。
+```bash
+helm show chart oci://harbor.home.arpa/charts/demo --version 0.1.0 | head -3
+```
+
+自签名证书时，加 `--ca-file harbor.crt`（`helm registry login` 和 `helm push` 都支持）。OCI 仓库直接按地址安装，不需要 `helm repo add`：
+
+```bash
+helm install demo2 oci://harbor.home.arpa/charts/demo --version 0.1.0 -n helm-demo -f my-values.yaml --set ingress.enabled=false
+```
+
+**步骤 8 · 用 Helm 部署真实软件：Harbor**
+
+Harbor 的完整 values（clusterIP 暴露、NFS 持久化、Traefik 入口）和部署步骤见 [Harbor](../platform/harbor)。它展示了生产中使用第三方 Chart 的常规流程：`helm show values` 导出默认值 → 只保留需要改的部分写成自己的 values 文件 → `helm upgrade --install` → 把 values 文件放进 Git。
+
+```bash
+helm show values harbor/harbor --version 1.19.4 | grep -nE '^(expose|externalURL|persistence|harborAdminPassword):'
+```
+
+**步骤 9 · 清理**
+
+```bash
+kill %1 2>/dev/null; helm uninstall demo demo2 -n helm-demo; kubectl delete namespace helm-demo
+```
+
+```bash
+helm repo remove local; rm -rf demo repo
+```
 
 ### 验证清单
 
-- [ ] `helm list -A` 能看到 demo 与 harbor，`STATUS=deployed`
-- [ ] `helm history demo -n demo` 至少三个 revision，最后一个是 rollback
-- [ ] `kubectl -n demo get deploy demo -o jsonpath='{..image}'` 显示回滚后的 tag
+- [ ] `helm list -n helm-demo` 能看到 demo，`STATUS=deployed`
+- [ ] `helm history demo -n helm-demo` 中有一次 `failed` 升级和随后的自动回滚
+- [ ] `kubectl -n helm-demo get deploy demo -o jsonpath='{..image}'` 显示回滚后的 tag
 - [ ] `helm search repo local/demo` 能查到刚打包的 Chart
-- [ ] Harbor 的 PVC 全部 `Bound`，Ingress 有 `ADDRESS`
+- [ ] `helm push` 到 Harbor 成功，能用 `oci://` 地址安装
 
 ## 常见问题与排错
 

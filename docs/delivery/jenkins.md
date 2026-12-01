@@ -15,7 +15,7 @@ prereq: "Deployment、Service、Ingress、PVC"
 - 仓库 `jenkins/deploy/` 里每个资源对象的职责，以及 RBAC 的过时写法怎么改
 - 初始密码获取、插件安装、Kubernetes Cloud 与 Pod Template 的配置
 - 用 `kubernetes` agent 跑 maven 构建，挂载 `pvc-maven-cache` 做依赖缓存
-- 用 CoreDNS `rewrite` 让 `jenkins.magedu.com` 在集群内直接解析到 Service
+- 用 CoreDNS `rewrite` 让 `jenkins.home.arpa` 在集群内直接解析到 Service
 
 ## 为什么需要它
 
@@ -44,7 +44,7 @@ Kubernetes plugin 负责三件事：把 Pod Template 渲染成 Pod、等待 agen
 | `04-deploy-jenkins.yaml` | Deployment | controller，含 `fix-permissions` initContainer |
 | `05-service-jenkins.yaml` | Service ×2 | `jenkins:8080`（Web）与 `jenkins-jnlp:50000` |
 | `06-pvc-maven-cache.yaml` | PVC 10Gi / RWX | 多个 agent 共享的 `~/.m2` 缓存 |
-| `07-ingress-jenkins.yaml` | Ingress | `cicd.magedu.com` 与 `jenkins.magedu.com` |
+| `07-ingress-jenkins.yaml` | Ingress | `cicd.home.arpa` 与 `jenkins.home.arpa` |
 
 `deploy/` 里没有 ConfigMap——Jenkins 的配置全在 `jenkins_home` 里，这也是为什么 PVC 是唯一的数据落点。`04-deploy-jenkins.yaml` 里的 initContainer 值得单独说：NFS 卷的属主通常是 root，而官方镜像是 UID 1000，直接挂载会因权限不足启动失败。仓库用 `alpine` + `chown -R 1000:1000 /var/jenkins_home/` 解决，代价是 initContainer 需要 `privileged: true`；如果 NFS 服务端配了 `no_root_squash`，也可以改用 `securityContext.fsGroup: 1000` 省掉特权。
 
@@ -82,138 +82,249 @@ Deployment 的 `JAVA_OPTS` 里那串 `NodeProvisioner` 参数是在调「扩容�
 
 ## 动手实验
 
-### 实验：部署 Jenkins 并跑一个 kubernetes agent 的 maven 构建
+### 实验：用 Helm 部署 Jenkins，跑一次 Kubernetes agent 上的 Maven 构建
 
-**目标**：用仓库 `deploy/` 部署 Jenkins，取初始密码登录，配置 Kubernetes Cloud，跑通 `kubernetes` agent + `maven` 容器的 Pipeline，最后用 Ingress 访问。
+**目标**：用官方 chart 部署 Jenkins，取得管理员密码，运行一个在临时 Pod 中构建、测试、归档的 Pipeline，最后解决集群内访问 Jenkins 域名的问题。
 
-**前置**：集群有 `nfs-csi` StorageClass 与 ingress-nginx；能解析 `jenkins.magedu.com`（或改成本机 hosts）。
-
-### 步骤 1 · 应用 deploy/ 清单
+**环境**：1.30+ 集群，有默认 StorageClass 和 [Traefik](../platform/loadbalancer)（入口 IP `192.168.2.210`）；节点能访问 GitHub 和 Maven 中央仓库。清单位于 [`labs/delivery/jenkins/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/jenkins)。
 
 ```bash
-kubectl apply -f source-repo/jenkins/deploy/
+cd k8s-handbook/labs/delivery/jenkins
+```
+
+```bash
+echo "192.168.2.210 jenkins.home.arpa" | sudo tee -a /etc/hosts
+```
+
+**步骤 1 · 用 Helm 部署 Jenkins**
+
+```yaml [jenkins-values.yaml]
+# Jenkins 官方 Helm chart（jenkins/jenkins 5.x）
+# helm upgrade --install jenkins jenkins/jenkins -n jenkins --create-namespace -f jenkins-values.yaml
+controller:
+  # 管理员密码由 chart 随机生成，存放在 Secret jenkins 的 jenkins-admin-password 键中
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hostName: jenkins.home.arpa
+  # Jenkins 的 URL，agent 回连与邮件链接都依赖它
+  jenkinsUrl: http://jenkins.home.arpa
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {memory: 3Gi}
+persistence:
+  enabled: true
+  size: 8Gi          # 使用默认 StorageClass
+# chart 默认已通过 JCasC 配置好名为 kubernetes 的 Cloud 与默认 agent 模板
+agent:
+  enabled: true
+```
+
+```bash
+helm repo add jenkins https://charts.jenkins.io && helm repo update
+```
+
+```bash
+helm upgrade --install jenkins jenkins/jenkins -n jenkins --create-namespace -f jenkins-values.yaml
+```
+
+首次启动要下载插件，约 3～5 分钟：
+
+```bash
+kubectl -n jenkins rollout status sts/jenkins --timeout=600s
+```
+
+```bash
 kubectl -n jenkins get pod,pvc,svc,ingress
 ```
 
-```console
-pod/jenkins-7d9c8f6b4-2xk9p   1/1   Running   0          90s
-NAME                STATUS   VOLUME    CAPACITY   STORAGECLASS
-persistentvolumeclaim/jenkins-pvc   Bound   pvc-...   10Gi   nfs-csi
-NAME           TYPE       CLUSTER-IP      PORT(S)
-jenkins        NodePort   10.96.12.31     8080:31234/TCP
-jenkins-jnlp   ClusterIP  10.96.44.18     50000/TCP
+```text
+NAME            READY   STATUS    RESTARTS   AGE
+pod/jenkins-0   2/2     Running   0          4m
+
+NAME                                    STATUS   VOLUME          CAPACITY   ACCESS MODES   STORAGECLASS
+persistentvolumeclaim/jenkins           Bound    pvc-1a2b3c4d-   8Gi        RWO            local-path
+
+NAME                    TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)     AGE
+service/jenkins         ClusterIP   10.96.150.11   <none>        8080/TCP    4m
+service/jenkins-agent   ClusterIP   10.96.150.12   <none>        50000/TCP   4m
+
+NAME                                CLASS     HOSTS               ADDRESS         PORTS   AGE
+ingress.networking.k8s.io/jenkins   traefik   jenkins.home.arpa   192.168.2.210   80      4m
 ```
 
-两件事要确认：`jenkins-pvc` 必须是 `Bound`（否则 controller 会卡在 `Pending`），`jenkins-jnlp` 的 50000 端口必须在（否则 agent 注册不上）。
+几个关键点：Jenkins 以 StatefulSet 运行，数据目录 `/var/jenkins_home` 在 PVC 上；`jenkins-agent` 的 50000 端口供 agent 回连；Pod 里的第二个容器 `config-reload` 监听 JCasC 配置变化并热加载。
 
-### 步骤 2 · 取初始密码并登录
+**步骤 2 · 取管理员密码并登录**
 
 ```bash
-kubectl -n jenkins exec deploy/jenkins -- \
-  cat /var/jenkins_home/secrets/initialAdminPassword
-kubectl -n jenkins port-forward svc/jenkins 8080:8080
+kubectl -n jenkins get secret jenkins -o jsonpath='{.data.jenkins-admin-password}' | base64 -d; echo
 ```
 
-```console
-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6
-Forwarding from 127.0.0.1:8080 -> 8080
+浏览器打开 `http://jenkins.home.arpa`，用 `admin` 和上面的密码登录。chart 已经装好 `kubernetes`、`workflow-aggregator`、`git`、`configuration-as-code` 等插件，跳过了安装向导。
+
+在「Manage Jenkins → Clouds」中可以看到一个名为 `kubernetes` 的 Cloud，它是 chart 通过 JCasC 自动配置的：
+
+| 配置项 | 值 | 含义 |
+| --- | --- | --- |
+| Kubernetes URL | （空） | 使用 Pod 内的 ServiceAccount 访问本集群 |
+| Namespace | `jenkins` | agent Pod 创建在这个命名空间 |
+| Jenkins URL | `http://jenkins.jenkins.svc.cluster.local:8080` | agent 回连 controller 的地址，必须是集群内可达的 |
+| Jenkins tunnel | `jenkins-agent.jenkins.svc.cluster.local:50000` | agent 的 JNLP 通道 |
+
+ServiceAccount `jenkins` 已绑定可以创建、删除 Pod 的 Role：
+
+```bash
+kubectl auth can-i create pods -n jenkins --as=system:serviceaccount:jenkins:jenkins
 ```
 
-浏览器打开 `http://127.0.0.1:8080`，粘贴密码，选「安装推荐的插件」，再建管理员账号。如果密码文件不存在，通常是 PVC 里已有旧的 `config.xml`——说明 Jenkins 已经初始化过，用当时的管理员账号登录即可。
+```text
+yes
+```
 
-### 步骤 3 · 配置 Kubernetes Cloud
-
-装完 Kubernetes 插件后，在「Manage Jenkins → Clouds」新增一个 Kubernetes 云：
-
-| 配置项 | 值 |
-| --- | --- |
-| Kubernetes URL | `https://kubernetes.default.svc` |
-| Kubernetes Namespace | `jenkins` |
-| Credentials | `jenkins-master` SA 的 token（Secret text） |
-| Jenkins URL | `http://jenkins.jenkins.svc.cluster.local:8080` |
-| Pod Template 名称 | `maven-3.8` |
-
-Pod Template 里加两个容器：`jnlp` 用 `jenkins/inbound-agent:latest-jdk17`，`maven` 用 `maven:3.9-eclipse-temurin-17`，命令 `sleep` + `infinity`（否则容器跑完就退出）。Service Account 填 `jenkins-master`，让它有权限创建 Pod。
-
-### 步骤 4 · 跑一个 maven 构建
-
-新建 Pipeline 任务，把下面的脚本贴进去：
+**步骤 3 · 运行 Pipeline**
 
 ```groovy [Jenkinsfile]
+// 在 Kubernetes 上为每次构建临时创建一个 Pod：jnlp 容器负责与 Jenkins 通信，maven 容器负责构建
 pipeline {
-  agent { kubernetes { inheritFrom 'maven-3.8' } }
+  agent {
+    kubernetes {
+      yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+    - name: maven
+      image: maven:3.9-eclipse-temurin-17
+      command: ["sleep"]
+      args: ["infinity"]
+      resources:
+        requests: {cpu: 500m, memory: 1Gi}
+'''
+      defaultContainer 'maven'
+    }
+  }
   stages {
+    stage('Checkout') {
+      steps {
+        git url: 'https://github.com/jenkins-docs/simple-java-maven-app.git', branch: 'master'
+      }
+    }
     stage('Build') {
-      steps { container('maven') { sh 'mvn -B -DskipTests clean package' } }
+      steps {
+        sh 'mvn -B -DskipTests clean package'
+      }
+    }
+    stage('Test') {
+      steps {
+        sh 'mvn -B test'
+      }
+      post {
+        always {
+          junit 'target/surefire-reports/*.xml'
+        }
+      }
+    }
+    stage('Archive') {
+      steps {
+        archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+      }
     }
   }
 }
 ```
 
-```console
+新建任务 → 选择「Pipeline」→ 名称 `maven-demo` → 在 Pipeline 脚本框中粘贴上面的内容 → 保存 → 「Build Now」。
+
+构建期间观察 agent Pod：
+
+```bash
+kubectl -n jenkins get pods -w
+```
+
+```text
+NAME                        READY   STATUS              RESTARTS   AGE
+jenkins-0                   2/2     Running             0          10m
+maven-demo-1-x2k8p-7d9c8    0/2     Pending             0          0s
+maven-demo-1-x2k8p-7d9c8    0/2     ContainerCreating   0          1s
+maven-demo-1-x2k8p-7d9c8    2/2     Running             0          20s
+maven-demo-1-x2k8p-7d9c8    2/2     Terminating         0          95s
+```
+
+Pod 里有两个容器：Jenkinsfile 中声明的 `maven`，以及插件自动加入的 `jnlp`（负责与 controller 通信）。构建完成后 Pod 被删除，下次构建又是一个全新的环境。
+
+控制台输出的结尾：
+
+```text
 [Pipeline] sh
-+ mvn -B -DskipTests clean package
++ mvn -B test
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
-[INFO] Total time:  12.3 s
+[Pipeline] junit
+Recording test results
+[Pipeline] archiveArtifacts
+Archiving artifacts
 Finished: SUCCESS
 ```
 
-构建期间执行 `kubectl -n jenkins get pod` 会看到一个 `maven-3.8-xxxxx` 的 Pod，构建结束后它被自动删除——这就是「一次构建一个干净环境」的直接证据。
+任务页面上会出现测试结果趋势图和可下载的 `my-app-1.0-SNAPSHOT.jar`。
 
-### 步骤 5 · 用 Ingress 访问，并让集群内也能解析
+::: tip Maven 依赖缓存
+每次构建都是新 Pod，Maven 会重新下载全部依赖。生产中给 maven 容器挂一个 PVC 到 `/root/.m2`（多个并发构建时用 RWX 存储），或者在集群内部署 Nexus 作为代理仓库。
+:::
 
-```yaml [07-ingress-jenkins.yaml]
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata: {name: jenkins, namespace: jenkins}
-spec:
-  ingressClassName: nginx
-  rules:
-    - host: jenkins.magedu.com
-      http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: jenkins, port: {number: 8080}}}}]}
-```
+**步骤 4 · 集群内访问 Jenkins 域名**
+
+浏览器能访问 `jenkins.home.arpa`，不代表集群内能访问：这个名字只写在你笔记本的 hosts 里。Webhook 回调、其他 Pod 调用 Jenkins API 时会解析失败：
 
 ```bash
-kubectl apply -f 07-ingress-jenkins.yaml
-kubectl -n jenkins get ingress jenkins
-curl -I http://jenkins.magedu.com
+kubectl -n jenkins run t --rm -it --image=curlimages/curl:8.10.1 --restart=Never -- curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://jenkins.home.arpa/login
 ```
 
-```console
-jenkins   nginx   cicd.magedu.com,jenkins.magedu.com 10.0.0.15    80
-HTTP/1.1 200 OK
+```text
+000
 ```
 
-仓库的清单里还多配了 `cicd.magedu.com`，与 `jenkins.magedu.com` 指向同一个后端；`ingressClassName: nginx` 与 `pathType: Prefix` 是让它生效的两个关键字段。浏览器能访问不代表集群内能访问：agent 或其它 Pod 里 `curl jenkins.magedu.com` 往往会解析到 Ingress 的外部地址，在裸金属或 NAT 环境下会回环失败。
+用 CoreDNS 的 `rewrite` 插件把这个域名在集群内改写成 Service 名：
 
-仓库 README 给的做法是改 CoreDNS 的 `rewrite`，把 `jenkins*.magedu.com` 在集群内直接改写成 Service 的 FQDN：
-
-```text [Corefile 片段]
-# 片段，放进 Corefile 的 .:53 { } 块内，其余指令保持默认
+```text [coredns-rewrite.txt]
+# 放进 CoreDNS ConfigMap 的 Corefile「.:53 { }」块内（kubectl -n kube-system edit cm coredns）
+# 让集群内访问 *.home.arpa 的 Jenkins 域名时直接解析到 Service，而不是绕到外部入口
 rewrite stop {
-    name regex (jenkins.*)\.magedu\.com  {1}.jenkins.svc.cluster.local
-    answer (jenkins.*)\.jenkins\.svc\.cluster\.local {1}.magedu.com
+    name regex (jenkins.*)\.home\.arpa {1}.jenkins.svc.cluster.local
+    answer name (jenkins.*)\.jenkins\.svc\.cluster\.local {1}.home.arpa
 }
 ```
 
-`name regex` 把查询名改写成 `jenkins.jenkins.svc.cluster.local`，`answer` 再把响应里的名字改回原域名——否则应用看到的主机名和请求的不一致，TLS 与 Cookie 都可能出问题。`rewrite stop` 表示改写后不再继续匹配后续规则。
-
 ```bash
-kubectl -n kube-system rollout restart deploy/coredns
-kubectl -n jenkins run t --rm -it --image=curlimages/curl --restart=Never -- \
-  curl -s -o /dev/null -w '%{http_code}\n' http://jenkins.magedu.com
+kubectl -n kube-system edit configmap coredns
 ```
 
-```console
-deployment.apps/coredns restarted
+把上面的 `rewrite stop { ... }` 块加到 `.:53 {` 之后的第一行，保存。CoreDNS 的 `reload` 插件会在 30 秒内自动加载，再测试：
+
+```bash
+kubectl -n jenkins run t --rm -it --image=curlimages/curl:8.10.1 --restart=Never -- curl -s -o /dev/null -w '%{http_code}\n' http://jenkins.home.arpa:8080/login
+```
+
+```text
 200
 ```
 
+注意端口是 8080：改写后连接的是 Service 本身，而不是 80 端口的 Traefik。`name regex` 改写查询名，`answer name` 把响应中的名字改回原域名，否则部分客户端会因为「问的和答的不是同一个名字」而丢弃响应。
+
+**步骤 5 · 清理**
+
+```bash
+helm uninstall jenkins -n jenkins && kubectl delete namespace jenkins
+```
+
+PVC 会随命名空间删除，Jenkins 的任务和构建历史一起清除。CoreDNS 中的 rewrite 块也记得删掉。
+
 ### 验证清单
 
-- [ ] `kubectl -n jenkins get pod` 中 controller 是 `1/1 Running`，`jenkins-pvc` 是 `Bound`
+- [ ] `kubectl -n jenkins get pod` 中 `jenkins-0` 是 `2/2 Running`，PVC 是 `Bound`
 - [ ] 跑 Pipeline 时能看到临时 agent Pod，结束后自动消失
-- [ ] 集群内 `curl http://jenkins.magedu.com` 返回 200
+- [ ] 集群内 `curl http://jenkins.home.arpa:8080/login` 返回 200
 
 ## 常见问题与排错
 
@@ -224,7 +335,7 @@ deployment.apps/coredns restarted
 | Pipeline 卡在 `Waiting for next available executor` | Cloud 未配置、Pod Template 名字不匹配 | 检查 `inheritFrom` 的名字与 UI 里模板名是否一致 |
 | agent 注册超时，controller 日志 `Connection refused` | Jenkins URL 填了 Ingress 域名，或 50000 未暴露 | 改成 `http://jenkins.jenkins.svc.cluster.local:8080`；确认 `jenkins-jnlp` Service |
 | Ingress 502 | `targetPort` 与容器端口不符，或 Jenkins 未就绪 | `kubectl -n jenkins get endpointslice` 看后端是否为空 |
-| 集群内解析 `jenkins.magedu.com` 超时 | CoreDNS rewrite 未生效或没重启 | `kubectl -n kube-system rollout restart deploy/coredns`，用 `nslookup` 验证 |
+| 集群内解析 `jenkins.home.arpa` 超时 | CoreDNS rewrite 未生效或没重启 | `kubectl -n kube-system rollout restart deploy/coredns`，用 `nslookup` 验证 |
 
 ## 进阶挑战
 

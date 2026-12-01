@@ -1,0 +1,25 @@
+# strategic merge patch：从生成的 ConfigMap 注入端口和监听地址，并挂载 TLS 证书
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demoapp
+spec:
+  template:
+    spec:
+      containers:
+        - name: demoapp
+          env:
+            - name: PORT
+              valueFrom:
+                configMapKeyRef: {name: demoapp-conf, key: port}
+            - name: HOST
+              valueFrom:
+                configMapKeyRef: {name: demoapp-conf, key: host}
+          volumeMounts:
+            - name: certs
+              mountPath: /etc/demoapp/certs
+              readOnly: true
+      volumes:
+        - name: certs
+          secret:
+            secretName: demoapp-ssl

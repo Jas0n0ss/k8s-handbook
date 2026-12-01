@@ -1,0 +1,29 @@
+# 导入集群时给 Kuboard 的身份：只读，而不是 cluster-admin
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kuboard-viewer
+  namespace: kuboard
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kuboard-viewer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: kuboard-viewer
+    namespace: kuboard
+---
+# 长期 Token：v1.24 起不再自动生成，需显式创建这种类型的 Secret
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kuboard-viewer-token
+  namespace: kuboard
+  annotations:
+    kubernetes.io/service-account.name: kuboard-viewer
+type: kubernetes.io/service-account-token

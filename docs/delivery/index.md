@@ -47,17 +47,17 @@ prereq: "核心对象、平台能力"
 
 ### 路线二：微服务商城（多组件、依赖顺序）
 
-Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上线，最后部署 mall 应用。重点不是「装起来」，而是理解：
+11 个服务、5 种语言的 Online Boutique，接上 OpenTelemetry Collector 和 Jaeger。重点不是「装起来」，而是理解：
 
-- 基础服务的启动顺序与健康检查；
-- 注册中心 / 配置中心挂了，应用会表现成什么样；
-- 如何用 SkyWalking 把一次请求串起来。
+- 服务之间靠 Service 名和环境变量互相发现，跨 namespace 怎么写地址；
+- 用 Kustomize 引用上游清单再叠加本地补丁；
+- 某个服务挂了，怎么从一条 Trace 里直接定位它。
 
 进入：[微服务商城](microservices)
 
 ### 路线三：私有云（基础设施 + 平台 + 应用）
 
-从 OpenStack Heat 模板创建虚拟机，到 kubeadm 集群、Flannel、ingress-nginx、Kuboard、基础服务、商城应用。这是最接近「从零交付一个私有云」的路径。
+从六台裸机开始，kubeadm + Calico、MetalLB + Traefik、NFS CSI、metrics-server、面板、GitLab，最后让 WordPress 和商城上线，每一层都有验收脚本。这是最接近「从零交付一个私有云」的路径。
 
 进入：[私有云案例](private-cloud)
 
@@ -68,8 +68,9 @@ Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上
 | Helm | 打包、模板化、版本化发布 | 替代 GitOps 的持续同步 |
 | Jenkins | 通用 CI/CD 编排、复杂构建 | 轻量定时任务（用 CronJob） |
 | GitLab | 代码托管 + 内置 CI + 容器 registry | 小团队的唯一监控系统 |
-| Kuboard | 可视化排错、RBAC 展示 | 代替 `kubectl` 做精确操作 |
-| Argo CD（未展开） | Git 作为唯一事实源的持续部署 | 手工 hotfix 的替代品 |
+| Kustomize | 同一份清单的多环境差异 | 复杂的条件逻辑（用 Helm） |
+| Headlamp / Kuboard | 可视化排错、RBAC 展示 | 代替 `kubectl` 做精确操作 |
+| Argo CD | Git 作为唯一事实源的持续部署（见 [Argo CD 实战](/tech/argocd-lab)） | 手工 hotfix 的替代品 |
 
 ::: tip 先手工，再自动化
 
@@ -93,13 +94,13 @@ Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上
 
 交付章节的案例默认你已经有：
 
-- 一个至少 3 节点的 Kubernetes v1.31 集群；
-- 可用的默认 StorageClass（NFS CSI 或 OpenEBS）；
-- ingress-nginx 与 MetalLB（或云 LB）；
-- Helm 3.16+、`kubectl`、`git`；
+- 一个至少 3 节点的 Kubernetes v1.37 集群（按[实验环境](/start/environment)规划）；
+- 默认 StorageClass `local-path`，以及 RWX 的 `nfs-csi`；
+- MetalLB 与 Traefik（入口 192.168.2.210，默认 IngressClass `traefik`）；
+- Helm 4、`kubectl`、`git`；
 - 能访问镜像仓库（或已配置镜像加速）。
 
-如果缺其中一项，先回到 [平台能力总览](../platform/index) 补齐，不要在案例里临时修基础设施。
+如果缺其中一项，先回到 [平台能力总览](../platform/index) 补齐，或者直接按[私有云案例](private-cloud)的 `install-addons.sh` 一次装齐，不要在案例里临时修基础设施。
 
 ## 常见失败点
 
@@ -123,4 +124,4 @@ Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上
 - [Helm 官方文档](https://helm.sh/docs/)
 - [Jenkins Kubernetes Plugin](https://plugins.jenkins.io/kubernetes/)
 - [GitLab Docs](https://docs.gitlab.com/)
-- [原仓库](https://github.com/iKubernetes/learning-k8s)
+- [OpenTelemetry 文档](https://opentelemetry.io/docs/)
