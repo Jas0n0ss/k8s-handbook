@@ -1,0 +1,3 @@
+# /etc/rancher/rke2/config.yaml —— 工作节点
+server: https://192.168.2.100:9345
+token: ChangeMe-rke2-cluster-token

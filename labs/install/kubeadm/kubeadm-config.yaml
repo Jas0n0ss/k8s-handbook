@@ -1,0 +1,44 @@
+# kubeadm 配置（API v1beta4，Kubernetes 1.31 起）
+# 在第一台控制面节点执行：kubeadm init --config kubeadm-config.yaml --upload-certs
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+nodeRegistration:
+  criSocket: unix:///run/containerd/containerd.sock
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+kubernetesVersion: v1.37.3
+clusterName: homelab
+# 所有节点和 kubeconfig 都通过 VIP 访问 API Server，后续才能扩容控制面
+controlPlaneEndpoint: "192.168.2.100:6443"
+networking:
+  podSubnet: 10.244.0.0/16
+  serviceSubnet: 10.96.0.0/12
+  dnsDomain: cluster.local
+apiServer:
+  certSANs:
+    - 192.168.2.100
+    - 192.168.2.11
+    - 192.168.2.12
+    - 192.168.2.13
+    - k8s-api.home.arpa
+etcd:
+  local:
+    dataDir: /var/lib/etcd
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+# 必须与 containerd 的 SystemdCgroup = true 一致
+cgroupDriver: systemd
+# 为系统进程和 kubelet 预留资源，防止节点被 Pod 挤满后失去响应
+systemReserved:
+  cpu: 200m
+  memory: 512Mi
+kubeReserved:
+  cpu: 200m
+  memory: 512Mi
+evictionHard:
+  memory.available: "300Mi"
+  nodefs.available: "10%"
+# 证书到期前自动轮换 kubelet 客户端证书
+rotateCertificates: true

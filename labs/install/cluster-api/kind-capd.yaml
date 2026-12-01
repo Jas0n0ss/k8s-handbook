@@ -1,0 +1,11 @@
+# 管理集群：kind + 挂载 Docker socket，让 Cluster API 的 Docker provider（CAPD）能创建容器作为节点
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: capi-mgmt
+networking:
+  ipFamily: ipv4
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: /var/run/docker.sock
+        containerPath: /var/run/docker.sock

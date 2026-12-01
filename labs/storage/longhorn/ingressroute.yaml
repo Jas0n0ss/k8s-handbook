@@ -1,0 +1,38 @@
+# Longhorn UI 没有内置登录，必须加 BasicAuth。
+# 生成凭据：openssl passwd -apr1 'your-password'，结果填到 users 里（格式 用户名:哈希）
+# 下面的 users 示例为 admin / ChangeMe，部署前请替换。
+apiVersion: v1
+kind: Secret
+metadata:
+  name: longhorn-ui-auth
+  namespace: longhorn-system
+type: Opaque
+stringData:
+  users: |
+    admin:$apr1$uoh2KfTz$2sK2BF11u/pVixhCtCqH20
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: longhorn-ui-auth
+  namespace: longhorn-system
+spec:
+  basicAuth:
+    secret: longhorn-ui-auth
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: longhorn-ui
+  namespace: longhorn-system
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`longhorn.k8s.io`)
+      kind: Rule
+      middlewares:
+        - name: longhorn-ui-auth
+      services:
+        - name: longhorn-frontend
+          port: 80

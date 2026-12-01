@@ -1,0 +1,68 @@
+# Grafana Alloy 采集 Pod 日志和集群事件，推送到 Loki（chart: grafana/alloy 1.x）
+# Promtail 已在 2026 年初结束支持（EOL），Alloy 是官方替代品。
+# 安装：helm upgrade --install alloy grafana/alloy -n logging -f alloy-values.yaml
+
+controller:
+  # 通过 Kubernetes API 读取日志，单副本 Deployment 即可避免重复采集。
+  # 节点很多时改为 daemonset 并打开 alloy.clustering.enabled。
+  type: deployment
+  replicas: 1
+
+alloy:
+  configMap:
+    create: true
+    content: |
+      // 1. 发现所有 Pod
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      // 2. 整理标签：namespace / pod / container / app
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_label_app"]
+          regex         = "^;*([^;]+)(;.*)?$"
+          target_label  = "app"
+        }
+      }
+
+      // 3. 通过 API Server 读取容器日志
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.default.receiver]
+      }
+
+      // 4. 采集 Kubernetes Events（排障神器）
+      loki.source.kubernetes_events "events" {
+        job_name   = "kubernetes-events"
+        log_format = "logfmt"
+        forward_to = [loki.write.default.receiver]
+      }
+
+      // 5. 写入 Loki
+      loki.write "default" {
+        endpoint {
+          url = "http://loki.logging.svc.cluster.local:3100/loki/api/v1/push"
+        }
+      }
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi

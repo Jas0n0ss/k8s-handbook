@@ -1,0 +1,46 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab  # 测试用命名空间
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whoami
+  namespace: lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: whoami
+  template:
+    metadata:
+      labels:
+        app: whoami
+    spec:
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11.0
+          ports:
+            - containerPort: 80
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami-lb
+  namespace: lab
+  annotations:
+    # 可选：从地址池里固定一个 IP（spec.loadBalancerIP 已弃用，改用注解）
+    metallb.io/loadBalancerIPs: 192.168.2.220
+spec:
+  type: LoadBalancer  # LoadBalancer 类型让 MetalLB 分配外部 IP
+  selector:
+    app: whoami
+  ports:
+    - protocol: TCP
+      port: 80          # Service 端口
+      targetPort: 80    # Pod 端口

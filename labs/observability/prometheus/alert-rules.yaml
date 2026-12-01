@@ -1,0 +1,57 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: custom-alerts
+  namespace: monitoring
+  labels:
+    # values.yaml 已设置 ruleSelectorNilUsesHelmValues: false；
+    # 如果你沿用 chart 默认值，这个标签必须与 release 名一致规则才会被加载
+    release: prometheus
+spec:
+  groups:
+    - name: node-alerts
+      rules:
+        - alert: HighNodeCPU
+          # 按节点计算，原先的 avg() 把所有节点平均成一个值，单个节点打满也不会告警
+          expr: 1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.8
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "节点 {{ $labels.instance }} CPU 使用率过高"
+            description: "CPU 使用率 {{ $value | humanizePercentage }}，持续 5 分钟"
+        - alert: NodeMemoryUsageHigh
+          expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes > 0.9
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "节点 {{ $labels.instance }} 内存使用率过高"
+            description: "内存使用率 {{ $value | humanizePercentage }}"
+        - alert: NodeDiskAlmostFull
+          expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) < 0.1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "节点 {{ $labels.instance }} 磁盘 {{ $labels.mountpoint }} 剩余不足 10%"
+            description: "剩余比例 {{ $value | humanizePercentage }}"
+    - name: pod-alerts
+      rules:
+        - alert: PodRestartHigh
+          expr: increase(kube_pod_container_status_restarts_total[15m]) > 3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} 频繁重启"
+            description: "容器 {{ $labels.container }} 15 分钟内重启 {{ $value | humanize }} 次"
+        - alert: PodNotReady
+          # 原先的 kube_pod_status_phase{phase="Running"} == 0 会对每个已完成的 Job Pod 告警
+          expr: sum by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Unknown|Failed"}) > 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} 未就绪超过 10 分钟"
+            description: "Pod 处于 Pending、Unknown 或 Failed 状态"

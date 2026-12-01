@@ -1,0 +1,60 @@
+# Loki 单体模式（chart: grafana/loki 7.x，Loki 3.6）
+# 适合家用 / 实验集群：单副本 + 本地文件系统存储，无需对象存储。
+# 安装：helm upgrade --install loki grafana/loki -n logging --create-namespace -f loki-values.yaml
+
+deploymentMode: SingleBinary
+
+loki:
+  auth_enabled: false          # 单租户，无需 X-Scope-OrgID
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  schemaConfig:
+    configs:
+      - from: "2024-04-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  limits_config:
+    retention_period: 168h     # 日志保留 7 天
+    volume_enabled: true       # Grafana Logs Drilldown 需要
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  pattern_ingester:
+    enabled: true
+
+singleBinary:
+  replicas: 1
+  persistence:
+    enabled: true
+    storageClass: local-path   # 推荐本地盘；NFS 上跑 TSDB 性能较差
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# SingleBinary 模式下关闭其他组件
+backend:
+  replicas: 0
+read:
+  replicas: 0
+write:
+  replicas: 0
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false

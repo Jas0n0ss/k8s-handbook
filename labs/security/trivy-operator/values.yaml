@@ -1,0 +1,32 @@
+# Trivy Operator Helm values（chart: aqua/trivy-operator 0.38.x）
+# 安装：helm upgrade --install trivy-operator aqua/trivy-operator -n trivy-system --create-namespace -f values.yaml
+
+operator:
+  # 同时扫描的 Job 数，家用集群调小避免占满节点
+  scanJobsConcurrentLimit: 2
+  # 报告保留时间，过期后重新扫描
+  scannerReportTTL: 24h
+  # 打开的报告类型
+  vulnerabilityScannerEnabled: true
+  configAuditScannerEnabled: true
+  rbacAssessmentScannerEnabled: true
+  exposedSecretScannerEnabled: true
+  infraAssessmentScannerEnabled: true
+  clusterComplianceEnabled: true
+
+trivy:
+  # 只报告高危和严重漏洞，减少噪音
+  severity: HIGH,CRITICAL
+  ignoreUnfixed: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128M
+    limits:
+      memory: 1Gi
+
+# 给 kube-prometheus-stack 抓取指标
+serviceMonitor:
+  enabled: true
+  labels:
+    release: prometheus

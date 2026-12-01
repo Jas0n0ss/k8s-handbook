@@ -1,0 +1,17 @@
+# Kyverno Helm values（chart: kyverno/kyverno 3.x，Kyverno v1.20）
+# 安装：helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace -f values.yaml
+
+admissionController:
+  replicas: 1          # 家用集群单副本；生产建议 3
+backgroundController:
+  replicas: 1
+cleanupController:
+  replicas: 1
+reportsController:
+  replicas: 1
+
+config:
+  # 不对系统命名空间做策略校验，避免误伤
+  resourceFiltersExcludeNamespaces:
+    - kube-system
+    - kyverno

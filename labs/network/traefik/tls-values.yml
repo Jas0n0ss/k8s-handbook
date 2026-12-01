@@ -1,0 +1,149 @@
+# ===================================================================
+# Traefik v3 Helm Values — LoadBalancer + Auto TLS (cert-manager)
+# Namespace: kube-system
+# Domain: traefik.k8s.io
+# ===================================================================
+
+# -------------------------------
+# 🌐 Ports
+# -------------------------------
+ports:
+  # HTTP entryPoint (redirects to HTTPS)
+  web:
+    port: 80
+    # nodePort not needed for LoadBalancer — omitted
+    expose: 
+      default: true
+
+  # HTTPS entryPoint
+  websecure:
+    port: 443
+    # nodePort not needed — omitted
+    expose: 
+      default: true
+
+  # 🔑 MUST ADD: Traefik internal API port (required by Helm templates)
+  # - Used by Dashboard, API, and cert-manager HTTP-01 challenge
+  # - expose: false → only listens inside Pod, NOT exposed via Service
+  traefik:
+    port: 8000
+    protocol: TCP
+    expose: 
+      default: false  # ✅ Critical: no external port, secure!
+
+# -------------------------------
+# 🖥️ API & Dashboard
+# -------------------------------
+api:
+  dashboard: true
+  insecure: false  # enforce HTTPS
+
+# -------------------------------
+# 🚪 Providers (Gateway API + Ingress for cert-manager)
+# -------------------------------
+providers:
+  # ✅ Enabled for cert-manager HTTP-01 challenge
+  kubernetesIngress:
+    enabled: true
+
+  # Disable Gateway API as we're using Ingress + cert-manager
+  kubernetesGateway:
+    enabled: false
+
+# -------------------------------
+# 🌉 Gateway (disabled)
+# -------------------------------
+gateway:
+  enabled: false
+
+# -------------------------------
+# 🌐 Service: LoadBalancer
+# -------------------------------
+# chart v41+ 写法：service.spec.type
+service:
+  spec:
+    type: LoadBalancer
+  # Optional: cloud annotations (uncomment as needed)
+  # annotations:
+  #   # AWS NLB
+  #   service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+  #   # GCP Internal LB
+  #   networking.gke.io/load-balancer-type: "Internal"
+
+# -------------------------------
+# 🔐 Security: Dashboard Auth
+# -------------------------------
+extraObjects:
+  # 1. BasicAuth Secret
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: dashboard-auth-secret
+      namespace: kube-system
+    type: kubernetes.io/basic-auth
+    stringData:
+      username: admin
+      password: "ChangeMe-dashboard"  # 部署前修改
+
+  # 2. Traefik Middleware
+  - apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      name: dashboard-auth
+      namespace: kube-system
+    spec:
+      basicAuth:
+        secret: dashboard-auth-secret
+
+  # 3. Dashboard 证书（由 cert-manager 签发，secret 供下方 ingressRoute.dashboard 使用）
+  #    traefik.k8s.io 不是你拥有的公网域名时 Let's Encrypt 无法签发，
+  #    请换成自己的域名，或把 issuerRef 改成私有 CA（见 rancher/private-ca-issuer.yaml）。
+  - apiVersion: cert-manager.io/v1
+    kind: Certificate
+    metadata:
+      name: traefik-dashboard
+      namespace: kube-system
+    spec:
+      secretName: traefik-dashboard-tls
+      dnsNames:
+        - traefik.k8s.io
+      issuerRef:
+        name: letsencrypt-prod
+        kind: ClusterIssuer
+
+# Dashboard 使用 chart 自带的 IngressRoute（指向内部服务 api@internal），
+# 原先自建 Service + Ingress 指向 9000 端口的写法无法访问到 Dashboard。
+ingressRoute:
+  dashboard:
+    enabled: true
+    matchRule: Host(`traefik.k8s.io`)
+    entryPoints: ["websecure"]
+    middlewares:
+      - name: dashboard-auth
+    tls:
+      secretName: traefik-dashboard-tls
+
+# -------------------------------
+# 📊 Observability
+# -------------------------------
+# chart v41+ 写法：log / accessLog
+log:
+  level: INFO
+accessLog:
+  enabled: true
+
+metrics:
+  prometheus:
+    enabled: true
+    entryPoint: metrics  # optional: expose on port 9000/metrics
+
+# -------------------------------
+# 🧱 Resources (optional tuning)
+# -------------------------------
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

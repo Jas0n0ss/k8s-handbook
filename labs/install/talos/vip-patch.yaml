@@ -1,0 +1,6 @@
+# 控制面节点补丁：用 Talos 内置的 Layer 2 VIP 为 API Server 提供高可用地址。
+# link 改成节点的实际网卡名（talosctl get links -n <IP> --insecure 查看）。
+apiVersion: v1alpha1
+kind: Layer2VIPConfig
+name: 192.168.2.100
+link: eth0

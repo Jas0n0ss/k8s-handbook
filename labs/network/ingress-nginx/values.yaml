@@ -1,0 +1,36 @@
+# ingress-nginx Helm values（chart: ingress-nginx/ingress-nginx 4.15.x，最后一个系列）
+# 注意：项目已退役、GitHub 仓库已归档，不再有安全更新。仅用于维护存量集群或迁移演练。
+# 安装：helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace -f values.yaml
+
+controller:
+  replicaCount: 1
+
+  ingressClassResource:
+    name: nginx
+    enabled: true
+    # 本仓库默认入口是 Traefik，nginx 不抢默认 IngressClass
+    default: false
+
+  service:
+    type: LoadBalancer
+    annotations:
+      # 从 MetalLB 地址池（192.168.2.210-250）固定一个 IP，避免与 Traefik 冲突
+      metallb.io/loadBalancerIPs: 192.168.2.211
+
+  config:
+    # 上传大文件（如 Harbor 推镜像）时需要放开
+    proxy-body-size: "0"
+    use-forwarded-headers: "true"
+
+  # 关闭 snippet 注解：ingress-nginx 多个高危 CVE 都与注解注入配置有关
+  allowSnippetAnnotations: false
+
+  metrics:
+    enabled: true
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi

@@ -1,0 +1,33 @@
+# Argo CD Helm values（chart: argo/argo-cd 10.x，Argo CD v3.6）
+# 安装：helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace -f values.yaml
+
+global:
+  # UI 与 CLI 使用的外部域名
+  domain: argocd.k8s.io
+
+configs:
+  params:
+    # TLS 在 Traefik 终结或走纯 HTTP，argocd-server 本身不再做 HTTPS 重定向
+    server.insecure: true
+  cm:
+    # 每 3 分钟轮询一次 Git（默认值），可接 Webhook 实现秒级同步
+    timeout.reconciliation: 180s
+
+# 家用集群不需要 SSO
+dex:
+  enabled: false
+
+# 单副本即可；生产环境请开启 HA（redis-ha + 多副本 server/repoServer）
+server:
+  replicas: 1
+  ingress:
+    enabled: false   # 用下方 IngressRoute 暴露
+
+repoServer:
+  replicas: 1
+
+applicationSet:
+  replicas: 1
+
+notifications:
+  enabled: false

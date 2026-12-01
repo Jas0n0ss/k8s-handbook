@@ -1,0 +1,24 @@
+# 在 network/traefik/values.yaml 基础上叠加，开启 Gateway API：
+#   helm upgrade --install traefik traefik/traefik -n traefik-system \
+#     -f ../traefik/values.yaml -f traefik-gateway-values.yaml
+#
+# Traefik v3.8 支持 Gateway API Standard v1.7.0，需先安装对应 CRD（见 README）。
+
+providers:
+  kubernetesGateway:
+    enabled: true
+
+# chart 会创建 GatewayClass "traefik" 和 Gateway "traefik-gateway"
+gateway:
+  enabled: true
+  listeners:
+    web:
+      # 必须与 ports.web.port 一致（本仓库 Traefik values 中为 80）
+      port: 80
+      protocol: HTTP
+      # 允许任意命名空间的 HTTPRoute 挂到这个 Gateway
+      namespacePolicy:
+        from: All
+
+gatewayClass:
+  enabled: true

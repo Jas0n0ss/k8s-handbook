@@ -1,0 +1,22 @@
+# 覆盖 inventory/homelab/group_vars/k8s_cluster/ 下的默认值（Kubespray v2.32）
+# 用法：追加到 group_vars/k8s_cluster/k8s-cluster.yml，或作为额外变量文件 -e @k8s-cluster-overrides.yml
+
+# CNI：默认 calico，这里换成 cilium
+kube_network_plugin: cilium
+
+# 与本仓库其他文档保持一致的网段
+kube_pods_subnet: 10.244.0.0/16
+kube_service_addresses: 10.96.0.0/12
+
+# kube-proxy 使用 IPVS 时，MetalLB L2 模式需要 strictARP
+kube_proxy_mode: ipvs
+kube_proxy_strict_arp: true
+
+container_manager: containerd
+
+# 以下来自 addons.yml
+helm_enabled: true
+metrics_server_enabled: true
+
+# 证书到期前自动续期（每月检查一次）
+auto_renew_certificates: true

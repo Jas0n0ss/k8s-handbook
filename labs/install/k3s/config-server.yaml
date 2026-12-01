@@ -1,0 +1,23 @@
+# /etc/rancher/k3s/config.yaml —— 控制面节点（embedded etcd 高可用）
+# 第一台：保留 cluster-init；第 2、3 台：删除 cluster-init，加上 server 一行。
+cluster-init: true
+# server: https://192.168.2.100:6443
+token: ChangeMe-k3s-cluster-token
+
+tls-san:
+  - 192.168.2.100
+  - k8s-api.home.arpa
+
+# 使用本仓库的 Traefik 和 MetalLB，关闭 k3s 自带的同类组件
+disable:
+  - traefik
+  - servicelb
+
+# 与本仓库其他文档一致的网段
+cluster-cidr: 10.244.0.0/16
+service-cidr: 10.96.0.0/12
+
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 20
+
+write-kubeconfig-mode: "0600"

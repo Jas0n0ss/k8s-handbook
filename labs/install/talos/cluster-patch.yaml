@@ -1,0 +1,11 @@
+# 所有节点共用的补丁：网段与本仓库一致；不安装默认 CNI（Flannel），改装 Cilium。
+cluster:
+  network:
+    podSubnets:
+      - 10.244.0.0/16
+    serviceSubnets:
+      - 10.96.0.0/12
+    cni:
+      name: none
+  proxy:
+    disabled: true   # 由 Cilium 的 kube-proxy 替代功能接管

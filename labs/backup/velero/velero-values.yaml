@@ -1,0 +1,74 @@
+# Velero Helm values（chart: vmware-tanzu/velero 12.x）
+# 安装：helm upgrade --install velero vmware-tanzu/velero -n velero --create-namespace -f velero-values.yaml
+#
+# 版本对应（见 velero-plugin-for-aws 的兼容表）：Velero v1.18.x <-> plugin v1.14.x
+
+image:
+  repository: velero/velero
+  tag: v1.18.5
+
+initContainers:
+  - name: velero-plugin-for-aws
+    image: velero/velero-plugin-for-aws:v1.14.5
+    imagePullPolicy: IfNotPresent
+    volumeMounts:
+      - mountPath: /target
+        name: plugins
+
+configuration:
+  backupStorageLocation:
+    - name: default
+      provider: aws
+      bucket: velero
+      default: true
+      config:
+        region: us-east-1
+        s3ForcePathStyle: "true"
+        s3Url: http://seaweedfs.seaweedfs.svc.cluster.local:8333
+        # 非 AWS 的 S3 实现建议关闭校验和，避免 XAmzContentSHA256Mismatch
+        checksumAlgorithm: ""
+  volumeSnapshotLocation: []
+  # NFS / local-path 没有 CSI 快照，PV 数据用文件系统备份（Kopia）
+  defaultVolumesToFsBackup: true
+
+# 不使用云盘快照
+snapshotsEnabled: false
+
+# 文件系统备份需要每个节点运行 node-agent
+deployNodeAgent: true
+nodeAgent:
+  # kubeadm、k3s、RKE2 默认都是此路径；MicroK8s 等自定义了 kubelet 目录的发行版需要修改
+  podVolumePath: /var/lib/kubelet/pods
+
+credentials:
+  useSecret: true
+  secretContents:
+    cloud: |
+      [default]
+      aws_access_key_id=velero
+      aws_secret_access_key=ChangeMe-velero-secret
+
+# 定时备份：每天 03:00 备份业务和平台命名空间，保留 7 天
+schedules:
+  daily-apps:
+    disabled: false
+    schedule: "0 3 * * *"
+    useOwnerReferencesInBackup: false
+    template:
+      ttl: 168h
+      includedNamespaces:
+        - apps
+        - harbor
+        - monitoring
+        - argocd
+  weekly-cluster:
+    disabled: false
+    schedule: "0 4 * * 0"
+    template:
+      ttl: 720h
+      # 只备份资源清单（不含 PV 数据），用于整集群重建
+      snapshotVolumes: false
+      defaultVolumesToFsBackup: false
+      excludedNamespaces:
+        - kube-system
+        - velero

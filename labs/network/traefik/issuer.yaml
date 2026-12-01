@@ -1,0 +1,19 @@
+# issuer.yaml
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    # Let's Encrypt 生产环境 endpoint（正式证书）
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: admin@msfts.org # 替换为你的邮箱
+    privateKeySecretRef:
+      name: letsencrypt-prod-key
+    solvers:
+      - http01:
+          ingress:
+            # cert-manager 会创建临时 Ingress 响应 HTTP-01 质询，
+            # 因此 Traefik 必须开启 Ingress provider（tls-values.yml 已开启）。
+            # 只有公网可解析、且 80 端口能从公网访问的域名才能通过 HTTP-01。
+            ingressClassName: traefik

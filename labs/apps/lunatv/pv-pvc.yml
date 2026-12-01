@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: kvrocks-pv   # PV 是集群级资源，没有 namespace
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs-client
+  nfs:
+    server: 192.168.2.101   # 你的 NFS 服务器
+    path: /nfs/kvrocks-data
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kvrocks-pv   # PV 是集群级资源，没有 namespacec
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: nfs-client

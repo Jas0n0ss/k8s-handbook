@@ -1,0 +1,123 @@
+# Gateway API 路由示例：路径路由、Header 路由、权重灰度、请求头改写。
+# 访问域名 gw.k8s.io，挂载到 Traefik chart 创建的 Gateway "traefik-gateway"。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway-demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whoami-v1
+  namespace: gateway-demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: whoami, version: v1}
+  template:
+    metadata:
+      labels: {app: whoami, version: v1}
+    spec:
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11.0
+          args: ["--name=whoami-v1"]
+          ports:
+            - containerPort: 80
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whoami-v2
+  namespace: gateway-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: whoami, version: v2}
+  template:
+    metadata:
+      labels: {app: whoami, version: v2}
+    spec:
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11.0
+          args: ["--name=whoami-v2"]
+          ports:
+            - containerPort: 80
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami-v1
+  namespace: gateway-demo
+spec:
+  selector: {app: whoami, version: v1}
+  ports:
+    - port: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami-v2
+  namespace: gateway-demo
+spec:
+  selector: {app: whoami, version: v2}
+  ports:
+    - port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: whoami
+  namespace: gateway-demo
+spec:
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik-system   # Traefik 安装所在的命名空间
+      sectionName: web
+  hostnames:
+    - gw.k8s.io
+  rules:
+    # 1. 固定路径到指定版本
+    - matches:
+        - path: {type: PathPrefix, value: /v1}
+      backendRefs:
+        - name: whoami-v1
+          port: 80
+    - matches:
+        - path: {type: PathPrefix, value: /v2}
+      backendRefs:
+        - name: whoami-v2
+          port: 80
+
+    # 2. 带 X-Canary: true 的请求全部进 v2（内部测试用）
+    - matches:
+        - headers:
+            - name: X-Canary
+              value: "true"
+      backendRefs:
+        - name: whoami-v2
+          port: 80
+
+    # 3. 其余流量 90/10 灰度，并给请求加一个头方便后端识别
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            add:
+              - name: X-Routed-By
+                value: gateway-api
+      backendRefs:
+        - name: whoami-v1
+          port: 80
+          weight: 90
+        - name: whoami-v2
+          port: 80
+          weight: 10

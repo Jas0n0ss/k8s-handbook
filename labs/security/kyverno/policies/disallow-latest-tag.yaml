@@ -1,0 +1,33 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: 禁止使用 latest 标签
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/description: >-
+      latest 标签会让同一份清单在不同时间拉到不同镜像，无法回滚和审计。
+      要求所有容器镜像显式指定版本。
+spec:
+  background: true
+  rules:
+    - name: require-image-tag
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        failureAction: Audit   # 先审计；确认无误后改为 Enforce
+        message: "镜像必须带版本标签，且不能是 latest。"
+        foreach:
+          - list: "request.object.spec.[ephemeralContainers, initContainers, containers][]"
+            deny:
+              conditions:
+                any:
+                  - key: "{{ element.image }}"
+                    operator: Equals
+                    value: "*:latest"
+                  - key: "{{ contains(element.image, ':') }}"
+                    operator: Equals
+                    value: false

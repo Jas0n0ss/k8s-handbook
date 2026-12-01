@@ -1,0 +1,73 @@
+# kube-prometheus-stack Helm values（chart 94.x）
+# 安装：helm upgrade --install prometheus prometheus-community/kube-prometheus-stack -n monitoring --create-namespace -f values.yaml
+# release 名请保持为 prometheus：Grafana 的 IngressRoute 指向 Service "prometheus-grafana"。
+
+# --- Prometheus Server ---
+prometheus:
+  enabled: true
+  prometheusSpec:
+    # 镜像版本交给 chart 管理，不要用 latest（原先这里的 image 缩进错误，会导致 repository/tag 写到错误层级）
+    retention: 15d
+    retentionSize: 8GB
+
+    # 让 Prometheus 选中所有命名空间里的 PrometheusRule / ServiceMonitor / PodMonitor，
+    # 而不只是带 release=prometheus 标签的。否则 alert-rules.yaml 和其他组件的 ServiceMonitor 不会生效。
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+
+    # 存储：沿用 nfs-client。Prometheus 官方不支持 NFS 上的 TSDB，
+    # 新装集群建议改为 local-path 或 longhorn（已存在的 StatefulSet 不能直接修改 StorageClass）。
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: nfs-client
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+
+# --- Alertmanager ---
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    retention: 120h
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: nfs-client
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 2Gi
+
+# --- Grafana ---
+grafana:
+  enabled: true
+  # 使用 chart 默认的 OSS 镜像和固定版本；企业版镜像不带 license 时与 OSS 功能相同
+  # 管理员密码：默认 prom-operator。建议用 Secret 管理：
+  # admin:
+  #   existingSecret: grafana-admin
+  #   userKey: admin-user
+  #   passwordKey: admin-password
+  persistence:
+    enabled: true
+    storageClassName: nfs-client
+    size: 5Gi
+  service:
+    type: ClusterIP
+    port: 80
+  # 通过 ingressroute-grafana.yaml 暴露，chart 自带的 Ingress 关闭
+  # （Traefik 未开启 Ingress provider 时它也不会生效）
+  ingress:
+    enabled: false
+  # Loki 数据源由 observability/loki/grafana-datasource.yaml 通过 sidecar 自动加载
+  sidecar:
+    datasources:
+      enabled: true
+    dashboards:
+      enabled: true
+
+prometheusOperator:
+  enabled: true

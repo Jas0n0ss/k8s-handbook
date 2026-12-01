@@ -1,0 +1,30 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-requests-limits
+  annotations:
+    policies.kyverno.io/title: 要求设置资源请求与内存上限
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/description: >-
+      没有 requests 的 Pod 会让调度器失去依据，没有内存 limit 的 Pod 可能拖垮整个节点。
+spec:
+  background: true
+  rules:
+    - name: validate-resources
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        failureAction: Audit
+        message: "容器需要设置 resources.requests.cpu、resources.requests.memory 和 resources.limits.memory。"
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  requests:
+                    cpu: "?*"
+                    memory: "?*"
+                  limits:
+                    memory: "?*"

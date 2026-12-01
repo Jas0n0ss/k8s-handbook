@@ -1,0 +1,22 @@
+# Longhorn Helm values（chart: longhorn/longhorn 1.13）
+# 安装：helm upgrade --install longhorn longhorn/longhorn -n longhorn-system --create-namespace -f values.yaml
+
+persistence:
+  # 不抢默认 StorageClass，按需指定 storageClassName: longhorn
+  defaultClass: false
+  # 3 节点以下集群设为 2；单节点只能为 1
+  defaultClassReplicaCount: 2
+  reclaimPolicy: Delete
+
+defaultSettings:
+  # 数据目录，建议挂独立磁盘
+  defaultDataPath: /var/lib/longhorn
+  defaultReplicaCount: 2
+  # 节点磁盘剩余低于 25% 时不再调度新副本
+  storageMinimalAvailablePercentage: 25
+  # 节点下线时允许把副本重建到其他节点
+  replicaAutoBalance: best-effort
+
+# UI 通过 Traefik IngressRoute 暴露（见 ingressroute.yaml）
+ingress:
+  enabled: false

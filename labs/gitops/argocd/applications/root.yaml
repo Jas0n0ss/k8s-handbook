@@ -1,0 +1,24 @@
+# App of Apps：Argo CD 监听 gitops/argocd/applications/ 目录，
+# 目录里新增的每个 Application 都会被自动创建。
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Jas0n0ss/k8s-handbook.git
+    targetRevision: main
+    path: labs/gitops/argocd/applications
+    directory:
+      exclude: root.yaml   # 不要管理自己
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
