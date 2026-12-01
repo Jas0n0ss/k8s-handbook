@@ -1,11 +1,13 @@
+---
+level: "L2 · 核心"
+difficulty: "进阶"
+duration: "55 分钟"
+prereq: "架构与对象模型、网络"
+---
+
 # 认证与安全
 
 > Kubernetes 的安全模型是分层的：先证明你是谁，再判断你能做什么，最后在准入阶段拦截不合规的请求。任何一层缺失，后面的隔离都不可靠。
-
-:层级: L2 · 核心
-:难度: 进阶
-:预计: 55 分钟
-:前置: 架构与对象模型、网络
 
 ## 你将学到
 
@@ -50,9 +52,7 @@ kubectl config view --minify
 
 ### ServiceAccount
 
-```{code-block} yaml
-:caption: serviceaccount.yaml
-
+```yaml [serviceaccount.yaml]
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -86,9 +86,7 @@ RBAC 由四个对象组成：
 | RoleBinding | namespace | 把 Role/ClusterRole 绑给主体 |
 | ClusterRoleBinding | 集群 | 把 ClusterRole 绑给主体 |
 
-```{code-block} yaml
-:caption: rbac.yaml
-
+```yaml [rbac.yaml]
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -148,7 +146,7 @@ kubectl auth can-i --list -n demo \
 - 定期审计 `system:masters`、`cluster-admin` 的绑定；
 - 用 `kubectl auth reconcile` 管理 RBAC 变更。
 
-:::{warning} cluster-admin 不是万能钥匙
+::: warning cluster-admin 不是万能钥匙
 
 给应用绑定 `cluster-admin`，等于把整个集群交给它。一旦容器被攻破，攻击者可以直接创建特权 Pod、读取所有 Secret。生产环境应使用命名空间级 Role。
 :::
@@ -157,9 +155,7 @@ kubectl auth can-i --list -n demo \
 
 Pod 级与容器级的安全配置：
 
-```{code-block} yaml
-:caption: secure-pod.yaml
-
+```yaml [secure-pod.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -240,9 +236,7 @@ Kubernetes 1.30+ 还提供 **ValidatingAdmissionPolicy**（CEL），不依赖外
 
 ### 实验：ResourceQuota 与 LimitRange
 
-```{code-block} yaml
-:caption: quota-and-limitrange.yaml
-
+```yaml [quota-and-limitrange.yaml]
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -295,7 +289,7 @@ TOKEN=$(kubectl create token dashboard-readonly -n kubernetes-dashboard)
 
 把 Token 粘贴到 Dashboard 登录页。只给 `view` 权限，避免使用 `cluster-admin` 的长期 Token。Dashboard 的部署与 Ingress 示例见 [集群面板](../delivery/dashboards)。
 
-:::{warning} 准入控制器不是“可选插件”
+::: warning 准入控制器不是“可选插件”
 Pod Security、ResourceQuota、LimitRange 都是内置准入能力；关闭它们会让命名空间隔离形同虚设。外部 Webhook 故障时，要评估 `failurePolicy: Fail` 是否会导致整个集群无法创建 Pod。
 :::
 
@@ -310,9 +304,7 @@ openssl genrsa -out mason.key 2048
 openssl req -new -key mason.key -out mason.csr -subj "/CN=mason/O=dev"
 ```
 
-```{code-block} yaml
-:caption: mason-csr.yaml
-
+```yaml [mason-csr.yaml]
 apiVersion: certificates.k8s.io/v1
 kind: CertificateSigningRequest
 metadata:
@@ -350,7 +342,7 @@ kubectl --context=mason auth whoami
 
 新用户默认没有任何权限，需要额外绑定 Role。这正是「认证」与「授权」分离的体现。
 
-:::{note} 证书里有什么
+::: tip 证书里有什么
 
 `CN` 是用户名，`O` 是组。RBAC 的 subject 可以用 `User` 或 `Group` 匹配。不要把 `O=system:masters` 签给普通用户，那是超级权限组。
 :::

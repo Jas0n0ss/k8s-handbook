@@ -1,11 +1,13 @@
+---
+level: "L1 · 入门"
+difficulty: "入门"
+duration: "50 分钟"
+prereq: "Linux 基础、Docker 或 Podman 使用经验"
+---
+
 # Kubernetes 系统基础
 
 > 容器解决的是「如何打包并隔离一个进程」，编排解决的是「成百上千个这样的进程如何被调度、连接、升级和自愈」。这一章不背概念，而是沿着一条请求的路径，把容器运行时、CRI、CNI、CSI 与控制平面串成一张可以上手验证的图。
-
-:层级: L1 · 入门
-:难度: 入门
-:预计: 50 分钟
-:前置: Linux 基础、Docker 或 Podman 使用经验
 
 ## 你将学到
 
@@ -33,7 +35,7 @@
 
 Kubernetes 的答案不是「更强的 Docker」，而是把「期望状态」写成对象存进 etcd，再让一组控制器不断把现实拉向期望。
 
-:::{note} Docker 仍然有用
+::: tip Docker 仍然有用
 
 Docker 依然是本地构建镜像的好工具，Kubernetes 也照样运行 Docker 构建的镜像。变化的是**运行时接口**：自 1.24 起 `dockershim` 被移除，kubelet 通过 CRI 直接对接 containerd 或 CRI-O，Docker Engine 不再作为集群运行时被支持。
 :::

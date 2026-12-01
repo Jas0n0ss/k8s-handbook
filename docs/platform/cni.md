@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "90 分钟"
+prereq: "Service 与网络基础"
+---
+
 # CNI 网络：Calico 与 Cilium
 
 > kubeadm 只负责把节点拉起来，真正让 Pod 拿到地址、跨节点互通的是 CNI。本章拆开 CNI 的调用链，对比 Flannel、Calico、Cilium 三种数据平面，然后用 cilium install 部署一套无 kube-proxy 的 eBPF 网络，最后把 Calico 的 full-mesh 改造成 Route Reflector 架构。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 90 分钟
-:前置: Service 与网络基础
 
 ## 你将学到
 
@@ -36,7 +38,7 @@ CNI 是一个很薄的契约：容器运行时创建 network namespace 之后，
 
 一个常见的 calico conflist 会把 `calico` 与 `portmap` 串成链：前者负责分配 IP 与写路由，后者负责 hostPort 的 DNAT。Cilium 则只注册一个 `cilium-cni`，把大部分工作交给常驻的 agent，插件本身只是一次 gRPC 调用。排查 CNI 问题时，`ls /etc/cni/net.d/` 与 `crictl info` 比看 Pod 事件更快。
 
-:::{note} v1.31 的运行时前提
+::: tip v1.31 的运行时前提
 
 v1.24 起 dockershim 已移除，kubelet 通过 CRI 调用 containerd 或 CRI-O，CNI 配置由运行时读取。仓库 README 的 kubeadm 示例写的是 `v1.29.2`，而 `ansible-k8s-install/install-k8s-*.yaml` 里的变量已经到 `v1.32.8`；本书统一按 v1.31 讲，CNI 接口与这些版本完全兼容，差异只在镜像 tag。
 :::
@@ -45,9 +47,7 @@ v1.24 起 dockershim 已移除，kubelet 通过 CRI 调用 containerd 或 CRI-O�
 
 Flannel 的目标很单一：给每个节点分配一个 Pod 子网，并让跨节点的 Pod 网段互通。它不实现 NetworkPolicy，也不替代 kube-proxy，因此常被用作教学或小集群的最小 CNI。
 
-```{code-block} yaml
-:caption: kube-flannel.yml（核心片段）
-
+```yaml [kube-flannel.yml（核心片段）]
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -111,7 +111,7 @@ Cilium 不用 iptables，而是把 service 负载均衡、策略、NAT、可见�
 
 IPAM 有两种：`ipam.mode=kubernetes` 直接使用 kube-controller-manager 分配给节点的 PodCIDR；`cluster-pool` 由 operator 从 `clusterPoolIPv4PodCIDRList` 里给每个节点切块。仓库示例统一用前者，因为 `kubeadm init --pod-network-cidr=10.244.0.0/16` 已经分配好了。
 
-:::{warning} 仓库里的大小写坑
+::: warning 仓库里的大小写坑
 
 `Cilium/README.md` 的示例写的是 `--set ipam.Operator.ClusterPoolIPv4MaskSize=24`，Helm values 的键名实际是小写的 `ipam.operator.clusterPoolIPv4MaskSize`。Helm 对大小写敏感，照抄不会报错但不会生效，按本节命令写。
 :::
@@ -122,8 +122,7 @@ Calico 的 Felix 把策略翻译成 iptables 或 eBPF 规则，挂在 veth 的�
 
 ## 动手实验
 
-:::{admonition} 实验一：用 cilium install 部署无 kube-proxy 的集群
-:class: example
+### 实验一：用 cilium install 部署无 kube-proxy 的集群
 
 **目标**：在 v1.31 集群上以 VXLAN + Kubernetes IPAM 部署 Cilium，开启 kube-proxy replacement 与 Hubble，并能逐流观察。
 
@@ -195,10 +194,8 @@ default   demoapp-6f9c8b7d4-abcde   10.244.2.9:80    -> 10.244.1.7:41234 http-re
 ```
 
 `--last` 只回看最近若干条，持续观察用 `--follow`；只看被拒绝的流用 `hubble observe --verdict DROPPED`，UI 用 `cilium hubble ui` 打开。
-:::
 
-:::{admonition} 实验二：把 Calico master 改造成 Route Reflector
-:class: example
+### 实验二：把 Calico master 改造成 Route Reflector
 
 **目标**：在 4 节点 Calico 集群上关闭 full-mesh，让普通节点只与 master 建 BGP 会话。
 
@@ -214,9 +211,7 @@ Cluster ID 只需是集群内唯一、所有 RR 一致的标识（Calico 官方�
 
 **步骤 2 · 创建指向 RR 的 BGPPeer**
 
-```{code-block} yaml
-:caption: bgppeer-with-rr.yaml
-
+```yaml [bgppeer-with-rr.yaml]
 apiVersion: crd.projectcalico.org/v1
 kind: BGPPeer
 metadata:
@@ -233,9 +228,7 @@ kubectl apply -f bgppeer-with-rr.yaml
 
 **步骤 3 · 关闭 full-mesh 并统一 ASN**
 
-```{code-block} yaml
-:caption: bgpconfiguration-default.yaml
-
+```yaml [bgpconfiguration-default.yaml]
 apiVersion: crd.projectcalico.org/v1
 kind: BGPConfiguration
 metadata:
@@ -265,7 +258,6 @@ calicoctl node status
 ```
 
 需要冗余时，再给第二个节点打同样的注解和标签即可，普通节点会自动与两个 RR 各建一条会话。配置过程中 BGP 会短暂中断，生产环境放在维护窗口做。
-:::
 
 ### 验证清单
 

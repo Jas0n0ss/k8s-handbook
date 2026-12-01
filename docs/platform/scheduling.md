@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "Pod 与容器、工作负载"
+---
+
 # 调度、资源与弹性
 
 > Pod 能不能跑起来，取决于调度器是否找得到合适的节点；跑起来稳不稳，取决于 requests/limits 与 QoS；流量上来扛不扛得住，取决于 HPA 与 KEDA。本章把这三件事串成一条可验证的链路。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 60 分钟
-:前置: Pod 与容器、工作负载
 
 ## 你将学到
 
@@ -46,7 +48,7 @@ HPA 的 CPU/内存指标不来自 Prometheus，而来自 metrics-server。它通
 
 HPA 默认每 15 秒读取一次指标，按 `desiredReplicas = ceil(currentReplicas × currentMetric / desiredMetric)` 计算期望副本数，再写入工作负载；把 metrics 的 `name` 换成 `memory` 即可按内存扩容，但内存不会随负载下降自动释放，缩容容易滞后。计算结果有 10% 容差：比值在 0.9 到 1.1 之间不触发扩缩容，避免阈值附近抖动。`autoscaling/v2` 的 `behavior` 用 `stabilizationWindowSeconds` 和 `policies` 控制速度；缩容窗口默认 300 秒，表示“过去 5 分钟出现过更高副本建议就先不缩”。
 
-:::{warning} v1.31 只使用 autoscaling/v2
+::: warning v1.31 只使用 autoscaling/v2
 
 `autoscaling/v2beta2` 在 v1.26 已被移除。旧清单把 `apiVersion` 改成 `autoscaling/v2` 即可，字段结构基本一致。HPA 不能把副本缩到 0，这是它和 KEDA 最本质的区别。
 :::
@@ -65,8 +67,7 @@ PDB 只限制**自愿中断**，例如 `kubectl drain`、节点升级、集群�
 
 ## 动手实验
 
-:::{admonition} 实验：从 metrics-server 到 KEDA 缩容到 0
-:class: example
+### 实验：从 metrics-server 到 KEDA 缩容到 0
 
 **目标**：打通指标链路，给 demoapp 配置 requests/limits，用 HPA 压测扩容，再用 KEDA 的 cron 触发器缩容到 0。
 
@@ -81,9 +82,7 @@ kubectl top nodes
 
 **步骤 2 · 给 demoapp 配置 requests/limits**
 
-```{code-block} yaml
-:caption: demoapp.yaml
-
+```yaml [demoapp.yaml]
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -113,9 +112,7 @@ requests 和 limits 不相等，所以 QoS 是 Burstable；把两者改成相同
 
 **步骤 3 · 创建 HPA 并压测**
 
-```{code-block} yaml
-:caption: demoapp-hpa.yaml
-
+```yaml [demoapp-hpa.yaml]
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -164,9 +161,7 @@ helm install keda kedacore/keda --namespace keda --create-namespace
 kubectl -n keda get pods
 ```
 
-```{code-block} yaml
-:caption: demoapp-cron-scaledobject.yaml
-
+```yaml [demoapp-cron-scaledobject.yaml]
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -200,9 +195,7 @@ kubectl get deploy demoapp
 
 CPU 触发器仍依赖 metrics-server，但不能缩到 0。删除 cron 对象后换成：
 
-```{code-block} yaml
-:caption: demoapp-cpu-scaledobject.yaml
-
+```yaml [demoapp-cpu-scaledobject.yaml]
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -219,7 +212,6 @@ spec:
 ```
 
 应用前先 `kubectl delete scaledobject demoapp-cron`，再 `kubectl apply -f demoapp-cpu-scaledobject.yaml`。
-:::
 
 ### 验证清单
 

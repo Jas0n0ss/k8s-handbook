@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "75 分钟"
+prereq: "Service、CNI 与 DNS"
+---
+
 # 负载均衡与 Ingress 流量入口
 
 > 云上点一下就能拿到的 LoadBalancer，在裸金属集群里默认永远是 Pending。本章先补齐四层：用 MetalLB 分配并通告 VIP；再补齐七层：用 ingress-nginx 做域名与路径路由，最后把一条流量按权重和请求头切给新版本。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 75 分钟
-:前置: Service、CNI 与 DNS
 
 ## 你将学到
 
@@ -39,7 +41,7 @@ L2 模式通过 ARP/NDP 宣告 VIP，同一时刻只有一个节点响应，流�
 
 BGP 模式把 VIP 以 /32 路由通告给上游交换机，多节点同时宣告形成 ECMP，流量真正分散。代价是需要交换机配合与 ASN 规划：`BGPPeer` 定义邻居与 `myASN`/`peerASN`，`BGPAdvertisement` 定义哪些池参与通告。
 
-:::{warning} ipvs 模式必须开 StrictARP
+::: warning ipvs 模式必须开 StrictARP
 
 kube-proxy 使用 ipvs 时，VIP 由 ipvs 接管，节点不会替 VIP 回答 ARP，MetalLB 的 L2 宣告就失效。仓库的做法是改 kube-proxy 的 ConfigMap，把 `ipvs.strictARP` 从 `false` 改成 `true`，再重启 kube-proxy。iptables 模式不需要这一步。
 :::
@@ -72,8 +74,7 @@ Ingress v1 的后端结构也变了：`serviceName`/`servicePort` 被 `service.n
 
 ## 动手实验
 
-:::{admonition} 实验一：部署 MetalLB 并拿到 EXTERNAL-IP
-:class: example
+### 实验一：部署 MetalLB 并拿到 EXTERNAL-IP
 
 **步骤 1 · 开启 StrictARP 并部署 MetalLB**
 
@@ -90,9 +91,7 @@ kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/${METALLB_VER
 
 **步骤 2 · 创建地址池与 L2 通告**
 
-```{code-block} yaml
-:caption: metallb-pool-l2.yaml
-
+```yaml [metallb-pool-l2.yaml]
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool
 metadata:
@@ -132,10 +131,8 @@ kubectl get svc demoapp -w
 NAME      TYPE           CLUSTER-IP     EXTERNAL-IP    PORT(S)        AGE
 demoapp   LoadBalancer   10.97.7.114    172.29.7.51    80:30072/TCP   8m
 ```
-:::
 
-:::{admonition} 实验二：用 Helm 部署 ingress-nginx
-:class: example
+### 实验二：用 Helm 部署 ingress-nginx
 
 ```bash
 helm install ingress-nginx ingress-nginx \
@@ -147,10 +144,8 @@ kubectl -n ingress-nginx get svc ingress-nginx-controller
 ```
 
 预期 `EXTERNAL-IP` 是 MetalLB 池中的地址（如 `172.29.7.52`）。metrics 在控制器 10254 端口；需要 Prometheus 自动发现时，再加 `controller.podAnnotations."prometheus\.io/scrape"="true"`。
-:::
 
-:::{admonition} 实验三：按权重与 Header 灰度
-:class: example
+### 实验三：按权重与 Header 灰度
 
 **步骤 1 · 部署两个版本并建立主 Ingress 与权重 canary**
 
@@ -159,9 +154,7 @@ kubectl apply -f deploy-demoap-v1_0.yaml
 kubectl apply -f deploy-demoap-v1_1.yaml
 ```
 
-```{code-block} yaml
-:caption: ingress-canary-weight.yaml
-
+```yaml [ingress-canary-weight.yaml]
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -224,7 +217,6 @@ curl -s -H 'Host: demoapp.magedu.com' http://172.29.7.52/
 ```
 
 第一条固定返回 v1.1，第二条返回 v1.0。`canary-weight-` 末尾的减号表示删除该注解。把 `canary-by-header-value` 换成 `canary-by-header-pattern: "(vip|VIP)_.*"`，即可按正则匹配灰度用户。
-:::
 
 ### 验证清单
 

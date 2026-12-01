@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "实战"
+duration: "120 分钟"
+prereq: "集群部署、CNI、Ingress、存储、Kuboard"
+---
+
 # 私有云环境综合案例
 
 > 前面几章都在「已经有一个集群」的前提下工作。这一章从裸机开始：用 Heat 模板开出四台虚拟机，用 kubeadm 装出控制平面，再把网络、入口、存储、面板、中间件和业务一层层叠上去。走完一遍，你就拥有了一套能讲清楚每一层依赖的私有云。
-
-:层级: L4 · 实战
-:难度: 实战
-:预计: 120 分钟
-:前置: 集群部署、CNI、Ingress、存储、Kuboard
 
 ## 你将学到
 
@@ -39,13 +41,11 @@
 
 手工路径是标准的 `kubeadm init`：准备主机名与 `/etc/hosts`、拉镜像、初始化、复制 `admin.conf`、装 CNI、再 `kubeadm join`。自动化路径依赖 Heat 模板 + `cluster_init_script/cluster-init.sh`，脚本里写死了 `K8S_VERSION=1.27.3` 和 `registry.magedu.com` 的 pause 镜像，还会额外把它打上 `registry.k8s.io/pause:3.6` 标签来绕过 kubeadm 的镜像检查——换环境就失效。
 
-:::{warning} 仓库的 kubeadm 配置已过时
+::: warning 仓库的 kubeadm 配置已过时
 
 `kubeadm-init-config.tmpl.yaml` 用的是 `kubeadm.k8s.io/v1beta3`。该版本在 v1.31 被正式废弃（至少 3 个小版本后移除），且 `criSocket` 指向 `cri-dockerd`，而 v1.31 默认运行时是 containerd。v1beta4 还改了两处：`extraArgs` 从 map 变成结构化列表，`dns` 变成带 `disabled` 的对象。迁移用 `kubeadm config migrate` 最稳。v1.31 的写法：
 
-```{code-block} yaml
-:caption: kubeadm-init-config.yaml
-
+```yaml [kubeadm-init-config.yaml]
 apiVersion: kubeadm.k8s.io/v1beta4
 kind: InitConfiguration
 localAPIEndpoint:
@@ -95,8 +95,7 @@ networking:
 
 ## 动手实验
 
-:::{admonition} 实验：从 Heat 模板到 mall 上线
-:class: example
+### 实验：从 Heat 模板到 mall 上线
 
 **目标**：四条验收线全部通过——节点 Ready、入口可访问、存储可绑定、应用可打开。
 
@@ -213,7 +212,6 @@ curl -I -H "Host: mall-admin-web.magedu.com" http://192.168.10.11:$(kubectl get 
 ```
 
 期望：节点全 `Ready`、无非 `Running` Pod、无 `Pending` PVC、无空 Endpoints。四条同时成立才算交付完成。
-:::
 
 ### 验证清单
 

@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "70 分钟"
+prereq: "Prometheus 监控、日志与 ELK / Loki"
+---
+
 # 链路追踪与 SLO：OpenTelemetry、Tempo 与 Jaeger
 
 > 指标告诉你错误率涨了，日志告诉你哪台机器在报错，只有链路能指出是哪个服务、哪次调用把延迟放大。本章用 OpenTelemetry 统一采集，用 Tempo 或 Jaeger 存储与查询，再把 trace 与日志、指标串起来，最后落到 SLO 告警。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 70 分钟
-:前置: Prometheus 监控、日志与 ELK / Loki
 
 ## 你将学到
 
@@ -78,9 +80,7 @@ SLI 是“好事件 / 总事件”的比例，例如“非 5xx 请求占比”�
 
 多窗口多燃烧率是业界常用做法：1 小时窗口燃烧率 14.4 倍（2% 预算）配 5 分钟短窗口做快速告警；6 小时 6 倍配 30 分钟做中速告警；3 天 1 倍做慢速工单。短窗口用于恢复，长窗口用于抑制抖动，两个条件同时满足才触发。Pyrra 把 SLO 写成 CRD，自动生成 PrometheusRule 和 Grafana 看板；Grafana SLO 与 Sloth 也能做同样的事。
 
-```{code-block} yaml
-:caption: demo-api-slo.yaml
-
+```yaml [demo-api-slo.yaml]
 apiVersion: pyrra.dev/v1alpha1
 kind: SLO
 metadata:
@@ -102,16 +102,13 @@ Pyrra 生成的规则带 `slo:demo-api-availability` 等标签，Alertmanager �
 
 ## 动手实验
 
-:::{admonition} 实验：Collector + Tempo 打通一条可跳转的 trace
-:class: example
+### 实验：Collector + Tempo 打通一条可跳转的 trace
 
 **目标**：部署 Tempo 与 OTel Collector，运行一个自动埋点的 Flask 服务，按 trace_id 查询 Tempo，并从日志按 trace_id 跳回同一次请求。
 
 **步骤 1 · 安装 Tempo 与 Grafana**
 
-```{code-block} yaml
-:caption: tempo-values.yaml
-
+```yaml [tempo-values.yaml]
 tempo:
   storage:
     trace:
@@ -135,9 +132,7 @@ kubectl -n observability get svc tempo
 
 **步骤 2 · 部署 Collector**
 
-```{code-block} yaml
-:caption: otel-values.yaml
-
+```yaml [otel-values.yaml]
 mode: deployment
 config:
   receivers:
@@ -170,9 +165,7 @@ kubectl -n observability logs deploy/otel-collector --tail=20
 
 **步骤 3 · 构建并部署自动埋点的 demo**
 
-```{code-block} python
-:caption: app.py
-
+```python [app.py]
 import logging
 from flask import Flask
 from opentelemetry import trace
@@ -196,9 +189,7 @@ def work():
     return {"ok": True}
 ```
 
-```{code-block} dockerfile
-:caption: Dockerfile
-
+```dockerfile [Dockerfile]
 FROM python:3.12-slim
 RUN pip install --no-cache-dir flask opentelemetry-distro \
     opentelemetry-exporter-otlp && opentelemetry-bootstrap -a install
@@ -241,10 +232,8 @@ kubectl logs deploy/demo-api | grep "$TRACE_ID"
 ```
 
 同一 trace_id 应命中 `handling /work` 那一行，且日志里的 span_id 与子 span 对应。若同时部署了 Loki，在 Grafana 的 Tempo 数据源里开启 `tracesToLogsV2`，把 `filterByTraceID` 设为 true，trace 页就会出现 Logs 按钮；也可以在 Loki 数据源配 `derivedFields`，用正则 `trace_id=([a-f0-9]{32})` 把日志直接链到 Tempo。
-:::
 
-```{rubric} 验证清单
-```
+## 验证清单
 
 - [ ] `tempo` 与 `otel-collector` Pod 均 Running，Collector 日志没有 `connection refused`。
 - [ ] `curl http://demo-api/work` 返回 `{"ok":true}`，Pod 日志包含 32 位 `trace_id`。

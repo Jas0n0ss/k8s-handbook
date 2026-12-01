@@ -1,11 +1,13 @@
+---
+level: "L2 · 核心"
+difficulty: "基础到进阶"
+duration: "60 分钟"
+prereq: "架构与对象模型"
+---
+
 # Pod 与容器
 
 > Pod 是 Kubernetes 最小的调度单元，但它不是「一个容器」的同义词。共享网络、共享存储、共同生命周期——理解这三件事，才能写出正确的多容器应用和探针。
-
-:层级: L2 · 核心
-:难度: 基础到进阶
-:预计: 60 分钟
-:前置: 架构与对象模型
 
 ## 你将学到
 
@@ -25,9 +27,7 @@ Pod 是一个或多个容器的逻辑分组，组内容器共享：
 - **存储卷**：同一份 volume 可以挂到多个容器；
 - **生命周期**：Pod 被删除时，所有容器一起终止。
 
-```{code-block} yaml
-:caption: pod-basic.yaml
-
+```yaml [pod-basic.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -58,7 +58,7 @@ NAME       READY   STATUS    RESTARTS   AGE   IP            NODE
 pod-demo   1/1     Running   0          12s   10.244.1.15   k8s-node01
 ```
 
-:::{note} 自主式 Pod 不会被重建
+::: tip 自主式 Pod 不会被重建
 
 直接创建的 Pod 没有控制器管理。节点故障或 Pod 被删除后，它不会自动回来。生产环境应使用 Deployment / StatefulSet / DaemonSet 管理 Pod。
 :::
@@ -103,9 +103,7 @@ pod-demo   1/1     Running   0          12s   10.244.1.15   k8s-node01
 
 在主容器启动前运行，必须成功结束。适合做初始化：等依赖、拉配置、改权限、建目录。
 
-```{code-block} yaml
-:caption: init-container.yaml
-
+```yaml [init-container.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -138,9 +136,7 @@ Init Container 的特点：
 
 与主容器并行运行，扩展主容器的能力，例如日志收集、代理、证书刷新。Sidecar 共享网络和卷，所以常通过 `localhost` 与主容器通信。
 
-```{code-block} yaml
-:caption: sidecar-demo.yaml
-
+```yaml [sidecar-demo.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -168,7 +164,7 @@ spec:
         name: envoy-config
 ```
 
-:::{tip} 原生 Sidecar
+::: tip 原生 Sidecar
 
 Kubernetes 1.29+ 支持把 Init Container 的 `restartPolicy` 设为 `Always`，让它以 Sidecar 方式运行，并在主容器退出时自动终止。比传统 Sidecar 更可控，但需要确认集群版本与特性门控。
 :::
@@ -191,9 +187,7 @@ Kubernetes 1.29+ 支持把 Init Container 的 `restartPolicy` 设为 `Always`，
 | `readinessProbe` | 从 Service Endpoints 摘除 | 启动未完成、依赖不可用 |
 | `startupProbe` | 重启容器（启动阶段） | 启动很慢的应用 |
 
-```{code-block} yaml
-:caption: probes.yaml
-
+```yaml [probes.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -225,7 +219,7 @@ spec:
         failureThreshold: 3
 ```
 
-:::{warning} 最常见的探针错误
+::: warning 最常见的探针错误
 
 把 `livenessProbe` 指向一个依赖外部服务的接口。数据库一抖动，所有 Pod 一起被重启，反而放大故障。Liveness 只应判断「进程是否还能自愈」，依赖健康度交给 readiness。
 :::
@@ -245,9 +239,7 @@ kubectl exec probe-demo -- wget -qO- http://localhost/livez
 
 ## 资源与 QoS
 
-```{code-block} yaml
-:caption: resources.yaml
-
+```yaml [resources.yaml]
 resources:
   requests:
     cpu: 100m
@@ -280,9 +272,7 @@ kubectl describe node k8s-node01 | sed -n '/Allocated resources/,/Events/p'
 
 最小权限的容器应默认满足：
 
-```{code-block} yaml
-:caption: security-context.yaml
-
+```yaml [security-context.yaml]
 securityContext:
   runAsNonRoot: true
   runAsUser: 1000
@@ -341,9 +331,7 @@ containers:
 | `postStart` | 容器创建后、主进程启动前并行触发 | 初始化文件、注册到外部系统 |
 | `preStop` | 容器收到 TERM 之前同步执行 | 摘流量、等待连接排空、保存状态 |
 
-```{code-block} yaml
-:caption: lifecycle-demo.yaml
-
+```yaml [lifecycle-demo.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -370,9 +358,7 @@ spec:
 - `hostPort`：把容器端口映射到节点端口，依赖 CNI 的 portmap 能力；同一节点上端口不能冲突。它与 `hostNetwork` 不要同时使用，否则端口语义会重叠。
 - `dnsPolicy`：`hostNetwork` Pod 默认可能使用 `Default`，需要访问集群 Service 时显式设置 `ClusterFirstWithHostNet`。
 
-```{code-block} yaml
-:caption: host-network-demo.yaml
-
+```yaml [host-network-demo.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -391,9 +377,7 @@ spec:
 
 `securityContext.sysctls` 可以设置内核参数，但只有部分参数被视为 safe，例如 `net.ipv4.ip_unprivileged_port_start`；修改 `net.core.somaxconn` 等参数需要 kubelet 显式允许，且通常要求 privileged。
 
-```{code-block} yaml
-:caption: sysctls-demo.yaml
-
+```yaml [sysctls-demo.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -408,7 +392,7 @@ spec:
       image: ikubernetes/demoapp:v1.0
 ```
 
-:::{warning} 不要用 hostNetwork 绕过网络策略
+::: warning 不要用 hostNetwork 绕过网络策略
 `hostNetwork` Pod 不经过 Pod 网络，NetworkPolicy 对它的约束方式与普通 Pod 不同。生产环境只在 CNI、日志、监控等基础组件中使用，并单独做节点级隔离。
 :::
 
@@ -418,9 +402,7 @@ spec:
 
 ### 1. 部署一个 readiness 永远失败的 Pod
 
-```{code-block} yaml
-:caption: bad-readiness.yaml
-
+```yaml [bad-readiness.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -460,9 +442,7 @@ kubectl get endpoints bad-svc
 
 ### 3. 制造 OOM
 
-```{code-block} yaml
-:caption: oom-demo.yaml
-
+```yaml [oom-demo.yaml]
 apiVersion: v1
 kind: Pod
 metadata:

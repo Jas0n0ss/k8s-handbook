@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "55 分钟"
+prereq: "Service 与 Ingress、RBAC、存储与持久化"
+---
+
 # 集群面板：Kuboard 与 Dashboard
 
 > 命令行是排错的主战场，但团队里总有人需要「看见」集群：开发想看自己的命名空间，运维想快速定位一次发布。本章部署两个面板，并借它们讲清一件容易被忽略的事——面板的权限，就是集群的权限。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 55 分钟
-:前置: Service 与 Ingress、RBAC、存储与持久化
 
 ## 你将学到
 
@@ -45,7 +47,7 @@
 
 持久化版本把配置和数据都外置了：ConfigMap 里是 `KUBOARD_ENDPOINT`、Agent 端口与 `KUBOARD_AGENT_KEY`，etcd 存 Kuboard 自身的用户、集群与审计数据。3 副本 etcd 必须用支持 `ReadWriteMany` 的 StorageClass，否则后两个副本起不来。
 
-:::{warning} 持久化清单缺 RBAC
+::: warning 持久化清单缺 RBAC
 
 `kuboard-persistent/kuboard-v3.yaml` 里没有 `ServiceAccount` 和 `ClusterRoleBinding`。直接部署后，Kuboard 会用 namespace 的 `default` SA 访问 API Server，导入集群或查看资源时报权限不足。实验里我们手工补一个。
 :::
@@ -70,8 +72,7 @@ path 写成 `/dashboard(/|$)(.*)` 并配合 `rewrite-target` 时，ingress-nginx
 
 ## 动手实验
 
-:::{admonition} 实验：部署 Kuboard、导入集群，再用只读 Token 登录 Dashboard
-:class: example
+### 实验：部署 Kuboard、导入集群，再用只读 Token 登录 Dashboard
 
 **目标**：两个面板都能访问，且 Dashboard 的权限被限制在只读。
 
@@ -161,9 +162,7 @@ curl -I http://kuboard.magedu.com
 kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/v2.7.0/aio/deploy/recommended.yaml
 ```
 
-```{code-block} yaml
-:caption: dashboard-readonly.yaml
-
+```yaml [dashboard-readonly.yaml]
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -204,7 +203,6 @@ HTTP/2 200
 ```
 
 Ingress 里没有写 `host`，任意域名都能命中这条规则。实验方便，生产危险，建议补 `host` 与 TLS。
-:::
 
 ### 验证清单
 
@@ -226,7 +224,7 @@ Ingress 里没有写 `host`，任意域名都能命中这条规则。实验方�
 | Dashboard 502 | 后端是 HTTPS，未加 `backend-protocol` | 补注解；确认 Service 端口 443 |
 | Dashboard 404 | `rewrite-target` 与 path 捕获组不匹配 | 用带两个捕获组的 `/dashboard` 前缀正则加 `/$2`，或改子域名直连 |
 
-:::{note} 旧 API 与旧习惯
+::: tip 旧 API 与旧习惯
 
 仓库的 Ingress 都已是 `networking.k8s.io/v1`，可直接用于 v1.31。真正过时的是**取 Token 的方式**：v1.24 之前创建 ServiceAccount 会自动生成 `kubernetes.io/service-account-token` Secret，现在不会了，必须用 `kubectl create token`（或手动创建 `type: kubernetes.io/service-account-token` 的 Secret）。`kubectl get secret <sa>-token-xxxx` 这类教程在 v1.31 上大概率找不到对象。
 :::

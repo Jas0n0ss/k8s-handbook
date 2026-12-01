@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "55 分钟"
+prereq: "Helm、Kustomize、Deployment"
+---
+
 # GitOps 与渐进式发布：Argo CD、Flux 与 Rollouts
 
 > GitOps 的核心不是「装一个 Argo CD」，而是一条约束：集群的期望状态只能从 Git 收敛，任何手工 `kubectl apply` 都会被控制器纠正。渐进式发布则把「一次全量切换」改成「按指标逐步放量」，两者结合才是可审计、可回滚的交付链路。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 55 分钟
-:前置: Helm、Kustomize、Deployment
 
 ## GitOps 的四个原则
 
@@ -35,9 +37,7 @@ kubectl -n argocd get secret argocd-initial-admin-secret \
   -o jsonpath='{.data.password}' | base64 -d
 ```
 
-```{code-block} yaml
-:caption: application-demoapp.yaml
-
+```yaml [application-demoapp.yaml]
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -80,9 +80,7 @@ kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/rele
 kubectl argo rollouts version
 ```
 
-```{code-block} yaml
-:caption: rollout-demoapp.yaml
-
+```yaml [rollout-demoapp.yaml]
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:

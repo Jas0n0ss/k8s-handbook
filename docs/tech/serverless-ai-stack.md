@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "50 分钟"
+prereq: "Deployment、HPA、GPU/存储基础"
+---
+
 # Serverless 与 AI/数据栈：Knative、KServe、Ray 与 vLLM
 
 > Serverless 把「缩到零、按事件触发」带进 Kubernetes；AI/数据栈把「GPU、模型、批处理、工作流」带进来。两者的共同点是：不能直接套用无状态 Web 服务的副本数与 HPA 策略。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 50 分钟
-:前置: Deployment、HPA、GPU/存储基础
 
 ## Serverless：Knative 与事件驱动
 
@@ -17,9 +19,7 @@
 | Argo Events | 事件源到工作流的触发 |
 | NATS | 轻量消息与事件总线 |
 
-```{code-block} yaml
-:caption: knative-service.yaml
-
+```yaml [knative-service.yaml]
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:
@@ -56,9 +56,7 @@ curl http://demoapp.default.example.com
 | NVIDIA Device Plugin | GPU 资源调度 |
 | MIG | GPU 切分与隔离 |
 
-```{code-block} yaml
-:caption: kserve-inferenceservice.yaml
-
+```yaml [kserve-inferenceservice.yaml]
 apiVersion: serving.kserve.io/v1beta1
 kind: InferenceService
 metadata:

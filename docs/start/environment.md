@@ -1,11 +1,13 @@
+---
+level: "L1 · 入门"
+difficulty: "入门"
+duration: "45 分钟"
+prereq: "Linux、SSH、网络基础"
+---
+
 # 环境与工具
 
 > 90% 的集群部署失败，都能在安装前避免：swap 没关、内核模块没加载、时间不同步、沙箱镜像拉不到。这一章把「装之前该做的事」一次做对。
-
-:层级: L1 · 入门
-:难度: 入门
-:预计: 45 分钟
-:前置: Linux、SSH、网络基础
 
 ## 你将学到
 
@@ -38,7 +40,7 @@
 | 系统 | Ubuntu 22.04 / 24.04 | 22.04 LTS |
 | 网络 | 同一二层网段 | 固定 IP + 可访问外网 |
 
-:::{tip} 为什么推荐 Ubuntu
+::: tip 为什么推荐 Ubuntu
 
 仓库中的 Ansible playbook、containerd 配置、内核参数示例都以 Debian / Ubuntu 为基线。用 CentOS / Rocky 也能做，但需要自行替换包管理与 SELinux 配置，初学阶段会增加变量。
 :::
@@ -196,7 +198,7 @@ containerd 2.x 的 registry 配置与 1.x 有差异。以 1.7 为例，编辑 `/
 
 然后 `sudo systemctl restart containerd`。
 
-:::{warning} 配置格式随版本变化
+::: warning 配置格式随版本变化
 
 仓库 README 也提示：`registry.mirrors` / `registry.configs` 在 containerd 2.x 中逐步弃用，新格式使用 `[plugins."io.containerd.cri.v1.images".registry]`。配置前先执行 `containerd --version`，按对应版本文档修改，不要盲目复制。
 :::

@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "90 分钟"
+prereq: "PV/PVC 与 StorageClass"
+---
+
 # 存储扩展：OpenEBS、NFS CSI 与 MinIO
 
 > Pod 一重建，emptyDir 里的数据就没了；hostPath 又把数据钉死在某台机器上。生产集群需要的是动态供给、可快照、可扩容的持久卷。本章从 CSI 的 controller/node 分工讲起，依次落地 NFS CSI、OpenEBS 本地卷与 LVM 卷，最后用 MinIO 补上对象存储。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 90 分钟
-:前置: PV/PVC 与 StorageClass
 
 ## 你将学到
 
@@ -99,8 +101,7 @@ mc cp ./model.bin myminio/mybucket/ && mc admin info myminio
 
 ## 动手实验
 
-:::{admonition} 实验一：部署 NFS CSI 并跑通动态供给
-:class: example
+### 实验一：部署 NFS CSI 并跑通动态供给
 
 **步骤 1 · 准备 NFS Server 与驱动**
 
@@ -115,9 +116,7 @@ kubectl -n kube-system get pod -l 'app in (csi-nfs-node,csi-nfs-controller)'
 
 **步骤 2 · 创建 StorageClass**
 
-```{code-block} yaml
-:caption: nfs-csi-storageclass.yaml
-
+```yaml [nfs-csi-storageclass.yaml]
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
@@ -138,9 +137,7 @@ kubectl apply -f nfs-csi-storageclass.yaml
 
 **步骤 3 · 创建 PVC 并挂载到 Pod**
 
-```{code-block} yaml
-:caption: nfs-pvc-pod.yaml
-
+```yaml [nfs-pvc-pod.yaml]
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -182,16 +179,12 @@ kubectl -n nfs exec deploy/nfs-server -- ls /exports
 ```console
 probe.txt
 ```
-:::
 
-:::{admonition} 实验二：用 OpenEBS LVM 创建 PVC 并扩容
-:class: example
+### 实验二：用 OpenEBS LVM 创建 PVC 并扩容
 
 **前置**：节点已安装 lvm2、加载 `dm-snapshot`、创建了 `lvmvg` 卷组，并已应用 `openebs-local-lvm-storageclass.yaml`。
 
-```{code-block} yaml
-:caption: openebs-lvm-pvc.yaml
-
+```yaml [openebs-lvm-pvc.yaml]
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -212,7 +205,6 @@ kubectl get pvc openebs-lvm-pvc
 ```
 
 扩容后 `CAPACITY` 应变为 `10Gi`；再把 PVC 挂进 Pod，用 `df -h /data` 确认文件系统也扩展了。
-:::
 
 ### 验证清单
 

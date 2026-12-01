@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "90 分钟"
+prereq: "Pod 与容器、工作负载、节点与标签"
+---
+
 # 调度策略：亲和、污点与优先级
 
 > 调度器先按硬约束过滤节点，再按软偏好打分，最后绑定。亲和性、污点、拓扑分布和优先级分别作用在这条链路的不同阶段，本章把默认调度器拆开，用可复现的实验观察每个开关的效果。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 90 分钟
-:前置: Pod 与容器、工作负载、节点与标签
 
 ## 你将学到
 
@@ -68,9 +70,7 @@ Pod 亲和回答“我能不能和某类 Pod 待在同一拓扑域”，反亲�
 
 从 v1.25 起稳定版本是 `kubescheduler.config.k8s.io/v1`，配置里可以定义多个 profile，`schedulerName` 相同的 Pod 由对应 profile 处理。原书使用的 `v1alpha1`/`v1alpha2` 以及 `policy.cfg` 早已移除，policy 文件在 v1.23 被删除，继续照抄会直接启动失败。
 
-```{code-block} yaml
-:caption: kube-scheduler-config.yaml
-
+```yaml [kube-scheduler-config.yaml]
 apiVersion: kubescheduler.config.k8s.io/v1
 kind: KubeSchedulerConfiguration
 clientConnection:
@@ -91,8 +91,7 @@ profiles:
 
 ## 动手实验
 
-:::{admonition} 实验一：节点亲和与污点容忍
-:class: example
+### 实验一：节点亲和与污点容忍
 
 **目标**：只让带 `gpu=true` 的节点接收 demoapp，同时容忍该节点的专用污点。
 
@@ -105,9 +104,7 @@ kubectl taint node k8s-node01 dedicated=gpu:NoSchedule
 
 **步骤 2 · 创建带亲和与容忍的 Deployment**
 
-```{code-block} yaml
-:caption: scheduling-node-affinity.yaml
-
+```yaml [scheduling-node-affinity.yaml]
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -140,10 +137,8 @@ kubectl get pod -l app=demoapp-gpu -o wide
 ```
 
 两个副本都应落在 `k8s-node01`。把 `tolerations` 整段删掉再 apply，新 Pod 会因为污点被过滤，事件为 `untolerated taint {dedicated: gpu}`。随后给节点换一个标签值，已运行的 Pod 不会迁移，这正好验证 `IgnoredDuringExecution` 的边界。
-:::
 
-:::{admonition} 实验二：跨可用区拓扑分布
-:class: example
+### 实验二：跨可用区拓扑分布
 
 **目标**：6 个副本在三个可用区之间保持 `maxSkew: 1`。
 
@@ -157,9 +152,7 @@ kubectl label node k8s-node03 topology.kubernetes.io/zone=zone-c
 
 **步骤 2 · 创建 Deployment**
 
-```{code-block} yaml
-:caption: scheduling-spread.yaml
-
+```yaml [scheduling-spread.yaml]
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -190,7 +183,6 @@ kubectl get pod -l app=spread-demo \
 ```
 
 三个 zone 各两台节点时，副本应保持每区 2 个。若节点缺少 `topology.kubernetes.io/zone` 标签，`DoNotSchedule` 会让 Pod 直接 Pending；把 `whenUnsatisfiable` 改成 `ScheduleAnyway` 可以先用软约束观察分布，再收紧。
-:::
 
 ### 验证清单
 

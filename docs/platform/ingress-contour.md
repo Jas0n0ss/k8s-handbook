@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "90 分钟"
+prereq: "Service 与 Ingress、TLS 基础"
+---
+
 # Ingress 进阶：Contour 与 HTTPProxy
 
 > Ingress 只描述“域名和路径指向哪个 Service”，表达不了权重、镜像、重试和超时。Contour 用 Envoy 做数据平面，用 HTTPProxy 把七层流量策略变成类型化资源。本章从 Ingress v1 讲到 HTTPProxy，再完成流量分割与镜像实验。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 90 分钟
-:前置: Service 与 Ingress、TLS 基础
 
 ## 你将学到
 
@@ -20,9 +22,7 @@
 
 `IngressClass` 描述控制器的名字与参数。集群里可以有多个 Ingress Controller，Ingress 通过 `ingressClassName` 选择其中一个；给 IngressClass 加 `ingressclass.kubernetes.io/is-default-class: "true"` 可以让未写 class 的 Ingress 落到它身上。Contour 的默认类名是 `contour`，对应 controller `projectcontour.io/ingress-controller`。
 
-```{code-block} yaml
-:caption: ingress-v1-demo.yaml
-
+```yaml [ingress-v1-demo.yaml]
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata: {name: demoapp, namespace: dev}
@@ -78,9 +78,7 @@ HTTPProxy 是 Contour 自己的 CRD，比 Ingress 多出流量治理能力。一
 
 **TLS 与 passthrough**：常规模式由 Envoy 用 Secret 终止 TLS，后面走明文 HTTP；passthrough 模式只按 SNI 转发 TCP，Envoy 看不到 HTTP 内容，因此权重、头路由、重试全部失效。后端必须自己处理 TLS，适合 Kubernetes Dashboard、Redis 这类端到端加密服务。
 
-```{code-block} yaml
-:caption: httpproxy-tls-passthrough.yaml
-
+```yaml [httpproxy-tls-passthrough.yaml]
 apiVersion: projectcontour.io/v1
 kind: HTTPProxy
 metadata: {name: dashboard, namespace: kubernetes-dashboard}
@@ -107,8 +105,7 @@ ingress-nginx 的强项是生态成熟、注解覆盖广、调试资料多；Con
 
 ## 动手实验
 
-:::{admonition} 实验一：用 HTTPProxy 做 90/10 流量分割
-:class: example
+### 实验一：用 HTTPProxy 做 90/10 流量分割
 
 **目标**：部署 Contour 与两个版本的 demoapp，把 90% 请求给 v1.0、10% 给 v1.1。
 
@@ -131,9 +128,7 @@ kubectl -n dev expose deployment demoappv11 --port=80 --name=demoappv11
 
 **步骤 3 · 创建 HTTPProxy**
 
-```{code-block} yaml
-:caption: httpproxy-traffic-splitting.yaml
-
+```yaml [httpproxy-traffic-splitting.yaml]
 apiVersion: projectcontour.io/v1
 kind: HTTPProxy
 metadata: {name: demoapp-split, namespace: dev}
@@ -161,18 +156,14 @@ done | sort | uniq -c
 ```
 
 预期大约 18 条来自 v1.0、2 条来自 v1.1。权重是概率，样本越小偏差越大；把权重改成 50/50 再跑 100 次，比例会更接近。`kubectl -n dev describe httpproxy demoapp-split` 可以看到 `Valid` 状态和每条 route 的后端。
-:::
 
-:::{admonition} 实验二：用 mirror 复制线上流量
-:class: example
+### 实验二：用 mirror 复制线上流量
 
 **目标**：把线上流量复制一份给 v1.1，观察镜像请求不影响主响应。
 
 **步骤 · 用 mirror 复制流量**
 
-```{code-block} yaml
-:caption: httpproxy-traffic-mirror.yaml
-
+```yaml [httpproxy-traffic-mirror.yaml]
 apiVersion: projectcontour.io/v1
 kind: HTTPProxy
 metadata: {name: demoapp-mirror, namespace: dev}
@@ -194,7 +185,6 @@ kubectl -n dev logs -l app=demoappv11 --tail=10
 ```
 
 客户端仍然只收到 v1.0 的响应，但 v1.1 的日志里会出现相同请求。镜像流量不参与响应，也不会因为镜像后端失败而影响主请求。
-:::
 
 ### 验证清单
 

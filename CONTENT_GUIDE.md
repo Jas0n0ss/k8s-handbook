@@ -1,70 +1,102 @@
 # 内容写作规范
 
-本站使用 **Sphinx + MyST Markdown + sphinx-rtd-theme**，使用 Sphinx 构建为静态站点，部署到 Cloudflare Pages。
+本站使用 **VitePress**，文章是标准 Markdown 加少量 VitePress 扩展语法，部署到 Cloudflare Pages。
 
-## 层级结构
+## 结构
 
-- `docs/index.md`：首页，包含总 `toctree`。
-- `docs/part1.md` … `part5.md`：五个学习层级，包含本篇导读和章节 `toctree`。
-- `docs/<topic>/<chapter>.md`：章节正文，H1 为章节标题，H2/H3 为知识点。
-- 章节必须被某一级 `toctree` 收录，否则 Sphinx 构建会警告。
+- `docs/.vitepress/sidebar.ts`：全书结构（部分 → 章 → 实战子篇）。侧边栏标题读取自文章 H1，编号自动生成。
+- `docs/part1.md` … `part5.md`：各部分导读，末尾「本篇章节」列出所有章节。
+- `docs/<section>/<chapter>.md`：章节正文。
+- `labs/<topic>/<lab>/`：文章用到的全部 YAML、values 与脚本。
 
-`part` 页面的 `toctree` 不要写 `:numbered:`；编号由首页总 `toctree` 统一分配，否则会触发 `toc.secnum` 警告。
+新文章要同时加入 `sidebar.ts` 和所属部分页面的「本篇章节」列表。
 
 ## 章节骨架
 
 ```markdown
+---
+level: L3 · 平台
+difficulty: 进阶
+duration: 75 分钟
+prereq: Service、CNI 与 DNS
+---
+
 # 章节标题
 
-> 两到三句话的章节导语。
-
-:层级: L2 · 核心
-:难度: 进阶
-:预计: 45 分钟
-:前置: Pod 与容器
+> 两到三句话的导语：解决什么问题，读完能做到什么。
 
 ## 你将学到
-
+## 为什么需要它
 ## 核心概念
-
-### 子概念
-
-```{code-block} yaml
-:caption: demo.yaml
-
-apiVersion: ...
-```
-
-:::{note} 提示
-内容
-:::
-
 ## 动手实验
-
 ## 常见问题与排错
-
 ## 进阶挑战
-
 ## 小结
-
 ## 延伸阅读
 ```
 
-## 约定
+frontmatter 中的 `level`、`difficulty`、`duration`、`prereq` 会显示在标题上方。
 
-- 使用标准 MyST 语法，不引入自定义 CSS/JS。
-- 代码块带文件名时使用 `{code-block} <lang>` + `:caption:`。
-- 图表以 SVG 预渲染在 `docs/_images/diagrams/`，文章用 `![架构图](../_images/diagrams/xxx.svg)` 引用；站点与 GitHub 都不依赖客户端脚本。
-- 修改图表时，用本地 Mermaid 运行时重新生成对应 SVG，再替换图片文件。
-- 站内链接写相对 extensionless 路径，例如 `../core/pod`；`myst_all_links_external = True` 保证这些链接按普通链接渲染，Cloudflare Pages 会自动映射到 `.html` 文件。
-- 提示使用 `:::{note}` / `:::{warning}` / `:::{admonition}`，不写 MkDocs 的 `!!!`。
-- 每页 H1 唯一；标题层级不要跳跃（H2 后不要直接 H4）。
-- 不写版权声明、公众号二维码、广告。
+## 动手实验写法
+
+实验是本手册的重点，要求读者照着做就能成功，失败时能自己定位。每个实验：
+
+1. **实验目标**：一句话说明做完能看到什么。
+2. **环境要求**：集群版本、节点数、需要先完成的章节、用到的 `labs/` 目录。
+3. **步骤**：每一步只做一件事，包含
+   - 完整命令（一条命令一个代码块，便于复制）；
+   - 完整 YAML（带文件名，与 `labs/` 中的文件一致）；
+   - **预期输出**（`text` 或 `console` 代码块）；
+   - 这一步在集群里发生了什么（一两句解释）。
+4. **验证**：用命令证明结果正确，而不是“看起来能用”。
+5. **故障演练**（可选）：主动制造一次失败，给出现象和定位命令。
+6. **清理**：删除本实验创建的全部资源。
+
+````markdown
+### 实验一：用 MetalLB 拿到 EXTERNAL-IP
+
+**目标**：创建一个 LoadBalancer Service，从地址池获得 `192.168.2.220`。
+
+**环境**：1.30+ 集群，已完成 [CNI](/platform/cni)；清单位于 `labs/network/metallb/`。
+
+**步骤 1 · 安装 MetalLB**
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/v0.16.2/config/manifests/metallb-native.yaml
+```
+
+```bash
+kubectl -n metallb-system wait --for=condition=Ready pod --all --timeout=120s
+```
+
+预期输出：
+
+```text
+pod/controller-xxxxx condition met
+pod/speaker-xxxxx condition met
+```
+````
+
+## 语法约定
+
+| 用途 | 写法 |
+| --- | --- |
+| 带文件名的代码块 | ` ```yaml [metallb.yml] ` |
+| 提示 / 注意 / 警告 | `::: tip`、`::: warning`、`::: danger`，以 `:::` 结束 |
+| 可折叠的长文件 | `::: details 文件名` |
+| 图表 | 预渲染 SVG：`![架构图](../_images/diagrams/xxx.svg)`；新图可直接写 ` ```mermaid `，客户端渲染 |
+| 站内链接 | 相对路径不带扩展名，如 `../core/pod`；或从站点根开始，如 `/core/pod` |
+| 仓库文件链接 | 指向 GitHub：`https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/...` |
+
+- 每页一个 H1，标题层级不要跳级。
+- 正文中出现 `{{` 时放进代码块，否则会被 Vue 当作插值。
+- 不写版权声明、公众号二维码、广告；少用装饰性 emoji。
+- 示例 IP、域名统一按 [实验环境约定](docs/appendix/lab-environment.md)；密码一律用 `ChangeMe-*` 占位，不提交私钥。
 
 ## 构建检查
 
 ```bash
-sphinx-build -b html -W --keep-going docs _build/html
+npm run build
 ```
 
-`-W` 会把警告当作错误；提交前必须通过。
+失效的站内链接会让构建失败，提交前必须通过。

@@ -1,14 +1,15 @@
+---
+level: "L2 · 核心"
+difficulty: "进阶"
+duration: "70 分钟"
+prereq: "集群部署、etcd 与 PKI 基础"
+---
+
 # 集群升级、证书与节点维护
 
 > 升级不是「换一个 kubelet 二进制」，而是一次涉及控制平面、etcd、证书、CNI 与入口控制器的协同变更。这一章把 kubeadm 的升级路径、version skew 约束、drain/uncordon 与回滚方案串成一条可演练的流水线，并在三节点集群上完成 v1.30 → v1.31 的实操。
 
-:层级: L2 · 核心
-:难度: 进阶
-:预计: 70 分钟
-:前置: 集群部署、etcd 与 PKI 基础
-
-```{rubric} 你将学到
-```
+## 你将学到
 
 - kubeadm 的逐 minor 升级路径与控制平面 → worker 的顺序约束。
 - version skew 的硬性边界，以及为什么不能先升 kubelet。
@@ -50,9 +51,7 @@ Kubernetes 只承诺有限范围内的版本偏差，超出范围的行为没有
 
 etcd 是集群唯一的事实来源，升级前必须有一份可验证的快照。把备份做成脚本，避免每次手敲参数出错：
 
-```{code-block} bash
-:caption: etcd-backup.sh
-
+```bash [etcd-backup.sh]
 #!/usr/bin/env bash
 set -euo pipefail
 SNAP="/var/backups/etcd-$(date +%F-%H%M).db"
@@ -77,7 +76,7 @@ sudo kubeadm upgrade plan
 
 第一条列出每张证书的残存时间，重点看 `ca`（默认 10 年）与 apiserver、etcd 证书（默认 1 年）。第二条会打印当前版本、可升级到的 patch/minor、以及「必须手动升级的组件」清单。`kubeadm upgrade plan` 不会检查 CNI 与 Ingress，那部分要靠发布说明。
 
-:::{warning} 控制平面升级会短暂中断 API
+::: warning 控制平面升级会短暂中断 API
 
 `kubeadm upgrade apply` 会重建 apiserver、controller-manager、scheduler 的静态 Pod，API 通常抖动 30–60 秒。请从集群外的跳板机执行，并确认控制平面 VIP 后面不止一个健康端点；单控制平面集群只能接受这段停机窗口。
 
@@ -95,8 +94,7 @@ kubectl get --raw '/metrics' | grep apiserver_requested_deprecated_apis
 
 第三行依赖 apiserver 的 deprecated API 指标，能直接看出哪些客户端还在调用已废弃的接口。控制器、Operator、CRD 的 conversion webhook 也要一并确认，它们往往比工作负载更晚适配新版本。
 
-```{rubric} 升级前检查表
-```
+## 升级前检查表
 
 | 检查项 | 命令或动作 | 通过标准 |
 | --- | --- | --- |
@@ -209,9 +207,7 @@ sudo systemctl restart kubelet
 
 单节点 stacked etcd 的恢复流程是「停 etcd → 换数据目录 → restore → 放回静态 Pod 清单」：
 
-```{code-block} bash
-:caption: restore-etcd.sh
-
+```bash [restore-etcd.sh]
 #!/usr/bin/env bash
 set -euo pipefail
 SNAP="${1:?usage: restore-etcd.sh <snapshot>}"
@@ -223,7 +219,7 @@ sudo mv /root/etcd.yaml /etc/kubernetes/manifests/etcd.yaml
 
 恢复后 etcd 会以快照时刻的状态启动，**快照之后写入的对象全部丢失**。三节点 etcd 不能只恢复一个成员就宣布完成：要么恢复全部成员并重建 quorum，要么恢复一个成员后用 `etcdctl member add` 重新加入其余成员。恢复前先确认 apiserver 已停止写入，否则会制造新的不一致。
 
-:::{warning} 回滚不是 downgrade
+::: warning 回滚不是 downgrade
 
 kubeadm 不支持把控制平面降回旧 minor。真正的回滚只有两条路：用升级前的 etcd 快照恢复并重装旧版本二进制，或者在测试环境验证后重建集群。worker 可以重装旧版 kubelet 包回退，但一旦控制平面已写入新版本数据，降级 etcd 才是唯一一致的选择。
 
@@ -244,8 +240,7 @@ kubeadm 不支持把控制平面降回旧 minor。真正的回滚只有两条路
 
 回滚的决策点要提前定：如果 30 分钟内无法让控制平面恢复 Ready，直接走快照恢复，而不是继续在故障集群上试命令。恢复完成后先验证 `kubectl get nodes`、etcd `endpoint health` 与关键 Namespace 的对象数量，再恢复业务流量。
 
-```{rubric} 验证清单
-```
+## 验证清单
 
 - [ ] 三个节点 `VERSION` 均为目标版本，`STATUS` 全 `Ready`。
 - [ ] `kubectl -n kube-system get pods` 无非 Running 的静态 Pod 与 addon。
@@ -279,8 +274,7 @@ kubeadm 不支持把控制平面降回旧 minor。真正的回滚只有两条路
 - `upgrade plan` 负责告诉你目标版本与手动项，`upgrade apply` 负责控制平面，`upgrade node` 负责其余节点，三者不要混用。
 - 回滚的底气来自可验证的 etcd 快照与旧版本安装包，而不是 `kubeadm` 的降级参数——它并不存在。
 
-```{rubric} 延伸阅读
-```
+## 延伸阅读
 
 - [kubeadm 集群升级官方文档](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/)
 - [Kubernetes 版本偏差策略](https://kubernetes.io/releases/version-skew-policy/)

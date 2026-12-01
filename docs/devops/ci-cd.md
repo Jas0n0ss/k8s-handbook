@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "50 分钟"
+prereq: "Git、Docker、Kubernetes、Helm/Kustomize"
+---
+
 # CI/CD 流水线
 
 > CI 的目标不是「每次提交都跑一遍脚本」，而是让每个 commit 都能产出一个可验证、可追溯、可部署的制品。CD 的目标不是「自动 apply」，而是把已验证的制品安全地推进到环境里。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 50 分钟
-:前置: Git、Docker、Kubernetes、Helm/Kustomize
 
 ## 流水线的六个阶段
 
@@ -31,9 +33,7 @@
 
 ## 一个可落地的流水线
 
-```{code-block} yaml
-:caption: .github/workflows/build.yaml
-
+```yaml [.github/workflows/build.yaml]
 name: build
 on:
   push:

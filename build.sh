@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
+# 安装依赖并构建站点到 docs/.vitepress/dist
 set -euo pipefail
-
 cd "$(dirname "$0")"
-
-if [ ! -d .venv ]; then
-  python3 -m venv .venv
-fi
-. .venv/bin/activate
-
-pip install -q -r requirements.txt
-sphinx-build -b html -W --keep-going docs _build/html
-echo "→ _build/html"
+npm ci
+npm run build
+echo "→ docs/.vitepress/dist"

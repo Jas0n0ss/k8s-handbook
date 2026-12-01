@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "50 分钟"
+prereq: "GitOps、CI/CD、SRE、多集群基础"
+---
+
 # 平台工程：Golden Path、开发者门户与 DORA
 
 > 平台工程不是「把 Kubernetes 包一层 UI」，而是把组织的交付经验固化成一条自助的 Golden Path：开发者不需要成为 Kubernetes 专家，也能安全地申请环境、部署、观测和回滚。它既是产品，也是组织能力。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 50 分钟
-:前置: GitOps、CI/CD、SRE、多集群基础
 
 ## 从 DevOps 到平台工程
 
@@ -34,9 +36,7 @@ Golden Path 不是唯一路径；要允许团队偏离，但偏离要有理由�
 
 Backstage 用 Software Catalog 管理服务、API、资源所有权，用 Templates 创建新项目，用 TechDocs 聚合文档。
 
-```{code-block} yaml
-:caption: catalog-info.yaml
-
+```yaml [catalog-info.yaml]
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:

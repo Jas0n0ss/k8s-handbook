@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "StatefulSet、PVC、Service、Secret"
+---
+
 # WordPress 综合实战
 
 > WordPress 是最好的「全对象练习」：它足够简单，却同时需要无状态前端、有状态数据库、共享存储、初始化密码和外部入口。本章把七个 YAML 按依赖顺序跑通，再故意删掉 Pod、备份数据库、滚动更新，看数据到底在谁手里。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 60 分钟
-:前置: StatefulSet、PVC、Service、Secret
 
 ## 你将学到
 
@@ -61,7 +63,7 @@ StatefulSet 给 Pod 三样 Deployment 给不了的东西：稳定的名字（`my
 
 三层拆分的关键在 nginx 配置：ConfigMap 里 `fastcgi_pass wordpress:9000` 把 PHP 请求转给 fpm，静态文件由 nginx 直接返回；fpm 的 `WORDPRESS_DB_HOST` 则指向 `mysql` 这个 ClusterIP Service，而不是 headless 的 `mysql-0.mysql`。
 
-:::{warning} 仓库里的存储类对不上
+::: warning 仓库里的存储类对不上
 
 `examples/wordpress/README.md` 说 MySQL 用 `openebs-hostpath`，但 `04-statefulset-mysql.yaml` 的 `volumeClaimTemplates` 写的是 `openebs-jiva-csi`。这是仓库的一处不一致，实验前用 `kubectl get sc` 核对，把清单里的名字改成你集群真实存在的那个。
 :::
@@ -70,8 +72,7 @@ StatefulSet 给 Pod 三样 Deployment 给不了的东西：稳定的名字（`my
 
 ## 动手实验
 
-:::{admonition} 实验：按 01–07 部署，验证数据、备份与更新
-:class: example
+### 实验：按 01–07 部署，验证数据、备份与更新
 
 **目标**：把七个对象串起来，并用三次「破坏」验证持久化真的生效。
 
@@ -127,9 +128,7 @@ persistentvolumeclaim/wordpress-pvc                 Bound    5Gi        RWX
 
 仓库没有提供 Ingress，下面这份可以直接用：
 
-```{code-block} yaml
-:caption: wordpress-ingress.yaml
-
+```yaml [wordpress-ingress.yaml]
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -214,7 +213,6 @@ deployment "wordpress" successfully rolled out
 ```bash
 kubectl rollout undo deployment/wordpress -n blog
 ```
-:::
 
 ### 验证清单
 

@@ -1,11 +1,13 @@
+---
+level: "L2 · 核心"
+difficulty: "基础"
+duration: "55 分钟"
+prereq: "架构与对象模型、kubectl 基本操作"
+---
+
 # 资源管理与 API 群组
 
 > 在 Kubernetes 里，「资源」不是抽象名词：每一个对象都对应一个带版本号的 HTTP 路径，每一类资源都属于某个 API 群组。理解这层映射，你看 YAML 的方式会从「背字段」变成「查接口」。
-
-:层级: L2 · 核心
-:难度: 基础
-:预计: 55 分钟
-:前置: 架构与对象模型、kubectl 基本操作
 
 ## 你将学到
 
@@ -53,7 +55,7 @@ kubectl explain deployment.spec.strategy --api-version=apps/v1
 
 命名空间是「名称作用域 + 授权边界 + 配额边界」的三合一，不是目录。集群自带 `default`、`kube-system`、`kube-public`、`kube-node-lease` 四个，最后一个是节点心跳租约，用来减少 Node 状态写入压力。它影响同名资源能否共存、RBAC 授权范围、ResourceQuota 作用域与 DNS 名称 `svc.namespace.svc.cluster.local`；跨命名空间引用对象必须写全名，NetworkPolicy 默认也只在本命名空间生效。
 
-:::{warning} 删除命名空间是异步的
+::: warning 删除命名空间是异步的
 
 要等其中所有资源（包括 CRD 实例、聚合 API 资源）清理完。卡在 `Terminating` 时先用 `kubectl api-resources --verbs=list --namespaced -o name` 逐个确认残留对象，再查 finalizer；直接清空 `spec.finalizers` 会让残留资源变成孤儿。
 :::
@@ -105,9 +107,7 @@ kubectl get pods -A --field-selector status.phase=Running -o name
 
 ResourceQuota 限制「命名空间总量」，LimitRange 限制「单个对象的默认值与上下限」：
 
-```{code-block} yaml
-:caption: quota-and-limits.yaml
-
+```yaml [quota-and-limits.yaml]
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -140,9 +140,7 @@ spec:
 
 ### 实验一：命名空间、标签与配额
 
-```{code-block} yaml
-:caption: ns-with-labels.yaml
-
+```yaml [ns-with-labels.yaml]
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -165,9 +163,7 @@ kubectl describe quota eshop-quota -n eshop
 
 ### 实验二：观察 Node 对象
 
-```{code-block} yaml
-:caption: node-demo.yaml
-
+```yaml [node-demo.yaml]
 apiVersion: v1
 kind: Node
 metadata:
@@ -184,7 +180,7 @@ kubectl describe node temp-node.ilinux.io | sed -n '/Conditions/,/Addresses/p'
 kubectl delete node temp-node.ilinux.io
 ```
 
-:::{warning} 手工创建的 Node 不会带来 kubelet
+::: warning 手工创建的 Node 不会带来 kubelet
 
 它只用来理解结构与状态字段：没有 kubelet 注册，会一直 `NotReady`，node controller 还会给它加污点。实验后立即删除，不要在生产集群模仿。
 :::

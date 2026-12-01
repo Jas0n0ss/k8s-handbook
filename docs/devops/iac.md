@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "50 分钟"
+prereq: "云网络、Kubernetes、Git"
+---
+
 # 基础设施即代码：Terraform、Cluster API 与 Crossplane
 
 > IaC 不是「把命令写成脚本」，而是把基础设施变成可评审、可版本化、可重复应用的状态。Kubernetes 时代要管三层：云资源、集群生命周期、集群内资源；三层要用不同的工具与状态模型。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 50 分钟
-:前置: 云网络、Kubernetes、Git
 
 ## 三层 IaC
 
@@ -19,9 +21,7 @@
 
 ## Terraform/OpenTofu 的核心
 
-```{code-block} hcl
-:caption: main.tf
-
+```hcl [main.tf]
 terraform {
   required_version = ">= 1.6"
   backend "s3" {
@@ -67,9 +67,7 @@ Cluster API 用 Kubernetes 对象管理 Kubernetes 集群：`Cluster`、`Machine
 
 Crossplane 把云资源变成 Kubernetes CRD，例如 `RDSInstance`、`Bucket`、`VPC`。平台团队用 Composition 定义「一个数据库 = RDS + 子网组 + 安全组 + Secret」，应用团队只提交一个简化的 Claim。
 
-```{code-block} yaml
-:caption: claim-database.yaml
-
+```yaml [claim-database.yaml]
 apiVersion: platform.example.com/v1alpha1
 kind: Database
 metadata:

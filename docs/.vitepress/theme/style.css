@@ -1,0 +1,52 @@
+/* 以 Kubernetes 品牌蓝为主色 */
+:root {
+  --vp-c-brand-1: #326ce5;
+  --vp-c-brand-2: #2a5bc4;
+  --vp-c-brand-3: #1f4aa8;
+  --vp-c-brand-soft: rgba(50, 108, 229, 0.12);
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #326ce5 20%, #4fb3d9 80%);
+  --vp-home-hero-image-background-image: linear-gradient(135deg, rgba(50, 108, 229, 0.35), rgba(79, 179, 217, 0.35));
+  --vp-home-hero-image-filter: blur(56px);
+
+  --vp-font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}
+
+.dark {
+  --vp-c-brand-1: #6d9bf5;
+  --vp-c-brand-2: #5287f0;
+  --vp-c-brand-3: #3a74e8;
+  --vp-c-brand-soft: rgba(109, 155, 245, 0.16);
+}
+
+/* 正文表格：仓库里大量使用对比表，让它更易读 */
+.vp-doc table {
+  font-size: 14px;
+}
+/* 宽屏铺满；窄屏保持默认的横向滚动，避免表格被挤压 */
+@media (min-width: 960px) {
+  .vp-doc table {
+    display: table;
+    width: 100%;
+  }
+}
+.vp-doc th {
+  white-space: nowrap;
+}
+.vp-doc td code {
+  white-space: nowrap;
+}
+
+/* 首页特性卡片 */
+.VPFeature {
+  transition: border-color 0.2s, transform 0.2s;
+}
+.VPFeature:hover {
+  transform: translateY(-2px);
+}
+
+/* 长命令横向滚动，不折行 */
+.vp-doc div[class*='language-'] pre {
+  white-space: pre;
+}

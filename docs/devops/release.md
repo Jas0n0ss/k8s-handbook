@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "45 分钟"
+prereq: "Deployment、GitOps、可观测性"
+---
+
 # 发布与变更：灰度、特性开关与回滚
 
 > 发布不是「把镜像推上去」，而是一次受控的变更：谁批准、影响哪些用户、失败如何回滚、数据库能否兼容。把发布当成工程问题，而不是勇气问题。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 45 分钟
-:前置: Deployment、GitOps、可观测性
 
 ## 发布单元
 
@@ -39,9 +41,7 @@ dev → staging → prod
 - **特性开关**：代码已部署，功能按用户/租户开启；适合长期灰度。
 - **影子流量**：复制生产流量到新版本，不影响用户；适合高风险变更。
 
-```{code-block} yaml
-:caption: rollout-canary.yaml
-
+```yaml [rollout-canary.yaml]
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:

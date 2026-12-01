@@ -1,11 +1,13 @@
+---
+level: "L1 · 入门"
+difficulty: "入门"
+duration: "35 分钟"
+prereq: "集群部署"
+---
+
 # 第一个应用
 
 > 这一章不追求覆盖所有字段，而是让你完整走一遍「部署 → 暴露 → 验证 → 变更 → 回滚」的闭环。走完之后，你会对声明式 API 有一次真实的体感。
-
-:层级: L1 · 入门
-:难度: 入门
-:预计: 35 分钟
-:前置: 集群部署
 
 ## 你将学到
 
@@ -48,9 +50,7 @@ kubectl config set-context --current --namespace=default
 
 ## 步骤 2 · 创建 Deployment 和 Service
 
-```{code-block} yaml
-:caption: demoapp.yaml
-
+```yaml [demoapp.yaml]
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -129,7 +129,7 @@ NAME              TYPE        CLUSTER-IP      PORT(S)   AGE
 service/demoapp   ClusterIP   10.96.123.45    80/TCP    20s
 ```
 
-:::{note} selector 必须匹配
+::: tip selector 必须匹配
 
 Deployment 的 `spec.selector.matchLabels` 必须与 `template.metadata.labels` 匹配，否则 API Server 直接拒绝。Service 的 `selector` 则匹配 Pod 标签，不匹配时 Endpoints 为空，这是「Service 访问不通」的第一大原因。
 :::
@@ -164,9 +164,7 @@ curl -s http://127.0.0.1:8080/
 
 前提：已安装 ingress-nginx，并有一个可解析的域名。实验环境可以在本机 `/etc/hosts` 中把 `demo.lab` 指向 Ingress 入口 IP。
 
-```{code-block} yaml
-:caption: demoapp-ingress.yaml
-
+```yaml [demoapp-ingress.yaml]
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -250,7 +248,7 @@ kubectl rollout history deploy/demoapp -n demo
 kubectl rollout undo deploy/demoapp -n demo --to-revision=1
 ```
 
-:::{tip} 把变更原因写进 annotation
+::: tip 把变更原因写进 annotation
 
 ```bash
 kubectl annotate deploy/demoapp -n demo \

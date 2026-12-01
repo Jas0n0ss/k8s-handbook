@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "70 分钟"
+prereq: "Deployment、Service、ConfigMap 与 Secret"
+---
+
 # Kustomize 声明式应用管理
 
 > 同一套 Deployment，在 dev 要 1 个副本、`v1.0` 镜像，在 prod 要探针、资源限制、TLS 证书和独立命名空间。为每个环境复制一份完整 YAML，迟早会漂移：改一个镜像 tag 要改四处，漏改一处就是事故。Kustomize 把公共部分写成 base，把差异写成 overlay 里的 patch，再用 `kubectl apply -k` 一次渲染并提交。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 70 分钟
-:前置: Deployment、Service、ConfigMap 与 Secret
 
 ## 你将学到
 
@@ -30,9 +32,7 @@
 
 目录结构本身就是分层：`base/` 放 Deployment、Service 与公共标签，`dev/`、`prod/` 各有一份 `kustomization.yaml`，prod 另有 `patches/` 与 `secrets/`。每个含 `kustomization.yaml` 的目录都是一个 Kustomization，overlay 用 `resources` 引用 `../base`，Kustomize 先渲染 base，再按顺序应用 overlay 的生成器与变换器。
 
-```{code-block} yaml
-:caption: base/kustomization.yaml
-
+```yaml [base/kustomization.yaml]
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -42,7 +42,7 @@ resources:
 
 `resources` 既能列文件，也能列目录（目录里必须有 `kustomization.yaml`）。base 的改动会自动流到所有 overlay，这是「单一事实来源」的来源。`kubectl kustomize <dir>` 只打印渲染结果、不碰集群；`kubectl apply -k <dir>` 才真正提交，`-k` 与 `-f` 不能同时使用。
 
-:::{note} 原书字段与 v1.31 写法
+::: tip 原书字段与 v1.31 写法
 原书 `base/kustomization.yaml` 写的是 `commonLabels`。kustomize v4 起把 `bases`、`patchesStrategicMerge`、`patchesJson6902`、`commonLabels` 标记为废弃，v5 仍能读但会打印 warning：`bases` 换 `resources`，两种 patch 字段合并为 `patches`，`commonLabels` 换 `labels`。本章用新写法，实验里给出对照。
 :::
 
@@ -52,7 +52,7 @@ resources:
 
 默认产出 `demoapp-conf-<hash>`、`demoapp-ssl-<hash>`。Kustomize 的 nameReference 转换器会把引用它们的 `configMapKeyRef.name`、`volumes[].secret.secretName` 一并改成新名字，所以带 hash 是安全的；内容一变 hash 就变，Pod 模板随之变化，滚动更新自动触发。`generatorOptions.disableNameSuffixHash: true` 会关掉这个机制：名字固定，但失去「改配置即滚动」，原书为让外部引用稳定而关闭它，代价是每次改配置要手动 `kubectl rollout restart`。
 
-:::{note} 字面量里的引号
+::: tip 字面量里的引号
 `literals` 的格式是 `key=value`，Kustomize 不会剥掉引号。原书写 `host="0.0.0.0"`，生成出来的值带引号，应用读到的是 `"0.0.0.0"`。除非确实需要引号，一律写 `host=0.0.0.0`。
 :::
 
@@ -73,9 +73,7 @@ resources:
 
 strategic merge patch 长得像原始资源，只写要改的部分，用 `apiVersion`/`kind`/`name` 定位目标。列表按 merge key 合并——`containers` 按 `name` 匹配，所以 patch 里必须写对容器名。
 
-```{code-block} yaml
-:caption: prod/patches/deploy-demoapp-env.yaml
-
+```yaml [prod/patches/deploy-demoapp-env.yaml]
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -93,9 +91,7 @@ spec:
 
 JSON6902 是 RFC 6902 的操作序列，靠路径索引定位，适合改数组元素、删字段、加一个 base 里不存在的端口。
 
-```{code-block} yaml
-:caption: prod/patches/patch-service-targetport.yaml
-
+```yaml [prod/patches/patch-service-targetport.yaml]
 - op: replace
   path: /spec/ports/0/targetPort
   value: 8080
@@ -124,13 +120,11 @@ kubectl apply -k demoapp/prod                     # 提交
 
 ## 动手实验
 
-:::{admonition} 实验：base 到 dev/prod 两级 overlay
-:class: example
+### 实验：base 到 dev/prod 两级 overlay
 
 **目标**：一份 base 支撑 dev 与 prod，prod 额外叠加生成器、探针、TLS 卷与 Service 端口。
 
 **前置**：Kubernetes v1.31；`ikubernetes/demoapp` 镜像可拉取；本机有 `openssl`。
-:::
 
 ### 步骤 1 · 建 base 并渲染
 
@@ -138,9 +132,7 @@ kubectl apply -k demoapp/prod                     # 提交
 
 ### 步骤 2 · dev overlay：只改副本与镜像
 
-```{code-block} yaml
-:caption: dev/kustomization.yaml
-
+```yaml [dev/kustomization.yaml]
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: [../base]
@@ -164,9 +156,7 @@ kubectl -n dev get deploy demoapp -o jsonpath='{.spec.replicas}{"\n"}{..image}{"
 
 先备证书：`openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=demoapp" -keyout prod/secrets/tls.key -out prod/secrets/tls.crt`。
 
-```{code-block} yaml
-:caption: prod/kustomization.yaml
-
+```yaml [prod/kustomization.yaml]
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: [../base, namespace.yaml]

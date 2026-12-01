@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "50 分钟"
+prereq: "HPA、requests/limits、调度基础"
+---
+
 # 自动伸缩与批处理调度：HPA、KEDA、Karpenter 与 Volcano
 
 > 扩容不触发，通常不是 HPA 坏了，而是指标链路、资源请求、节点容量或调度约束其中一环断了。自动伸缩要按「Pod 数 → Pod 资源 → 节点数」三层拆开看，批处理则要把队列与调度器一起考虑。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 50 分钟
-:前置: HPA、requests/limits、调度基础
 
 ## 三层伸缩
 
@@ -21,9 +23,7 @@
 
 ## HPA 与 VPA
 
-```{code-block} yaml
-:caption: hpa-demoapp.yaml
-
+```yaml [hpa-demoapp.yaml]
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -49,9 +49,7 @@ spec:
 
 VPA 适合「副本数不宜频繁变化、单 Pod 资源需要调整」的服务；它需要重建 Pod 才能应用新 requests，不能和 HPA 同时基于 CPU 工作。
 
-```{code-block} yaml
-:caption: vpa-demoapp.yaml
-
+```yaml [vpa-demoapp.yaml]
 apiVersion: autoscaling.k8s.io/v1
 kind: VerticalPodAutoscaler
 metadata:
@@ -71,9 +69,7 @@ spec:
 
 KEDA 在 HPA 前面加一层事件感知，支持 Kafka 积压、RabbitMQ 队列、Prometheus 查询、Cron 等触发器。
 
-```{code-block} yaml
-:caption: keda-scaledobject.yaml
-
+```yaml [keda-scaledobject.yaml]
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:

@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "55 分钟"
+prereq: "RBAC、Pod Security、镜像基础"
+---
+
 # 策略、密钥与供应链安全
 
 > Kubernetes 的安全不是「装一个安全组件」，而是一条从镜像构建到准入的链路：镜像是否可信、密钥是否泄漏、Pod 是否越权、运行时是否被攻破。这一章把策略即代码、密钥管理、供应链与运行时安全放在同一条链路上。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 55 分钟
-:前置: RBAC、Pod Security、镜像基础
 
 ## 策略即代码
 
@@ -18,9 +20,7 @@
 
 先启用 PSA 的 `baseline`/`restricted`，再用 Kyverno/Gatekeeper 补组织策略。策略要进 Git、要测试、要有豁免流程；否则会被“临时放行”绕过。
 
-```{code-block} yaml
-:caption: kyverno-disallow-latest.yaml
-
+```yaml [kyverno-disallow-latest.yaml]
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
@@ -58,9 +58,7 @@ kubectl run bad --image=nginx:latest
 | Vault + CSI/Agent | Vault | 强审计、动态凭证 |
 | SOPS | Git 中的加密文件 | 轻量、与 Helm/Kustomize 集成 |
 
-```{code-block} yaml
-:caption: external-secret.yaml
-
+```yaml [external-secret.yaml]
 apiVersion: external-secrets.io/v1beta1
 kind: SecretStore
 metadata:

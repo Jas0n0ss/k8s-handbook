@@ -16,3 +16,9 @@ __pycache__/
 .gh-cache/
 
 book-repo/
+
+# VitePress
+node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+docs/changelog.md

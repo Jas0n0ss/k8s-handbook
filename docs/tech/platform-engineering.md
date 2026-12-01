@@ -1,14 +1,15 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "80 分钟"
+prereq: "CRD 与 Operator、Karmada、RBAC"
+---
+
 # 平台工程与多集群：Crossplane、Backstage 与 vCluster
 
 > 平台工程不是「给 Kubernetes 套一个 UI」。它的目标是把组织里重复了上百次的部署、申请、排障动作用少数几条铺好的路收敛起来，让应用团队自助完成，平台团队只在路径之外介入。本章按「基础设施编排 → 开发者入口 → 多租户 → 多集群与边缘 → 成本」这条链路，把 Crossplane、Backstage、vCluster 这些项目放回它们各自该在的位置。
 
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 80 分钟
-:前置: CRD 与 Operator、Karmada、RBAC
-
-```{rubric} 你将学到
-```
+## 你将学到
 
 - 平台工程的边界：Golden Path 该覆盖什么、哪些问题不该由平台解决
 - Crossplane、Cluster API、Terraform / OpenTofu、Pulumi 在编排链路里的分工
@@ -30,7 +31,7 @@ Golden Path 是「铺好的路」，不是「唯一的路」。把路修得足�
 | 平台团队 | 抽象 API、模板、门禁、成本模型 | XRD / Composition、Backstage 模板、策略 |
 | 应用团队 | 业务镜像、副本与资源声明、SLO | 一份 Claim 或 Application 清单 |
 
-:::{warning} 三个常见的反模式
+::: warning 三个常见的反模式
 
 1. **门户只做 YAML 表单**：把 `kubectl apply` 换成网页提交，抽象没变，平台团队反而多维护一个前端。
 2. **平台团队变成工单队列**：所有变更都要平台审批，自助率接近零，Golden Path 名存实亡。
@@ -56,9 +57,7 @@ Golden Path 是「铺好的路」，不是「唯一的路」。把路修得足�
 
 **Crossplane** 把云资源变成 CRD，用 Kubernetes 的 RBAC、审计、GitOps 与调和循环管理它们。平台团队写 `CompositeResourceDefinition`（XRD）定义 API，写 `Composition` 声明这个 API 由哪些托管资源组成，应用团队只提交一个命名空间级的 Claim：
 
-```{code-block} yaml
-:caption: xrd-database.yaml
-
+```yaml [xrd-database.yaml]
 apiVersion: apiextensions.crossplane.io/v1
 kind: CompositeResourceDefinition
 metadata: {name: xdatabases.platform.example.com}
@@ -85,9 +84,7 @@ spec:
                   required: [size, region]
 ```
 
-```{code-block} yaml
-:caption: claim-orders-db.yaml
-
+```yaml [claim-orders-db.yaml]
 apiVersion: platform.example.com/v1alpha1
 kind: Database
 metadata: {name: orders-db, namespace: team-a}
@@ -118,7 +115,7 @@ Composition 把 `Database` 映射成一组托管资源（`RDSInstance`、`DBSubn
 | KubeVela | 应用交付（OAM） | 是，改用 Application | 多集群交付、需要灰度与工作流 |
 | Radius | 应用 + 依赖关系 | 是，改用 Radius 资源 | 跨 K8s 与托管运行时的团队 |
 
-:::{note} 门户不等于平台
+::: tip 门户不等于平台
 
 没有 Golden Path、没有配额与门禁、没有成本数据的门户，只是更漂亮的 `kubectl`。先有 API 与策略，再有界面；顺序反了，门户会变成第二个工单系统。
 
@@ -140,7 +137,7 @@ Composition 把 `Database` 映射成一组托管资源（`RDSInstance`、`DBSubn
 
 **vCluster** 在宿主集群的一个 namespace 里跑一套独立的控制面（apiserver + kine/etcd），租户拿到的是自己的 kubeconfig。Pod、Service、PVC 由 syncer 同步到宿主 namespace，CRD、webhook、RBAC、版本则完全留在虚拟侧——这意味着租户可以自行安装 Operator、升级 Kubernetes 小版本，而不会污染邻居。代价是每套控制面的资源开销、syncer 的额外延迟，以及调试时要同时看两个集群。
 
-:::{warning} vCluster 不是安全边界
+::: warning vCluster 不是安全边界
 
 虚拟集群隔离的是 API 对象，不是内核。Pod 仍跑在宿主节点上，共享内核、容器运行时与网络插件。生产上必须叠加 NetworkPolicy、Pod Security Admission、租户专属节点池（配合污点与亲和），并对 `hostPath`、特权容器做准入限制。
 
@@ -174,7 +171,7 @@ Composition 把 `Database` 映射成一组托管资源（`RDSInstance`、`DBSubn
 - **GPU 不可压缩**：一张卡只能给一个 Pod，空闲也是全价。GPU 成本必须按整卡归属，再单独统计利用率。
 - **只看账单不看闭环**：可见性 → 配额 → rightsizing（VPA 建议、Karpenter 选型）→ 竞价实例，四步缺一不可。只压 requests 会换来 OOM 与驱逐，成本转移到稳定性上。
 
-:::{note} 单位成本比总成本有用
+::: tip 单位成本比总成本有用
 
 总账单受业务增长影响，无法评价平台好坏。用「每千次请求成本」「每租户成本」「每训练任务 GPU·小时」这类单位成本，才能判断优化是否真的生效。
 
@@ -182,13 +179,11 @@ Composition 把 `Database` 映射成一组托管资源（`RDSInstance`、`DBSubn
 
 ## 动手实验：vCluster 最小实验
 
-:::{admonition} 实验：在共享集群里开一个虚拟集群，验证隔离边界
-:class: example
+### 实验：在共享集群里开一个虚拟集群，验证隔离边界
 
 **目标**：创建一个 vCluster，确认 CRD、RBAC、命名空间在虚拟侧独立，工作负载被同步到宿主 namespace，最后验证 sleep 与清理。
 
 **前置**：一个可用的宿主集群（3 节点以上）、`kubectl`、`helm`、`vcluster` CLI；宿主有默认 StorageClass。
-:::
 
 ### 步骤 1 · 创建虚拟集群
 

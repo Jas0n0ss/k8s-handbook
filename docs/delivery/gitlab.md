@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "工作负载、Service 与 Ingress、存储与持久化"
+---
+
 # GitLab 平台部署
 
 > GitLab 不只是一个 Git 仓库，它把代码托管、合并请求、CI 流水线和制品仓库塞进了一套应用。本章用仓库里的清单把它跑起来，重点讲清「哪些数据必须持久化」，以及从实验形态走到生产形态还差什么。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 60 分钟
-:前置: 工作负载、Service 与 Ingress、存储与持久化
 
 ## 你将学到
 
@@ -59,7 +61,7 @@ gitlab 容器完全靠环境变量配置，关键几组：
 - `GITLAB_BACKUP_SCHEDULE=daily`、`GITLAB_BACKUP_TIME=01:00`：内置备份计划。
 - `SMTP_*`：仓库里 `SMTP_ENABLED=false`，邮件默认发不出去。
 
-:::{warning} Secret 里的值不是占位符
+::: warning Secret 里的值不是占位符
 
 `deploy/secret.yaml` 里的 base64 解码后是 `gitlab` / `magedu.com` / `gitlab_production`。这些是公开在仓库里的弱口令，实验可以照用，任何能被外网访问的环境都必须换掉；生产环境用 SealedSecret 或外部密钥管理，不要把明文或 base64 提交回 Git。
 :::
@@ -87,8 +89,7 @@ Service 是 `type: LoadBalancer`，没有 MetalLB 时 `EXTERNAL-IP` 永远是 `<
 
 ## 动手实验
 
-:::{admonition} 实验：从零跑起 GitLab，再从临时存储切到持久化
-:class: example
+### 实验：从零跑起 GitLab，再从临时存储切到持久化
 
 **目标**：完成一次「能登录、能推代码、重启不丢数据」的部署，并理解两次部署之间丢了什么。
 
@@ -121,9 +122,7 @@ kubectl get pods -n gitlab -w
 
 仓库的清单没有设置 `GITLAB_ROOT_PASSWORD`。用一份 strategic merge patch 补上，同时把错误的 `GITLAB_HOST` 改对：
 
-```{code-block} yaml
-:caption: gitlab-env-patch.yaml
-
+```yaml [gitlab-env-patch.yaml]
 spec:
   template:
     spec:
@@ -200,7 +199,6 @@ kubectl cp gitlab/gitlab-6b7c9f7d4b-2xk9p:/home/git/data/backups/1704067200_2024
 ```
 
 开 SMTP 只需把 `SMTP_ENABLED` 改成 `"true"`，并补齐 `SMTP_USER`、`SMTP_PASS`；仓库已在 Secret 里留了 `smtp_user` / `smtp_pass` 两个 key，改完滚动更新即可。
-:::
 
 ### 验证清单
 
@@ -221,7 +219,7 @@ kubectl cp gitlab/gitlab-6b7c9f7d4b-2xk9p:/home/git/data/backups/1704067200_2024
 | 克隆地址是 `git.default.svc.cluster.local` | `GITLAB_HOST` 沿用了示例的 namespace | 改为实际域名或 `gitlab.<ns>.svc.cluster.local` |
 | SSH 克隆 22 端口被拒 | 节点 22 被 sshd 占用；Service 未暴露 22 | 用 HTTP 克隆，或换 `GITLAB_SSH_PORT` 并映射 NodePort |
 
-:::{note} 关于旧 API
+::: tip 关于旧 API
 
 仓库里的 Ingress 已经是 `networking.k8s.io/v1`，`pathType` 也写了 `Prefix`，在 v1.31 上可直接用。若你从更早的资料里抄到 `extensions/v1beta1` 的 Ingress，需要改三处：`apiVersion` 换成 `networking.k8s.io/v1`、`serviceName/servicePort` 换成 `backend.service.name/number`、补 `pathType`。同理，`Service` 的 `type: LoadBalancer` 在裸机上要依赖 MetalLB，否则只会得到 `<pending>`。
 :::

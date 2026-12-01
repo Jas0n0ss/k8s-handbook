@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "实战"
+duration: "90 分钟"
+prereq: "StatefulSet、Ingress、存储、可观测性"
+---
+
 # 微服务商城实战
 
 > 单体应用出错，看一个日志文件就够；微服务出错，你面对的是注册中心、配置中心、消息队列、缓存、搜索、对象存储和一条跨十个服务的调用链。本章按依赖顺序把这些组件装起来，再用 SkyWalking 把一次请求还原出来。
-
-:层级: L4 · 实战
-:难度: 实战
-:预计: 90 分钟
-:前置: StatefulSet、Ingress、存储、可观测性
 
 ## 你将学到
 
@@ -49,7 +51,7 @@
 
 跨命名空间访问有两种写法，仓库里都出现过：`nacos.nacos.svc:8848`（省略 `cluster.local`，合法）和 `mysql-0.mysql`（只在同命名空间成立，跨命名空间要写全 `mysql-0.mysql.nacos.svc.cluster.local`）。
 
-:::{warning} 同一个案例里混用了两套 Ingress
+::: warning 同一个案例里混用了两套 Ingress
 
 `01-Nacos/06-nacos-ingress.yaml` 同时写了 Cilium 注解和 `ingressClassName: nginx`；`06-MinIO/04-ingress-minio.yaml` 用 `cilium`；`07-Skywalking` 又回到 nginx。部署前用 `kubectl get ingressclass` 核对，把注解和 class 统一，否则会出现「Ingress 创建成功但不通」。
 :::
@@ -66,8 +68,7 @@
 
 ## 动手实验
 
-:::{admonition} 实验：按顺序部署基础服务，再让 mall 跑起来
-:class: example
+### 实验：按顺序部署基础服务，再让 mall 跑起来
 
 **目标**：每个服务都有可用的 Endpoint，SkyWalking 能看到调用链，商家端能通过 Ingress 打开。
 
@@ -170,7 +171,6 @@ kubectl apply -f infra-services-with-prometheus/07-Skywalking/ -n tracing
 kubectl get endpoints skywalking-oap skywalking-ui -n tracing
 ```
 
-
 **步骤 7 · 部署 mall 应用**
 
 ```bash
@@ -183,9 +183,7 @@ kubectl get pods -n mall
 
 这批清单的 Ingress 写的是 `ingressClassName: cilium`，而本环境只有 nginx。用一份补丁文件批量改：
 
-```{code-block} yaml
-:caption: ingress-class-patch.yaml
-
+```yaml [ingress-class-patch.yaml]
 spec:
   ingressClassName: nginx
 ```
@@ -206,7 +204,6 @@ Service 的 `EXTERNAL-IP` 为 `<none>` 不影响访问：Cilium 会用自管的 
 **步骤 9 · 在 SkyWalking UI 里看链路**
 
 访问 `http://skywalking.magedu.com`，服务列表里应出现 `mall-gateway`、`mall-auth`。点一次商家端登录再看拓扑与 Trace；没数据先查 OAP Endpoint、`SW_AGENT_COLLECTOR_BACKEND_SERVICES` 和 ES 里的 `sw_*` 索引。
-:::
 
 ### 验证清单
 
@@ -224,7 +221,7 @@ Service 的 `EXTERNAL-IP` 为 `<none>` 不影响访问：Cilium 会用自管的 
 | SkyWalking 无数据 | Agent 未注入；OAP 地址错；ES 磁盘满 | 查启动日志里的 `SkyWalking agent started` |
 | OAP readiness 一直失败 | Elasticsearch 未就绪或索引创建失败 | 先 `curl es-cluster-0.elasticsearch.elastic.svc:9200` |
 
-:::{note} 旧 API 检查
+::: tip 旧 API 检查
 
 本目录的 `apiVersion` 基本都能在 v1.31 直接用：StatefulSet `apps/v1`、Ingress `networking.k8s.io/v1`、RBAC `rbac.authorization.k8s.io/v1`。若你从旧教程抄到 `extensions/v1beta1` 的 Ingress 或 `apps/v1beta1` 的 StatefulSet，API Server 会直接拒绝；`batch/v1beta1` 的 CronJob 也已移除，应改为 `batch/v1`。
 :::

@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "45 分钟"
+prereq: "CI/CD、镜像仓库、Kubernetes 准入"
+---
+
 # 供应链安全：SBOM、签名与准入
 
 > 供应链安全要回答三个问题：这个镜像从哪来、里面有什么、能不能证明它没被篡改。答案分别是 **provenance（来源）**、**SBOM（物料清单）** 和 **签名（Sigstore/Cosign）**，最后由准入控制器验证。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 45 分钟
-:前置: CI/CD、镜像仓库、Kubernetes 准入
 
 ## 一条可验证的链路
 
@@ -46,9 +48,7 @@ cosign verify --key cosign.pub ghcr.io/example/demoapp@sha256:<digest>
 
 ## 准入校验
 
-```{code-block} yaml
-:caption: kyverno-verify-image.yaml
-
+```yaml [kyverno-verify-image.yaml]
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:

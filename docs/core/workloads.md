@@ -1,11 +1,13 @@
+---
+level: "L2 · 核心"
+difficulty: "基础到进阶"
+duration: "55 分钟"
+prereq: "Pod 与容器"
+---
+
 # 工作负载
 
 > Pod 是最小单元，但你不应该直接管理 Pod。工作负载控制器负责副本数、发布策略、稳定身份和任务生命周期——选错控制器，后面的存储、网络、升级都会别扭。
-
-:层级: L2 · 核心
-:难度: 基础到进阶
-:预计: 55 分钟
-:前置: Pod 与容器
 
 ## 你将学到
 
@@ -35,9 +37,7 @@
 
 Deployment 管理 ReplicaSet，ReplicaSet 管理 Pod。这种三层结构让「滚动发布」和「回滚」成为可能。
 
-```{code-block} yaml
-:caption: deployment-demo.yaml
-
+```yaml [deployment-demo.yaml]
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -100,7 +100,7 @@ kubectl rollout status deploy/deployment-demo
 kubectl rollout undo deploy/deployment-demo
 ```
 
-:::{tip} 发布失败自动停住
+::: tip 发布失败自动停住
 
 `progressDeadlineSeconds` 控制「多久没有进展就标记失败」。配合 `kubectl rollout status --timeout=120s`，可以让 CI 在发布卡住时及时失败，而不是一直等。
 :::
@@ -125,9 +125,7 @@ kubectl logs <新 Pod>
 
 Deployment 管理 ReplicaSet，ReplicaSet 管理 Pod。日常不需要直接操作 ReplicaSet，但理解它可以解释两件事：为什么改镜像会出现新的 ReplicaSet，以及如何用两个 ReplicaSet 做蓝绿发布。
 
-```{code-block} yaml
-:caption: replicaset-blue-green.yaml
-
+```yaml [replicaset-blue-green.yaml]
 apiVersion: apps/v1
 kind: ReplicaSet
 metadata:
@@ -191,7 +189,7 @@ kubectl patch svc demoapp-svc -p '{"spec":{"selector":{"app":"demoapp","track":"
 - 观察错误率与延迟，再决定保留或回滚；
 - 回滚只需把 selector 切回 `track: stable`。
 
-:::{note} ReplicaSet 的 selector 不可变
+::: tip ReplicaSet 的 selector 不可变
 `spec.selector` 创建后不可修改；标签不匹配时，ReplicaSet 可能“收养”已有 Pod。直接使用 ReplicaSet 时务必确保 selector 足够精确，生产环境优先用 Deployment。
 :::
 
@@ -205,9 +203,7 @@ StatefulSet 为每个副本提供：
 - **稳定存储**：`volumeClaimTemplates` 为每个序号创建独立 PVC；
 - **有序生命周期**：默认按 0 → N-1 创建，按 N-1 → 0 删除。
 
-```{code-block} yaml
-:caption: statefulset-demo.yaml
-
+```yaml [statefulset-demo.yaml]
 apiVersion: v1
 kind: Service
 metadata:
@@ -278,7 +274,7 @@ kubectl run -it --rm dns-test --image=busybox:1.36 --restart=Never -- \
 
 预期解析到 `sts-demo-0` 的 Pod IP。删除 `sts-demo-0` 后重建，名字和 PVC 都不变。
 
-:::{warning} Headless Service 不是可选的
+::: warning Headless Service 不是可选的
 
 `serviceName` 必须指向一个 `clusterIP: None` 的 Service。没有它，StatefulSet 的稳定 DNS 不成立，Pod 之间无法通过序号互相发现。
 :::
@@ -297,9 +293,7 @@ StatefulSet 默认从最后一个序号开始缩容，并保留 PVC（`persisten
 
 DaemonSet 保证每个（符合条件的）节点运行一个 Pod。典型用途：日志采集、监控代理、CNI、kube-proxy。
 
-```{code-block} yaml
-:caption: daemonset-demo.yaml
-
+```yaml [daemonset-demo.yaml]
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -345,9 +339,7 @@ kubectl get pod -l app=node-agent -o wide
 
 Job 保证指定数量的 Pod 成功完成。
 
-```{code-block} yaml
-:caption: job-demo.yaml
-
+```yaml [job-demo.yaml]
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -377,9 +369,7 @@ spec:
 
 ### CronJob
 
-```{code-block} yaml
-:caption: cronjob-demo.yaml
-
+```yaml [cronjob-demo.yaml]
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -404,7 +394,7 @@ spec:
               command: ["sh", "-c", "date; echo hello from cronjob"]
 ```
 
-:::{warning} 仓库中的旧 API
+::: warning 仓库中的旧 API
 
 原仓库的 `examples/jobs_and_cronjobs/cronjob-demo.yaml` 使用 `batch/v1beta1`，该版本在 Kubernetes 1.25 已移除。请改用 `batch/v1`，字段结构基本一致。
 :::
@@ -421,9 +411,7 @@ spec:
 
 PDB 限制「自愿中断」时同时不可用的 Pod 数，例如节点维护、`kubectl drain`：
 
-```{code-block} yaml
-:caption: pdb.yaml
-
+```yaml [pdb.yaml]
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -439,9 +427,7 @@ spec:
 
 ### HorizontalPodAutoscaler
 
-```{code-block} yaml
-:caption: hpa.yaml
-
+```yaml [hpa.yaml]
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

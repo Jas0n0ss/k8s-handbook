@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "55 分钟"
+prereq: "Pod 与 Service、HPA 基础"
+---
+
 # Prometheus 监控体系
 
 > Prometheus 不只是一个抓指标的进程，而是一套从服务发现、抓取、存储、告警到自定义指标的完整体系。本章从拉取模型讲起，用 kube-prometheus-stack 把 Operator 的 CRD 跑通，再让 HPA 真正读到业务指标。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 55 分钟
-:前置: Pod 与 Service、HPA 基础
 
 ## 你将学到
 
@@ -71,16 +73,13 @@ PrometheusRule 里的 `alert` 规则在 `expr` 为真并持续 `for` 指定时�
 
 ## 动手实验
 
-:::{admonition} 实验：安装 kube-prometheus-stack 并接入 demoapp
-:class: example
+### 实验：安装 kube-prometheus-stack 并接入 demoapp
 
 **目标**：用 Helm 安装 Operator 体系，创建 ServiceMonitor 抓取 demoapp，验证 custom metrics API，安装 adapter 并创建一个 Probe。
 
 **步骤 1 · 安装 kube-prometheus-stack**
 
-```{code-block} yaml
-:caption: kube-prometheus-values.yaml
-
+```yaml [kube-prometheus-values.yaml]
 grafana:
   adminPassword: admin
 prometheus:
@@ -109,9 +108,7 @@ kubectl expose deployment demoapp --port=80 --target-port=80
 kubectl label service demoapp app=demoapp
 ```
 
-```{code-block} yaml
-:caption: demoapp-servicemonitor.yaml
-
+```yaml [demoapp-servicemonitor.yaml]
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -138,9 +135,7 @@ curl -s 'http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22demoapp%22%7D' \
 
 **步骤 3 · 安装并验证 prometheus-adapter**
 
-```{code-block} yaml
-:caption: prometheus-adapter-values.yaml
-
+```yaml [prometheus-adapter-values.yaml]
 prometheus:
   url: http://prometheus-kube-prometheus-prometheus.monitoring.svc
   port: 9090
@@ -179,9 +174,7 @@ helm install blackbox prometheus-community/prometheus-blackbox-exporter \
   -n monitoring --set fullnameOverride=blackbox-exporter
 ```
 
-```{code-block} yaml
-:caption: demoapp-probe.yaml
-
+```yaml [demoapp-probe.yaml]
 apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:
@@ -208,7 +201,6 @@ curl -s 'http://127.0.0.1:9090/api/v1/query?query=probe_success%7Bjob%3D%22demoa
 ```
 
 预期输出 `1`。把 `targets` 改成一个不存在的域名，再查询会得到 `0`，这就是黑盒探测的价值：从集群外部视角验证“服务是否真的可访问”。Grafana 可用 `kubectl -n monitoring port-forward svc/prometheus-grafana 3000:80` 打开，`admin/admin`；告警规则用 PrometheusRule 声明，默认 Alertmanager 是 null 接收器，需要另配路由。
-:::
 
 ### 验证清单
 

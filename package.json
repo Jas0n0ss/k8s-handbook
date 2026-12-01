@@ -1,0 +1,15 @@
+{
+  "name": "k8s-handbook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "changelog": "node scripts/gen-changelog.mjs",
+    "dev": "npm run changelog && vitepress dev docs",
+    "build": "npm run changelog && vitepress build docs",
+    "preview": "vitepress preview docs"
+  },
+  "devDependencies": {
+    "mermaid": "^12.4.1",
+    "vitepress": "^1.6.4"
+  }
+}

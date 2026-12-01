@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "90 分钟"
+prereq: "核心对象、RBAC、集群部署"
+---
+
 # Kubernetes 系统扩展：CRD、聚合 API 与 Operator
 
 > Kubernetes 的内置资源覆盖不了所有领域。CRD 让你声明新的资源类型，聚合 API 让独立的 API Server 接入同一套发现与鉴权，Operator 则把运维知识写成控制器。本章沿着这三条路径扩展控制平面，并补上多 control-plane 的高可用基础。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 90 分钟
-:前置: 核心对象、RBAC、集群部署
 
 ## 你将学到
 
@@ -58,16 +60,13 @@ stacked etcd 与 control-plane 同机部署，3 个节点容忍 1 个故障，5 
 
 ## 动手实验
 
-:::{admonition} 实验一：定义 User CRD、状态子资源与打印列
-:class: example
+### 实验一：定义 User CRD、状态子资源与打印列
 
 **目标**：注册 `users.auth.ilinux.io`，创建自定义资源，用 schema 拒绝非法输入，并通过 status 子资源更新状态。
 
 **步骤 1 · 创建 CRD**
 
-```{code-block} yaml
-:caption: crd-user.yaml
-
+```yaml [crd-user.yaml]
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
@@ -118,9 +117,7 @@ kubectl wait --for=condition=Established crd/users.auth.ilinux.io --timeout=60s
 
 **步骤 2 · 创建自定义资源**
 
-```{code-block} yaml
-:caption: user-admin.yaml
-
+```yaml [user-admin.yaml]
 apiVersion: auth.ilinux.io/v1alpha1
 kind: User
 metadata:
@@ -149,10 +146,8 @@ kubectl get u admin
 ```
 
 直接改 spec 不会影响 status，反之亦然；控制器应使用 `/status` 端点，否则并发更新会互相覆盖。
-:::
 
-:::{admonition} 实验二：用 APIService 接入示例 apiserver
-:class: example
+### 实验二：用 APIService 接入示例 apiserver
 
 **目标**：部署原书的 sample-apiserver，把 `wardle.example.com/v1alpha1` 注册进集群，并通过聚合层访问 `Flunder` 资源。
 
@@ -170,9 +165,7 @@ kubectl get flunders
 
 **步骤 2 · 检查 APIService**
 
-```{code-block} yaml
-:caption: apiservice-wardle.yaml
-
+```yaml [apiservice-wardle.yaml]
 apiVersion: apiregistration.k8s.io/v1
 kind: APIService
 metadata:
@@ -190,7 +183,6 @@ spec:
 ```
 
 `Available` 应为 True，`kubectl get flunders` 应返回示例 server 里的数据。若显示 `ServiceUnavailable`，先看 `kubectl -n wardle logs deploy/wardle-server` 和 Endpoints；若返回 401/403，回到步骤 1 检查两个委托绑定。`insecureSkipTLSVerify` 只用于实验，生产应准备 CA 并写 `caBundle`。
-:::
 
 ### 验证清单
 

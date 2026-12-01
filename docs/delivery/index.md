@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "实战"
+duration: "60 分钟"
+prereq: "核心对象、平台能力"
+---
+
 # 应用交付与实战
 
 > 会部署一个 Pod，和能交付一套系统，是两件事。这一部分把 Helm、CI/CD、Ingress、存储、可观测性串成一条完整链路，再用三个真实案例检验你是否能把它们组合起来。
-
-:层级: L4 · 实战
-:难度: 实战
-:预计: 60 分钟
-:前置: 核心对象、平台能力
 
 ## 你将学到
 
@@ -69,7 +71,7 @@ Nacos、Redis、RabbitMQ、MongoDB、MinIO、ElasticStack、SkyWalking 依次上
 | Kuboard | 可视化排错、RBAC 展示 | 代替 `kubectl` 做精确操作 |
 | Argo CD（未展开） | Git 作为唯一事实源的持续部署 | 手工 hotfix 的替代品 |
 
-:::{tip} 先手工，再自动化
+::: tip 先手工，再自动化
 
 在写 Pipeline 之前，先把整条链路手工跑通：`docker build` → `docker push` → `helm upgrade --install` → `kubectl rollout status`。流水线只是把这些命令固化，手工都没跑通就自动化，只会把错误藏得更深。
 :::

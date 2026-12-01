@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "基础到进阶"
+duration: "45 分钟"
+prereq: "Linux、容器基础、kubeadm 集群"
+---
+
 # 发行版、CRI 与本地集群
 
 > 同样是 Kubernetes，kubeadm、k3s、EKS 的运维方式完全不同；同样是容器，containerd、gVisor、Kata 的隔离边界也完全不同。这一章把「集群从哪来、容器怎么跑、本地怎么练」放在一张图里，帮你在选型时不混淆层次。
-
-:层级: L3 · 平台
-:难度: 基础到进阶
-:预计: 45 分钟
-:前置: Linux、容器基础、kubeadm 集群
 
 ## 发行版与托管服务
 
@@ -47,9 +49,7 @@ kubectl get nodes -o wide
 
 用 **RuntimeClass** 把运行时暴露给 Pod：
 
-```{code-block} yaml
-:caption: runtimeclass-gvisor.yaml
-
+```yaml [runtimeclass-gvisor.yaml]
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:

@@ -1,11 +1,13 @@
+---
+level: "L2 · 核心"
+difficulty: "进阶"
+duration: "70 分钟"
+prereq: "工作负载、存储与持久化、Service 与 DNS"
+---
+
 # StatefulSet 与有状态集群
 
 > Deployment 把 Pod 当作可替换的零件，StatefulSet 则承认「每个副本都不一样」：名字、DNS、存储卷都必须跟着序号走。这一章用 etcd 三副本集群，把稳定身份、有序启停、PVC 模板和 partition 灰度一次讲透。
-
-:层级: L2 · 核心
-:难度: 进阶
-:预计: 70 分钟
-:前置: 工作负载、存储与持久化、Service 与 DNS
 
 ## 你将学到
 
@@ -27,9 +29,7 @@
 
 ## 最小骨架
 
-```{code-block} yaml
-:caption: statefulset-demo.yaml
-
+```yaml [statefulset-demo.yaml]
 apiVersion: v1
 kind: Service
 metadata:
@@ -78,7 +78,7 @@ kubectl run dns-test --rm -it --restart=Never --image=busybox:1.36 -- \
   nslookup sts-demo-0.demoapp-sts
 ```
 
-:::{warning} 引导阶段要发布未就绪地址
+::: warning 引导阶段要发布未就绪地址
 
 默认只有 Ready 的 Pod 才进入 Endpoints，而 etcd 引导时所有成员都还没 Ready。给 Headless Service 加 `publishNotReadyAddresses: true`，peer 之间才能先解析到彼此，再组成集群。
 :::
@@ -109,9 +109,7 @@ kubectl patch sts etcd -p '{"spec":{"updateStrategy":{"rollingUpdate":{"partitio
 
 etcd 依赖多数派（quorum）工作：3 个成员可容忍 1 个故障，5 个成员可容忍 2 个。
 
-```{code-block} yaml
-:caption: etcd.yaml
-
+```yaml [etcd.yaml]
 apiVersion: v1
 kind: Service
 metadata:
@@ -186,7 +184,7 @@ kubectl get pod -l app=etcd -w
 
 `etcd-1` 会以同名重建并挂回 `data-etcd-1`，自动重新加入集群。
 
-:::{warning} 扩缩容不等于成员变更
+::: warning 扩缩容不等于成员变更
 
 StatefulSet 的 `replicas` 只控制 Pod 数量。对 etcd 这类自带成员管理的系统，扩容必须先 `etcdctl member add etcd-3 --peer-urls=http://etcd-3.etcd-headless:2380`，再 `kubectl scale`；缩容要先 `member remove` 再减副本。直接改副本数会让成员列表与 Pod 列表不一致。
 :::

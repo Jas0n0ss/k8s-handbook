@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "入门到进阶"
+duration: "50 分钟"
+prereq: "Deployment、Service、Ingress"
+---
+
 # Helm 与包管理
 
 > 装了十几个组件之后，`kubectl apply -f` 的清单会变成一堆没人敢改的 YAML：镜像 tag 散落在十几处，回滚靠翻 Git 历史，环境差异靠复制目录。Helm 把「一组资源」打包成带版本、带默认值、可参数化的 Chart，再用 Release 记录每一次变更。
-
-:层级: L4 · 实战
-:难度: 入门到进阶
-:预计: 50 分钟
-:前置: Deployment、Service、Ingress
 
 ## 你将学到
 
@@ -31,9 +33,7 @@ Kubernetes 的声明式 API 解决了「描述期望状态」，但没解决「�
 
 ### Chart 目录结构
 
-```{code-block} text
-:caption: demo/
-
+```text [demo/]
 demo/
 ├── Chart.yaml         # 名称、version、appVersion、依赖声明
 ├── values.yaml        # 默认值
@@ -48,9 +48,7 @@ demo/
 
 `templates/` 里是 Go template，渲染时能拿到四个内置对象：`.Values`（合并后的配置）、`.Release`（`Name`、`Namespace`、`Revision`、`IsInstall`、`IsUpgrade`）、`.Chart`（`Chart.yaml` 的内容）、`.Capabilities`（`KubeVersion`、`APIVersions`，用于按集群版本分支）。
 
-```{code-block} yaml
-:caption: demo/templates/deployment.yaml
-
+```yaml [demo/templates/deployment.yaml]
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -91,9 +89,7 @@ helm upgrade app ./demo --set-string image.tag="1.10"         # 否则 1.10 会�
 
 ### 依赖、打包与私有仓库
 
-```{code-block} yaml
-:caption: demo/Chart.yaml
-
+```yaml [demo/Chart.yaml]
 apiVersion: v2
 name: demo
 version: 0.1.0
@@ -115,13 +111,11 @@ dependencies:
 
 ## 动手实验
 
-:::{admonition} 实验：从 helm create 到私有仓库，再装一个 Harbor
-:class: example
+### 实验：从 helm create 到私有仓库，再装一个 Harbor
 
 **目标**：手写 Chart、改 values、完成 upgrade/rollback、打包成仓库，最后用仓库里的 values 部署 Harbor。
 
 **前置**：Helm 3.x；集群有 `nfs-csi` StorageClass 与 ingress-nginx；可选装 `helm-diff` 插件。
-:::
 
 ### 步骤 1 · 创建并检查 Chart
 
@@ -140,9 +134,7 @@ metadata:
 
 ### 步骤 2 · 用 values 覆盖默认配置
 
-```{code-block} yaml
-:caption: my-values.yaml
-
+```yaml [my-values.yaml]
 replicaCount: 2
 image: {repository: ikubernetes/demoapp, tag: "v1.0"}
 logLevel: debug

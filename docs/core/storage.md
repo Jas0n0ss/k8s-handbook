@@ -1,11 +1,13 @@
+---
+level: "L2 · 核心"
+difficulty: "进阶"
+duration: "55 分钟"
+prereq: "Pod、工作负载"
+---
+
 # 存储与持久化
 
 > Pod 随时会被删除、重建、漂移，容器里的文件也跟着消失。存储卷要解决的就是：哪些数据应该跟着 Pod 走，哪些应该独立于 Pod 存在。
-
-:层级: L2 · 核心
-:难度: 进阶
-:预计: 55 分钟
-:前置: Pod、工作负载
 
 ## 你将学到
 
@@ -38,9 +40,7 @@
 
 Pod 启动时创建，Pod 删除时销毁。适合同一 Pod 内多容器共享文件、临时缓存。
 
-```{code-block} yaml
-:caption: emptydir.yaml
-
+```yaml [emptydir.yaml]
 apiVersion: v1
 kind: Pod
 metadata:
@@ -72,9 +72,7 @@ spec:
 
 把节点上的目录挂进 Pod。适合 DaemonSet 类型的节点代理，不适合业务数据。
 
-```{code-block} yaml
-:caption: hostpath.yaml
-
+```yaml [hostpath.yaml]
 volumes:
   - name: host-data
     hostPath:
@@ -143,9 +141,7 @@ volumeBindingMode: WaitForFirstConsumer
 
 先创建一个 NFS PV：
 
-```{code-block} yaml
-:caption: pv-nfs.yaml
-
+```yaml [pv-nfs.yaml]
 apiVersion: v1
 kind: PersistentVolume
 metadata:
@@ -163,9 +159,7 @@ spec:
 
 创建 PVC 绑定它：
 
-```{code-block} yaml
-:caption: pvc-nfs.yaml
-
+```yaml [pvc-nfs.yaml]
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -194,9 +188,7 @@ volumes:
 
 以 NFS CSI 为例：
 
-```{code-block} yaml
-:caption: storageclass-nfs.yaml
-
+```yaml [storageclass-nfs.yaml]
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
@@ -214,9 +206,7 @@ allowVolumeExpansion: true
 
 创建 PVC 时指定：
 
-```{code-block} yaml
-:caption: pvc-dynamic.yaml
-
+```yaml [pvc-dynamic.yaml]
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -238,7 +228,7 @@ kubectl get pv | grep app-data
 
 预期 PVC `Bound`，并自动出现一个对应的 PV。
 
-:::{tip} 设置默认 StorageClass
+::: tip 设置默认 StorageClass
 
 ```bash
 kubectl patch storageclass nfs-csi -p \
@@ -293,9 +283,7 @@ kubectl get pvc app-data -w
 
 需要 `VolumeSnapshotClass`、`VolumeSnapshot` CRD 与支持快照的 CSI：
 
-```{code-block} yaml
-:caption: snapshot.yaml
-
+```yaml [snapshot.yaml]
 apiVersion: snapshot.storage.k8s.io/v1
 kind: VolumeSnapshot
 metadata:
@@ -325,9 +313,7 @@ kubectl get pvc app-data
 
 3. 创建 Pod 写入数据：
 
-```{code-block} yaml
-:caption: writer.yaml
-
+```yaml [writer.yaml]
 apiVersion: v1
 kind: Pod
 metadata:

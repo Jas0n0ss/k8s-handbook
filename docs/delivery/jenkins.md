@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "Deployment、Service、Ingress、PVC"
+---
+
 # Jenkins 流水线
 
 > Jenkins 的老问题不是「不会写 Pipeline」，而是「构建环境不可复现」：一台机器上装三个 JDK、Maven 版本互冲突、并发一高就互相踩。把它搬到 Kubernetes 上，controller 只负责调度，每个构建都用一个全新的 agent Pod，环境由镜像定义。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 60 分钟
-:前置: Deployment、Service、Ingress、PVC
 
 ## 你将学到
 
@@ -80,13 +82,11 @@ Deployment 的 `JAVA_OPTS` 里那串 `NodeProvisioner` 参数是在调「扩容�
 
 ## 动手实验
 
-:::{admonition} 实验：部署 Jenkins 并跑一个 kubernetes agent 的 maven 构建
-:class: example
+### 实验：部署 Jenkins 并跑一个 kubernetes agent 的 maven 构建
 
 **目标**：用仓库 `deploy/` 部署 Jenkins，取初始密码登录，配置 Kubernetes Cloud，跑通 `kubernetes` agent + `maven` 容器的 Pipeline，最后用 Ingress 访问。
 
 **前置**：集群有 `nfs-csi` StorageClass 与 ingress-nginx；能解析 `jenkins.magedu.com`（或改成本机 hosts）。
-:::
 
 ### 步骤 1 · 应用 deploy/ 清单
 
@@ -139,9 +139,7 @@ Pod Template 里加两个容器：`jnlp` 用 `jenkins/inbound-agent:latest-jdk17
 
 新建 Pipeline 任务，把下面的脚本贴进去：
 
-```{code-block} groovy
-:caption: Jenkinsfile
-
+```groovy [Jenkinsfile]
 pipeline {
   agent { kubernetes { inheritFrom 'maven-3.8' } }
   stages {
@@ -164,9 +162,7 @@ Finished: SUCCESS
 
 ### 步骤 5 · 用 Ingress 访问，并让集群内也能解析
 
-```{code-block} yaml
-:caption: 07-ingress-jenkins.yaml
-
+```yaml [07-ingress-jenkins.yaml]
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata: {name: jenkins, namespace: jenkins}
@@ -192,9 +188,7 @@ HTTP/1.1 200 OK
 
 仓库 README 给的做法是改 CoreDNS 的 `rewrite`，把 `jenkins*.magedu.com` 在集群内直接改写成 Service 的 FQDN：
 
-```{code-block} text
-:caption: Corefile 片段
-
+```text [Corefile 片段]
 # 片段，放进 Corefile 的 .:53 { } 块内，其余指令保持默认
 rewrite stop {
     name regex (jenkins.*)\.magedu\.com  {1}.jenkins.svc.cluster.local

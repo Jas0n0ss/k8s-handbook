@@ -1,14 +1,15 @@
+---
+level: "L4 · 技术栈"
+difficulty: "进阶"
+duration: "70 分钟"
+prereq: "Service 与 DNS、Ingress、NetworkPolicy"
+---
+
 # Service Mesh：Istio、Linkerd 与 Cilium Mesh
 
 > 服务网格解决的不是「请求怎么送到」，而是「送到之后怎么加密、怎么重试、怎么切流、怎么证明它按预期工作」。它把这些事从每个服务的代码里挪到一组可统一配置的代理上，代价是多一层数据面、多一套控制面，以及一套必须自己运维的证书体系。
 
-:层级: L4 · 技术栈
-:难度: 进阶
-:预计: 70 分钟
-:前置: Service 与 DNS、Ingress、NetworkPolicy
-
-```{rubric} 你将学到
-```
+## 你将学到
 
 - 服务网格的五项核心能力，以及它们分别落在 L4 还是 L7
 - sidecar、ambient、eBPF 三种数据面形态的取舍
@@ -62,9 +63,7 @@ Istio 的 istiod 合并了 Pilot（xDS）、Citadel（证书）、Galley（配�
 
 Istio 的身份是 SPIFFE 格式的 `spiffe://cluster.local/ns/<ns>/sa/<sa>`，证书由 istiod 签发、默认 24 小时轮换，sidecar 通过 SDS 取用。默认的 `PERMISSIVE` 模式同时接受明文与 mTLS，方便迁移；要真正强制加密，必须切到 `STRICT`。
 
-```{code-block} yaml
-:caption: peer-authn-strict.yaml
-
+```yaml [peer-authn-strict.yaml]
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:
@@ -93,7 +92,7 @@ spec:
 
 两个对象职责不同：`PeerAuthentication` 只决定「连接是否必须用 mTLS」，`AuthorizationPolicy` 决定「这个身份能调哪些方法、哪些路径」。一旦命名空间里出现 `ALLOW` 策略，未被任何规则匹配的请求就会被拒绝；`DENY` 的优先级高于 `ALLOW`，排查「为什么 403」时先看有没有遗留的 DENY。
 
-:::{warning} mTLS 不等于授权
+::: warning mTLS 不等于授权
 开了 STRICT 只说明链路加密、身份可信，任何持有合法证书的工作负载仍然能调用你的服务。真正的访问控制要落在 `AuthorizationPolicy` 上，并且用「默认拒绝 + 明确放行」的写法，而不是先放行再补规则。
 :::
 
@@ -101,9 +100,7 @@ spec:
 
 灰度靠两层对象：`DestinationRule` 用标签把后端分成 subset，`VirtualService` 决定权重和匹配条件。同一个 Service 下两个版本的 Pod 必须带可区分的标签，否则 subset 选不中。
 
-```{code-block} yaml
-:caption: vs-canary.yaml
-
+```yaml [vs-canary.yaml]
 apiVersion: networking.istio.io/v1
 kind: DestinationRule
 metadata: {name: demoapp, namespace: demo}
@@ -136,9 +133,7 @@ Header 匹配优先于权重，所以测试账号可以稳定命中新版本，�
 
 故障注入是同一套路由规则里的 `fault` 字段，用来在上线前验证超时、降级和告警是否真的生效：
 
-```{code-block} yaml
-:caption: vs-fault.yaml
-
+```yaml [vs-fault.yaml]
 apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata: {name: demoapp-fault, namespace: demo}
@@ -173,13 +168,11 @@ spec:
 
 ## 动手实验
 
-:::{admonition} 实验：Istio 最小闭环（安装 → 注入 → mTLS → 灰度 → 故障注入）
-:class: example
+### 实验：Istio 最小闭环（安装 → 注入 → mTLS → 灰度 → 故障注入）
 
 **目标**：装一个 demo 版 Istio，给命名空间开启注入，用 STRICT 验证 mTLS 真的生效，再做 90/10 灰度与 50% 故障注入。
 
 **前置**：Kubernetes 1.27+、`istioctl` 与集群版本匹配、`curl` 镜像可拉取。
-:::
 
 ### 步骤 1 · 安装控制面
 
@@ -198,9 +191,7 @@ istio-ingressgateway-...  1/1     Running   0          2m
 
 ### 步骤 2 · 部署两个版本并注入 sidecar
 
-```{code-block} yaml
-:caption: demoapp.yaml
-
+```yaml [demoapp.yaml]
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: demoapp-v1, namespace: demo, labels: {app: demoapp, version: v1}}
@@ -300,8 +291,7 @@ kubectl delete -f vs-fault.yaml
    5 503
 ```
 
-```{rubric} 验证清单
-```
+## 验证清单
 
 - [ ] `kubectl -n demo get pod` 全部 `2/2`，`istioctl proxy-status` 全部 `SYNCED`
 - [ ] STRICT 后非注入命名空间访问失败，注入命名空间访问成功
@@ -335,8 +325,7 @@ kubectl delete -f vs-fault.yaml
 - 灰度在调用方 sidecar 上执行，L4 连接复用会让权重失真；排障顺序是状态 → 配置 → 证书 → 路由。
 - 南北向交给 Ingress / Gateway，东西向交给网格，Gateway API 是两者正在收敛的共同语言。
 
-```{rubric} 延伸阅读
-```
+## 延伸阅读
 
 - [Istio 官方文档：流量管理](https://istio.io/latest/docs/concepts/traffic-management/)
 - [Istio Ambient Mode](https://istio.io/latest/docs/ambient/)

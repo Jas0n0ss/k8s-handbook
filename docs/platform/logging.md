@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "65 分钟"
+prereq: "Pod 与 Service、Helm 基础"
+---
+
 # 日志与 ELK / Loki
 
 > 容器日志默认写在节点磁盘上，Pod 一删就散。要把它变成可检索、可告警的数据，需要一条从采集、传输、存储到查询的链路。本章用 Loki 和 ECK 两套方案走同一条链路，最后给出选型依据。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 65 分钟
-:前置: Pod 与 Service、Helm 基础
 
 ## 你将学到
 
@@ -72,8 +74,7 @@ ECK 是 Elastic 官方 Operator，用 CRD 管理 Elasticsearch、Kibana、Beat�
 
 ## 动手实验
 
-:::{admonition} 实验：按顺序部署 Loki Stack 并部署 ECK
-:class: example
+### 实验：按顺序部署 Loki Stack 并部署 ECK
 
 **目标**：用 MinIO 做对象存储，按顺序部署 Loki、Promtail、Grafana 并查询日志；再用 ECK 部署 Elasticsearch、Kibana、Filebeat，验证索引。
 
@@ -85,9 +86,7 @@ helm upgrade --install operator minio-operator/operator \
   -n minio-operator --create-namespace
 ```
 
-```{code-block} yaml
-:caption: minio-tenant-values.yaml
-
+```yaml [minio-tenant-values.yaml]
 secrets: {name: myminio-env-configuration, accessKey: minioadmin, secretKey: MageEdu123}
 tenant:
   name: minio
@@ -108,9 +107,7 @@ helm upgrade --install --namespace minio --values minio-tenant-values.yaml \
 
 **步骤 2 · 部署 Loki**
 
-```{code-block} yaml
-:caption: loki-values.yaml
-
+```yaml [loki-values.yaml]
 deploymentMode: SimpleScalable
 loki:
   replication_factor: 1
@@ -153,9 +150,7 @@ helm upgrade --install promtail grafana/promtail -n loki \
 
 **步骤 4 · 部署 Grafana 并查询**
 
-```{code-block} yaml
-:caption: grafana-values.yaml
-
+```yaml [grafana-values.yaml]
 adminUser: admin
 adminPassword: magedu.com
 datasources:
@@ -212,7 +207,6 @@ curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/_cat/indices/.ds-filebea
 ```
 
 输出中应出现 `.ds-filebeat-8.14.0-YYYY.MM.DD-000001` 索引。Filebeat 以 DaemonSet 采集节点日志，`elasticsearchRef` 指向 `myes`，`kibanaRef` 指向 `kibana`；Kibana 会自动加载 `filebeat-*` pattern。清单会丢弃 `kube-system`、`logging`、`elastic-system` 等命名空间，别在那里找应用日志。
-:::
 
 ### 验证清单
 

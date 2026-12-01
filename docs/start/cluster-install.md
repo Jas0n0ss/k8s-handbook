@@ -1,11 +1,13 @@
+---
+level: "L1 · 入门"
+difficulty: "入门"
+duration: "40 分钟"
+prereq: "环境与工具"
+---
+
 # 集群部署
 
 > 这一章把「装集群」拆成可验证的四步：装包、初始化控制平面、安装 CNI、加入工作节点。仓库提供了 Ansible 版本，我们也给出等价的手工命令，方便你理解每一步到底改了什么。
-
-:层级: L1 · 入门
-:难度: 入门
-:预计: 40 分钟
-:前置: 环境与工具
 
 ## 你将学到
 
@@ -57,7 +59,7 @@ NODE_02_IP='192.168.10.12'
 NODE_03_IP='192.168.10.13'
 ```
 
-:::{warning} 脚本会追加 inventory
+::: warning 脚本会追加 inventory
 
 `cluster-install.sh` 使用 `cat >> /etc/ansible/hosts` 追加主机记录。重复执行会产生重复条目。第二次执行前，先清理 `/etc/ansible/hosts` 中旧的 `[master]` / `[nodes]` 段。
 :::
@@ -307,7 +309,7 @@ sudo rm -rf "$HOME/.kube"
 sudo reboot
 ```
 
-:::{danger} reset 会删除数据
+::: danger reset 会删除数据
 
 `kubeadm reset` 会移除本地 etcd 数据与 kubelet 状态。生产环境执行前必须确认 etcd 已备份，且节点已从负载均衡中摘除。
 :::

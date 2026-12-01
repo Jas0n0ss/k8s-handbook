@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "100 分钟"
+prereq: "PV/PVC、StorageClass 与 CSI 基础"
+---
+
 # Ceph 与 Longhorn 存储实践
 
 > 前几章的存储还停留在 emptyDir、hostPath 与 NFS：要么数据随 Pod 消失，要么被钉死在一台机器上。真正有状态的服务需要的是「一块能在节点间漂移的块设备」或「一个多节点可写的共享文件系统」。本章用 Ceph 的 RBD/CephFS 讲清分布式存储的接法，再用 Longhorn 演示如何在集群内部自己造出带副本的块存储。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 100 分钟
-:前置: PV/PVC、StorageClass 与 CSI 基础
 
 ## 你将学到
 
@@ -68,17 +70,13 @@ Longhorn 把每个节点的本地磁盘切成副本，卷由「一个 engine + N
 
 ## 动手实验
 
-:::{admonition} 实验一：用 ceph-csi 挂载 RBD 静态卷
-:class: example
+### 实验一：用 ceph-csi 挂载 RBD 静态卷
 
 **前置**：Ceph 集群可用；pool `kube` 中已有 2GiB 的 `pv-test` 镜像；用户 `kube` 对 pool 有读写权限；ceph-csi 的 `rbd.csi.ceph.com` 已部署，`ceph-csi-config` 中登记了 clusterID 与 monitors。
-:::
 
 ### 步骤 1 · 建 Secret 与 PV
 
-```{code-block} yaml
-:caption: ceph-rbd-pv.yaml
-
+```yaml [ceph-rbd-pv.yaml]
 apiVersion: v1
 kind: Secret
 metadata: {name: ceph-rbd-secret, namespace: default}
@@ -100,15 +98,13 @@ spec:
     nodeStageSecretRef: {name: ceph-rbd-secret, namespace: default}
 ```
 
-:::{note} 静态 PV 的三个关键字段
+::: tip 静态 PV 的三个关键字段
 `volumeHandle` 是 `<pool>/<image>`；`staticVolume: "true"` 表示复用已有镜像；`nodeStageSecretRef` 取代节点 keyring，Secret 需与 PV 同命名空间或显式写 namespace。
 :::
 
 ### 步骤 2 · 建 PVC 与 Pod
 
-```{code-block} yaml
-:caption: ceph-rbd-claim.yaml
-
+```yaml [ceph-rbd-claim.yaml]
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata: {name: pvc-rbd-demo}
@@ -143,11 +139,9 @@ kubectl exec volumes-rbd-demo -- sh -c 'df -hT /data; echo ok > /data/probe.txt'
 
 `kubectl get pv` 应显示 `Bound`，`df -T` 应显示 `xfs` 或 `ext4`。RWO 表示同一时刻只能被一个节点挂载：把 Pod 调度到另一节点会卡在 `Multi-Attach error`，这正是块设备的边界。
 
-:::{admonition} 实验二：Longhorn 部署、动态 PVC 与快照
-:class: example
+### 实验二：Longhorn 部署、动态 PVC 与快照
 
 **前置**：至少 3 个节点，每节点有独立磁盘；所有节点安装 `open-iscsi` 并启动 `iscsid`。若沿用原书 `longhorn.yaml`（v1.0.1），它的 CRD 是 `apiextensions/v1beta1`，在 v1.31 上无法 apply，必须改用 Helm。
-:::
 
 ### 步骤 4 · 安装 Longhorn
 
@@ -162,9 +156,7 @@ Chart 会创建 `longhorn` StorageClass（`numberOfReplicas` 默认 3）与 `lon
 
 ### 步骤 5 · 动态 PVC、快照与恢复
 
-```{code-block} yaml
-:caption: longhorn-pvc-pod.yaml
-
+```yaml [longhorn-pvc-pod.yaml]
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata: {name: pvc-dyn-longhorn-demo}

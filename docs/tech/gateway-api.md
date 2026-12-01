@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "50 分钟"
+prereq: "Service、Ingress、TLS 基础"
+---
+
 # Ingress 之后：Gateway API
 
 > Ingress 解决了「域名和路径转发到哪个 Service」，但把 TLS、流量分割、头路由、跨命名空间授权都塞进注解，导致不同控制器的行为互不兼容。Gateway API 用类型化资源把「谁管入口、谁管路由、谁管后端」拆开，是 Ingress 的下一代标准。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 50 分钟
-:前置: Service、Ingress、TLS 基础
 
 ## Ingress 的边界
 
@@ -40,9 +42,7 @@ kubectl get gatewayclass
 
 如果使用 Traefik、Kong 或 HAProxy，安装对应的 Gateway API 实现即可；`HTTPRoute` 的写法基本一致，差异在 `GatewayClass` 与部分扩展字段。
 
-```{code-block} yaml
-:caption: gateway.yaml
-
+```yaml [gateway.yaml]
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -66,9 +66,7 @@ kubectl get gateway prod-gw
 
 ## HTTPRoute：路径、头与权重
 
-```{code-block} yaml
-:caption: httproute-demoapp.yaml
-
+```yaml [httproute-demoapp.yaml]
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -97,9 +95,7 @@ spec:
 
 ### 头匹配与重定向
 
-```{code-block} yaml
-:caption: httproute-header.yaml
-
+```yaml [httproute-header.yaml]
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

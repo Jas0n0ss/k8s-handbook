@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "75 分钟"
+prereq: "认证授权与 Secret"
+---
+
 # 证书管理与 cert-manager
 
 > Kubernetes 里几乎每条连接都要过 TLS：apiserver 对外提供服务端证书，kubelet 与用户用客户端证书认证，ServiceAccount 用 token 换身份。手工签发和续期迟早会出错。本章先梳理这套证书体系，再用 cert-manager 把签发、续期、Ingress TLS 自动化，最后走一遍不依赖 cert-manager 的 CSR API 手动签发。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 75 分钟
-:前置: 认证授权与 Secret
 
 ## 你将学到
 
@@ -51,9 +53,7 @@ ACME 是公开 CA 的自动化协议，Let's Encrypt 生产端点为 `https://ac
 
 仓库的 `kube-root-ca/` 示例把集群 CA 变成 cert-manager 的签发者：先把 `/etc/kubernetes/pki/ca.crt` 与 `ca.key` 导入 `cert-manager` 命名空间的 TLS Secret（`kubectl create secret tls kube-root-ca --cert=/etc/kubernetes/pki/ca.crt --key=/etc/kubernetes/pki/ca.key -n cert-manager`），再建 `ca` 类型 ClusterIssuer。这样签出的证书天然被 apiserver 与 kubelet 信任，适合给运维用户或内部组件签发客户端证书。
 
-```{code-block} yaml
-:caption: kube-root-clusterissuer.yaml
-
+```yaml [kube-root-clusterissuer.yaml]
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
@@ -77,8 +77,7 @@ spec:
 
 ## 动手实验
 
-:::{admonition} 实验一：用 Helm 安装 cert-manager
-:class: example
+### 实验一：用 Helm 安装 cert-manager
 
 ```bash
 helm repo add jetstack https://charts.jetstack.io
@@ -91,16 +90,12 @@ cmctl check api
 ```
 
 三个 Pod 全部 Running，`cmctl check api` 输出 `The cert-manager API is ready` 即就绪。仓库用静态清单与 `v1.13.3`；`v1.13` 的 chart 用 `installCRDs=true`，`v1.16` 改为 `crds.enabled=true`。
-:::
 
-:::{admonition} 实验二：创建自签名 Issuer、私有 CA 与服务端证书
-:class: example
+### 实验二：创建自签名 Issuer、私有 CA 与服务端证书
 
 **步骤 1 · 用 selfSigned 签出根 CA**
 
-```{code-block} yaml
-:caption: private-ca.yaml
-
+```yaml [private-ca.yaml]
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
@@ -130,9 +125,7 @@ kubectl apply -f private-ca.yaml
 
 **步骤 2 · 用根 CA 签发服务端证书**
 
-```{code-block} yaml
-:caption: nginx-server-cert.yaml
-
+```yaml [nginx-server-cert.yaml]
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
@@ -176,10 +169,8 @@ openssl x509 -in tls.crt -noout -subject -issuer
 ```
 
 预期 `tls.crt: OK`，且 Issuer 是 `CN = private-ca`。`tls.crt` 里是服务端证书，`ca.crt` 是根 CA，`tls.key` 是私钥，三个键缺一不可。
-:::
 
-:::{admonition} 实验三：用 CSR API 给 mason 签发客户端证书
-:class: example
+### 实验三：用 CSR API 给 mason 签发客户端证书
 
 ```bash
 openssl genrsa -out mason.key 2048
@@ -222,7 +213,6 @@ Groups      [developers system:authenticated]
 ```
 
 此时 mason 只有身份，没有任何权限。执行 `kubectl auth can-i get pods` 会得到 `no`，需要另外创建 RoleBinding 把 `developers` 组绑到某个 Role 上。
-:::
 
 ### 验证清单
 

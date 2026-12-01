@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "90 分钟"
+prereq: "Helm 基础、PV/PVC 与日志采集模型"
+---
+
 # 集群日志系统：EFK 与 Fluent Bit
 
 > `kubectl logs` 只能看当下，Pod 一删日志就散在节点磁盘里。要把全集群日志变成可检索、可聚合、可保留的数据，需要一条「采集 → 传输 → 存储 → 查询」的链路。本章用 Elasticsearch + Fluent Bit + Kibana 搭出这条链路，讲清每个 values 键在做什么，再与 Loki 做一次选型对照。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 90 分钟
-:前置: Helm 基础、PV/PVC 与日志采集模型
 
 ## 你将学到
 
@@ -53,9 +55,7 @@ Kibana 的 values 只有三件事值得记：`persistence.storageClass: longhorn
 
 Fluent Bit 的 values 全部是「一段段配置文本」，拼进 ConfigMap 后成为 `fluent-bit.conf`：
 
-```{code-block} yaml
-:caption: fluent-bit-values.yaml（节选）
-
+```yaml [fluent-bit-values.yaml（节选）]
 kind: DaemonSet
 config:
   inputs: |
@@ -85,7 +85,7 @@ config:
 
 几个键的实际作用：`Parser cri` 剥掉 CRI 头（`时间戳 stdout F`）并取到正确时间；原书用的是 `Parser docker`，在 containerd 集群上时间解析会失败，同目录的 `fluent-fluent-bit-with-parsers-values.yaml` 才是改好的版本。`Merge_Log On` 把容器输出的 JSON 展开成字段；`Mem_Buf_Limit 5MB` 与 `Skip_Long_Lines On` 用丢超长行换内存安全；`Logstash_Format On` + `Logstash_Prefix` 让索引按天滚成 `k8s-cluster-2026.11.08`；`Replace_Dots On` 把字段名里的点换成下划线，否则 ES 会把 `kubernetes.pod_name` 当成嵌套对象路径。
 
-:::{note} Type 在 ES 7 之后无效
+::: tip Type 在 ES 7 之后无效
 原书 outputs 里写了 `Type flb_type`，那是 ES 6 的 mapping type。ES 7 起类型被移除，这个键不再生效，字段映射要交给 index template 或 component template 管理。
 :::
 
@@ -119,11 +119,9 @@ curl -s 'http://127.0.0.1:9200/_cat/indices/k8s-cluster-*?v&h=index,docs.count,s
 
 ## 动手实验
 
-:::{admonition} 实验：Helm 部署 Elasticsearch + Kibana + Fluent Bit
-:class: example
+### 实验：Helm 部署 Elasticsearch + Kibana + Fluent Bit
 
 **前置**：Kubernetes v1.31；有 `longhorn` 或 `nfs-csi` StorageClass；Helm 3；节点内存 ≥ 8GiB。
-:::
 
 ### 步骤 1 · 准备命名空间与仓库
 
@@ -135,9 +133,7 @@ kubectl get sc   # 确认 values 里的 storageClass 真实存在
 
 ### 步骤 2 · 部署 Elasticsearch
 
-```{code-block} yaml
-:caption: es-values.yaml
-
+```yaml [es-values.yaml]
 master:
   replicas: 3
   heapSize: 512m

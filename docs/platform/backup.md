@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "存储与持久化、CSI 快照"
+---
+
 # 备份与恢复：Velero
 
 > etcd 快照能救回一个集群，却救不回被误删的命名空间和写坏的 PVC。Velero 把「Kubernetes 对象」和「卷里的数据」拆成两条独立路径备份，再组合成一次可回放的恢复。本章从零装一套 Velero + MinIO，走完备份、删除、恢复、定时、快照五步。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 60 分钟
-:前置: 存储与持久化、CSI 快照
 
 ## 你将学到
 
@@ -53,13 +55,11 @@ Velero 的定位就是这些局部场景：用 CRD 描述一次备份（Backup�
 
 ## 动手实验
 
-:::{admonition} 实验：备份一个命名空间，删掉它，再恢复回来
-:class: example
+### 实验：备份一个命名空间，删掉它，再恢复回来
 
 **目标**：用 MinIO 做 BSL 安装 Velero，完成对象级备份/恢复、定时备份，以及 NFS PVC 的 CSI 快照与恢复。
 
 **前置**：集群已有 `nfs-csi` StorageClass；已安装 `velero` CLI（仓库使用 v1.13.0）；一台能跑容器的机器放 MinIO。
-:::
 
 ### 步骤 1 · 准备 MinIO 并安装 Velero
 
@@ -98,9 +98,7 @@ default   aws        velero          Available   ReadWrite     true
 
 先造数据：一个带 NFS PVC 的 Redis，并用 `pre` hook 保证备份前落盘。
 
-```{code-block} yaml
-:caption: demo-redis.yaml
-
+```yaml [demo-redis.yaml]
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -179,9 +177,7 @@ cron 按 **UTC** 解释，`0 2 * * *` 在东八区是上午 10 点；`--ttl` 控
 
 CSI 快照需要三件套：`snapshot.storage.k8s.io/v1` 的 CRD、`snapshot-controller`、存储驱动的快照能力（csi-driver-nfs v4.6.0 的部署清单已含前两者）。
 
-```{code-block} yaml
-:caption: nfs-csi-volumesnapshotclass.yaml
-
+```yaml [nfs-csi-volumesnapshotclass.yaml]
 apiVersion: snapshot.storage.k8s.io/v1
 kind: VolumeSnapshotClass
 metadata:

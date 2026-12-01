@@ -1,11 +1,13 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "50 分钟"
+prereq: "StatefulSet、PVC、CRD/Operator 基础"
+---
+
 # 有状态服务 Operator：PostgreSQL、Kafka 与 Redis
 
 > StatefulSet 只保证「有稳定名字和 PVC 的 Pod」，但数据库真正难的是主从切换、备份恢复、版本升级、扩缩容和故障自愈。Operator 把这些运维知识写成控制器，让「一个 CR 创建一个高可用集群」成为可能。
-
-:层级: L3 · 平台
-:难度: 进阶
-:预计: 50 分钟
-:前置: StatefulSet、PVC、CRD/Operator 基础
 
 ## Operator 在做什么
 
@@ -33,9 +35,7 @@ helm install cnpg cnpg/cloudnative-pg -n cnpg-system --create-namespace
 kubectl -n cnpg-system get pods
 ```
 
-```{code-block} yaml
-:caption: pg-cluster.yaml
-
+```yaml [pg-cluster.yaml]
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:

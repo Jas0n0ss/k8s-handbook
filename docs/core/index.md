@@ -1,11 +1,13 @@
+---
+level: "L2 · 核心"
+difficulty: "基础"
+duration: "45 分钟"
+prereq: "集群部署、第一个应用"
+---
+
 # 架构与对象模型
 
 > Kubernetes 不是「一堆 Docker 容器」，而是一台把期望状态不断收敛为现实状态的机器。理解这句话，后面所有对象、控制器和排错都会变得有迹可循。
-
-:层级: L2 · 核心
-:难度: 基础
-:预计: 45 分钟
-:前置: 集群部署、第一个应用
 
 ## 你将学到
 
@@ -88,9 +90,7 @@ kubelet 不直接创建 Pod，它只是「让实际状态靠近 spec」：拉镜
 
 ### 通用结构
 
-```{code-block} yaml
-:caption: object-anatomy.yaml
-
+```yaml [object-anatomy.yaml]
 apiVersion: apps/v1        # API 组 + 版本
 kind: Deployment           # 资源类型
 metadata:

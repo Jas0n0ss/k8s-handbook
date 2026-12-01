@@ -1,11 +1,13 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "90 分钟"
+prereq: "CI/CD、Helm/Kustomize、Argo CD、Prometheus"
+---
+
 # 端到端交付实战：从提交到生产
 
 > 前面每个章节各讲一个零件：CI、镜像、GitOps、Rollouts、SLO、回滚。这一章把它们装成一条完整的 Golden Path：一次 commit 如何经过构建、扫描、签名、GitOps 同步、金丝雀发布和 SLO 验证，最后安全地进入生产。
-
-:层级: L4 · 实战
-:难度: 进阶
-:预计: 90 分钟
-:前置: CI/CD、Helm/Kustomize、Argo CD、Prometheus
 
 ## 目标链路
 
@@ -35,9 +37,7 @@ helm install kps prometheus-community/kube-prometheus-stack -n monitoring --crea
 - CI 产出 digest、SBOM、漏洞报告、签名。
 - 生产部署只引用 digest。
 
-```{code-block} yaml
-:caption: .github/workflows/release.yaml
-
+```yaml [.github/workflows/release.yaml]
 name: release
 on:
   push:
@@ -97,9 +97,7 @@ git push
 
 ## 3. Argo CD：同步与漂移
 
-```{code-block} yaml
-:caption: application-demoapp.yaml
-
+```yaml [application-demoapp.yaml]
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -126,9 +124,7 @@ spec:
 
 ## 4. 金丝雀：用指标决定放量
 
-```{code-block} yaml
-:caption: rollout-demoapp.yaml
-
+```yaml [rollout-demoapp.yaml]
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
@@ -161,9 +157,7 @@ spec:
         - setWeight: 100
 ```
 
-```{code-block} yaml
-:caption: analysis-success-rate.yaml
-
+```yaml [analysis-success-rate.yaml]
 apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
 metadata:

@@ -1,52 +1,62 @@
-# Kubernetes 学习手册
+---
+layout: home
 
-> 从一台机器到一个生产级集群。按「篇 → 章 → 节」逐层展开，融合《Kubernetes 进阶实战（第 2 版）》的 16 章体系，把核心对象、网络、存储、可观测性与交付流水线串成一条由浅入深的学习路径。
+hero:
+  name: K8s 学习手册
+  text: 从一台机器到一个生产级集群
+  tagline: 中文 Kubernetes 动手手册。每章都有可复制的 YAML、命令和预期输出，配套清单放在仓库 labs/ 目录，克隆即用。
+  actions:
+    - theme: brand
+      text: 开始学习
+      link: /start/
+    - theme: alt
+      text: 动手路线
+      link: /start/hands-on-path
+    - theme: alt
+      text: 部署一个集群
+      link: /start/install/
 
-## 学习层级
+features:
+  - title: L1 · 基础与集群
+    details: 系统基础、环境预检，kubeadm 手动搭建 HA，对比 Kubespray、RKE2、k3s、Talos、Cluster API，升级与 etcd 备份。
+    link: /part1
+    linkText: 进入第一部分
+  - title: L2 · 核心对象
+    details: 架构与资源模型，Pod、工作负载、StatefulSet、配置、存储、网络与安全，每个对象都有动手实验。
+    link: /part2
+    linkText: 进入第二部分
+  - title: L3 · 平台能力
+    details: 调度、监控、日志、CNI、MetalLB/Traefik/Gateway API、存储、证书、Velero 备份、Rancher、Harbor、多集群。
+    link: /part3
+    linkText: 进入第三部分
+  - title: L4 · 交付与实战
+    details: Helm、Kustomize、Jenkins、GitLab、WordPress、微服务与私有云，加上自托管应用实战。
+    link: /part4
+    linkText: 进入第四部分
+  - title: 技术栈专题
+    details: DevOps、运行时、Service Mesh、数据 Operator、GitOps、链路追踪、策略与安全、平台工程、Serverless 与 AI。
+    link: /tech/stack
+    linkText: 技术栈总览
+  - title: L5 · 附录与速查
+    details: 命令速查、排错手册、运维工具箱、术语表、K8s 周边大全与实验环境约定。
+    link: /part5
+    linkText: 打开附录
+---
 
-全书分为五层，每一层都建立在前一层之上。建议按顺序推进；也可以从左侧目录直接进入当前需要的层级。
+## 如何使用本手册
 
-- **L1 · 入门 — [基础与集群](part1)**：系统基础、环境预检、kubeadm 集群、CNI、升级维护、第一个应用。建议 1 周。
-- **L2 · 核心 — [核心对象](part2)**：架构、资源模型、Pod、工作负载、StatefulSet、配置、存储、网络、安全。建议 2 周。
-- **L3 · 平台 — [平台能力](part3)**：调度与策略、监控、日志/EFK、网络入口、Contour、Ceph/Longhorn、证书、备份、扩展、多集群。建议 4 周。
-- **L4 · 实战 — [交付与实战](part4)**：Helm、Kustomize、Jenkins、GitLab、WordPress、微服务、私有云。建议 3 周。
-- **L5 · 参考 — [附录与速查](part5)**：命令、排错、术语、原书章节映射、原仓库索引。随时查阅。
+1. **按层推进**：先完成第一部分，确保有一个可以反复重建的集群；再进入核心对象。每篇开头列出层级、难度、预计时间和前置条件。
+2. **动手验证**：每个实验都给出完整 YAML、命令和预期输出，同样的文件放在仓库 [`labs/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs) 目录。不要只看，至少完整跑一遍。
+3. **用故障复盘**：每章末尾有排错表和进阶挑战。主动制造一次失败，再用证据把它修好。
 
-五层之外，左侧还按技术域提供「技术栈专题」：**DevOps、运行时、网络、存储、交付、可观测性、安全、伸缩、平台工程、Serverless/AI**，入口见[技术栈总览](tech/stack)。
-
-## 如何使用本书
-
-1. **按层推进**：先完成第一部分，确保有一个可反复重建的集群；再进入核心对象。每篇开头都有前置检查。
-2. **动手验证**：每章都有可复制的 YAML、命令和预期输出。不要只看，至少完整跑一遍一个实验。
-3. **用故障复盘**：每章末尾有排错表和进阶挑战。主动制造一次失败，再用证据链把它修好。
+```bash
+git clone https://github.com/Jas0n0ss/k8s-handbook.git
+cd k8s-handbook/labs
+```
 
 ## 阅读约定
 
 - **层级标记**：`L1`–`L5` 对应学习路径的五个层级；技术栈专题文章沿用 `L3`/`L4`/`L5` 标注。
-- **章节编号**：`1.1` 表示第 1 个一级栏目的第 1 篇，`1.1.1` 表示篇内小节，便于交叉引用。
-- **前置条件**：每章列出所需的前置章节；不满足时先回到对应层级，不要跳读。
-- **原书对照**：每篇新增内容都在[《进阶实战》第2版章节映射](appendix/book-map)中标注来源章节。
-
-## 全书目录
-
-```{toctree}
-:maxdepth: 2
-:numbered:
-:caption: 学习路径与技术栈
-
-part1
-part2
-part3
-part4
-tech/stack
-devops/index
-tech/runtime
-tech/networking
-tech/storage
-tech/delivery
-tech/observability
-tech/security
-tech/scaling-platform
-tech/serverless-ai
-part5
-```
+- **章节编号**：左侧目录的 `1.1` 表示第 1 部分第 1 篇，`1.6.1` 表示该篇下的实战子篇。
+- **实验环境**：IP 规划、域名和安装顺序统一见 [实验环境约定](/appendix/lab-environment)。
+- **原书对照**：融合《Kubernetes 进阶实战（第 2 版）》16 章体系，逐章对应见 [原书章节映射](/appendix/book-map)。

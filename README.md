@@ -1,141 +1,80 @@
 # K8s 学习手册
 
-面向工程师的中文 Kubernetes 学习文档：按「学习路径 + 技术栈专题」组织的 Read the Docs 文档。
+面向工程师的中文 Kubernetes 动手手册：从一台机器到一个生产级集群，按「学习层级 + 技术栈专题」组织。每章都有完整 YAML、命令和预期输出，配套清单放在 [`labs/`](labs) 目录，克隆即用。
 
-- **代码仓库**：https://github.com/Jas0n0ss/k8s-handbook
-- **在线站点**：https://k8s-handbook.pages.dev/
-- **文档框架**：Sphinx + `sphinx-rtd-theme`（Read the Docs 默认主题）
-- **部署方式**：Cloudflare Pages，静态构建后上传 `_build/html`
-- **图表渲染**：Mermaid 已预渲染为 SVG（`docs/_images/diagrams/`），站点与 GitHub 直接显示；本地 Mermaid 运行时保留在 `docs/_static/mermaid/` 便于重新生成
+- **在线阅读**：https://k8s-handbook.pages.dev （自定义域名 https://k8s.404x.io ）
+- **文档框架**：[VitePress](https://vitepress.dev)，本地中文分词搜索、深浅色主题、Mermaid 图表
+- **部署方式**：Cloudflare Pages（项目 `k8s-handbook`）
 
-![K8s 学习手册](docs/_static/screenshots/home.png)
+本仓库合并了原 [k8s-demos](https://github.com/Jas0n0ss/k8s-demos) 的全部实操内容：集群部署工具、MetalLB/Traefik/Gateway API、存储、Velero、Argo CD、Prometheus/Loki、Kyverno/Trivy、Rancher、Harbor 等。
 
-## 文档结构
+## 内容结构
 
-全书按学习深度分为 5 个层级，并增加 10 个技术专题；共 62 篇正文、15 个一级栏目，融合《Kubernetes 进阶实战（第 2 版）》的 16 章体系。
+| 部分 | 内容 |
+| --- | --- |
+| 1 基础与集群 | 系统基础、学习路线、环境、kubeadm、部署工具对比（kubeadm HA、Kubespray、RKE2、k3s、Talos、Cluster API）、升级、etcd 备份、第一个应用 |
+| 2 核心对象 | 架构、资源模型、Pod、工作负载、StatefulSet、配置、存储、网络、安全 |
+| 3 平台能力 | 调度、Prometheus/Loki/EFK、CNI、MetalLB/Traefik/Ingress、存储（local-path/NFS/Ceph/Longhorn）、cert-manager、Velero、Rancher、Harbor、Karmada、扩展 |
+| 4 交付与实战 | Helm、Kustomize、Jenkins、GitLab、WordPress、微服务、私有云、仪表盘、自托管应用 |
+| 5–14 技术栈专题 | DevOps、运行时、网络与 Mesh、存储与数据、GitOps、可观测性、安全、伸缩与平台工程、Serverless 与 AI |
+| 15 附录与速查 | 命令速查、排错、运维工具箱、术语、周边大全、实验环境约定、原书映射 |
 
-| 层级 | 篇 | 章节数 | 内容 |
-| --- | --- | --- | --- |
-| L1 · 入门 | 第一部分 · 基础与集群 | 6 | 系统基础、学习路线、环境、kubeadm 集群、升级维护、第一个应用 |
-| L2 · 核心 | 第二部分 · 核心对象 | 9 | 架构、资源模型、Pod、工作负载、StatefulSet、配置、存储、网络、安全 |
-| L3 · 平台 | 第三部分 · 平台能力 | 15 | 调度与策略、监控、日志/EFK、CNI、Ingress/Contour、存储/Ceph/Longhorn、证书、备份、扩展、多集群 |
-| L4 · 实战 | 第四部分 · 交付与实战 | 9 | Helm、Kustomize、Jenkins、GitLab、WordPress、微服务、私有云 |
-| L5 · 参考 | 附录与速查 | 5 | 命令、排错、术语、原书映射、原仓库索引 |
+融合《Kubernetes 进阶实战（第 2 版）》的 16 章体系，逐章对应见 [原书章节映射](docs/appendix/book-map.md)。
 
-层级关系由 Sphinx `toctree` 强制约束：
+## 目录
 
 ```text
-index
-├── part1  1 基础与集群
-│   ├── start/foundation       1.1 系统基础
-│   ├── start/index            1.2 学习路线
-│   ├── start/cluster-install  1.4 集群部署
-│   ├── start/upgrade          1.5 升级与维护
-│   └── start/first-app        1.6 第一个应用
-├── part2  2 核心对象
-├── part3  3 平台能力
-├── part4  4 交付与实战
-├── tech/stack                 5 技术栈总览
-├── devops/index               6 DevOps 工程体系
-├── tech/runtime               7 集群与运行时
-├── tech/networking            8 网络与 Service Mesh
-├── tech/storage               9 存储与数据
-├── tech/delivery             10 交付与 GitOps
-├── tech/observability        11 可观测性
-├── tech/security             12 安全与策略
-├── tech/scaling-platform     13 伸缩与平台工程
-├── tech/serverless-ai        14 Serverless 与 AI
-└── part5                     15 附录与速查
+k8s-handbook/
+├── docs/                    # 文章（VitePress 源目录）
+│   ├── .vitepress/          # 站点配置、侧边栏结构、主题
+│   ├── start/ core/ platform/ delivery/ tech/ devops/ appendix/
+│   ├── _images/diagrams/    # 预渲染的 SVG 架构图
+│   └── public/              # favicon、Cloudflare _headers / _redirects
+├── labs/                    # 每篇文章配套的 YAML、Helm values 与脚本
+├── scripts/                 # 构建辅助脚本（更新动态生成）
+├── build.sh / serve.sh / deploy.sh
+└── wrangler.toml            # Cloudflare Pages 配置
 ```
 
-技术栈专题与对应深度文章：
+## 本地预览与构建
 
-| 技术域 | 深度文章 | 入口 |
-| --- | --- | --- |
-| 技术栈总览 | 运行时、网络、存储、交付、观测、安全、伸缩、平台工程、AI 全景 | [tech/stack](docs/tech/stack.md) |
-| DevOps 工程体系 | CI/CD、IaC、发布、SRE、供应链、平台工程、端到端实战 | [devops](docs/devops/index.md) |
-| 集群与运行时 | 发行版、CRI、强隔离运行时、本地集群 | [tech/runtime](docs/tech/runtime.md) |
-| 网络与 Service Mesh | Gateway API、Istio/Linkerd/Cilium Mesh | [tech/networking](docs/tech/networking.md) |
-| 存储与数据 | CloudNativePG、Strimzi、Redis/ES Operator | [tech/storage](docs/tech/storage.md) |
-| 交付与 GitOps | Argo CD、Flux、Argo Rollouts/Flagger | [tech/delivery](docs/tech/delivery.md) |
-| 可观测性 | OpenTelemetry、Tempo/Jaeger、SLO 告警 | [tech/observability](docs/tech/observability.md) |
-| 安全与策略 | Kyverno、ESO/Vault、Cosign、Falco | [tech/security](docs/tech/security.md) |
-| 伸缩与平台工程 | VPA/KEDA/Karpenter、Crossplane、vCluster | [tech/scaling-platform](docs/tech/scaling-platform.md) |
-| Serverless 与 AI | Knative、KServe、Ray、vLLM | [tech/serverless-ai](docs/tech/serverless-ai.md) |
-
-章节内的 `##` / `###` 会自动编号为 `1.1.1`、`1.1.1.1`，左侧导航与面包屑同步显示层级。
-
-《Kubernetes 进阶实战（第 2 版）》16 章与本站的逐章对应见 [原书章节映射](docs/appendix/book-map.md)。
-
-## 本地构建
-
-需要 Python 3.13+。
+需要 Node.js 22+。
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# 构建到 _build/html
-sphinx-build -b html -W --keep-going docs _build/html
-
-# 本地预览（Cloudflare 风格的 extensionless URL）
-./serve.sh
+npm ci
 ```
 
-也可以直接运行：
+```bash
+npm run dev
+```
+
+打开 http://localhost:5173/ 。构建静态站点（输出到 `docs/.vitepress/dist`，失效的站内链接会让构建失败）：
 
 ```bash
-./build.sh    # 严格构建
-./serve.sh    # 构建后启动本地预览
+npm run build
 ```
 
 ## 部署到 Cloudflare Pages
 
-站点使用 Sphinx 构建为静态 HTML，通过 Wrangler 上传到 Cloudflare Pages 项目 `k8s-handbook`。
+本地部署（需要先 `npx wrangler login`）：
 
 ```bash
-export CLOUDFLARE_API_TOKEN=...
-export CLOUDFLARE_ACCOUNT_ID=...
 ./deploy.sh
 ```
 
-- 构建输出：`_build/html`
-- Cloudflare 配置：[`wrangler.toml`](wrangler.toml)
-- 自定义响应头：[`docs/_extra/_headers`](docs/_extra/_headers)
-- 旧 URL 重定向：[`docs/_extra/_redirects`](docs/_extra/_redirects)
-- 自动部署：[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)（需要 GitHub Secrets）
-
-GitHub 仓库 Secrets：
+自动部署：推送到 `main` 时 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) 构建并上传。需要在仓库 Settings → Secrets 中配置：
 
 | Secret | 内容 |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token，权限至少包含 `Account.Cloudflare Pages:Edit` |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token，权限至少包含 `Account · Cloudflare Pages · Edit` |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID |
 
-未配置 Secrets 时，工作流仍会执行 Sphinx 构建校验，只跳过部署步骤。当前 `CLOUDFLARE_ACCOUNT_ID` 已配置，添加 `CLOUDFLARE_API_TOKEN` 后即可自动发布。
+未配置时工作流只做构建校验，不部署。Pull Request 也会触发构建校验。
 
-## 目录结构
+## 写作
 
-```text
-k8s-handbook/
-├── wrangler.toml          # Cloudflare Pages 配置
-├── requirements.txt
-├── build.sh / serve.sh / deploy.sh
-├── docs/
-│   ├── conf.py            # Sphinx 配置
-│   ├── index.md           # 首页 + 总 toctree
-│   ├── part1.md ... part5.md
-│   ├── start/             # 第一篇章节
-│   ├── core/              # 第二篇章节
-│   ├── platform/          # 第三篇章节
-│   ├── delivery/          # 第四篇章节
-│   ├── appendix/          # 第五篇章节
-│   ├── _extra/             # Cloudflare _headers / _redirects
-│   └── _static/           # favicon、截图
-└── LICENSE
-```
+新增或修改文章前先看 [内容写作规范](CONTENT_GUIDE.md)。新文章需要加入 [`docs/.vitepress/sidebar.ts`](docs/.vitepress/sidebar.ts) 的 `STRUCTURE` 才会出现在目录中。
 
-## 版权与源码
+## 许可
 
-- 源码：[https://github.com/Jas0n0ss/k8s-handbook](https://github.com/Jas0n0ss/k8s-handbook)
+[AGPL-3.0](LICENSE)

@@ -1,11 +1,13 @@
+---
+level: "L5 · 参考"
+difficulty: "全阶段"
+duration: "20 分钟"
+prereq: "无"
+---
+
 # 原书章节映射
 
 > 这张表把《Kubernetes 进阶实战（第 2 版）》的 16 章逐章映射到本站。结构不是把原书搬一遍，而是按学习路径重排：有的章拆成「基础」与「平台实践」两页，有的章并进核心对象，还有几块原书没有展开的内容单独成页。这张表给出每一章的去处、处理方式与原书代码位置，方便你对照阅读。
-
-:层级: L5 · 参考
-:难度: 全阶段
-:预计: 20 分钟
-:前置: 无
 
 ## 章节映射
 
@@ -95,7 +97,7 @@
 | `chapter14/helm/demoapp/`、`harbor/` | Chart 与 Harbor values | [Helm 与包管理](../delivery/helm) |
 | `chapter16/elastic/`、`cluster-log/` | Elasticsearch、Kibana、Fluent Bit values 与 tgz | [集群日志系统：EFK](../platform/efk) |
 
-:::{note} 版本差异
+::: tip 版本差异
 原书代码基于 Kubernetes 1.19–1.21。v1.31 上 `apiextensions.k8s.io/v1beta1`、in-tree `rbd`/`cephfs`、`batch/v1beta1` 等已不可用，相关清单在各页都标注了替代写法，不要把原仓库的 YAML 直接套到新集群。
 :::
 
