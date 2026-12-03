@@ -2,12 +2,6 @@
 
 面向工程师的中文 Kubernetes 动手手册：从一台机器到一个生产级集群，按「学习层级 + 技术栈专题」组织。每章都有完整 YAML、命令和预期输出，配套清单放在 [`labs/`](labs) 目录，克隆即用。
 
-- **在线阅读**：https://k8s-handbook.pages.dev （自定义域名 https://k8s.404x.io ）
-- **文档框架**：[VitePress](https://vitepress.dev)，本地中文分词搜索、深浅色主题、自适应宽度的 Mermaid 流程图
-- **部署方式**：Cloudflare Pages（项目 `k8s-handbook`）
-
-本仓库合并了原 [k8s-demos](https://github.com/Jas0n0ss/k8s-demos) 的全部实操内容：集群部署工具、MetalLB/Traefik/Gateway API、存储、Velero、Argo CD、Prometheus/Loki、Kyverno/Trivy、Rancher、Harbor 等。
-
 ## 内容结构
 
 | 部分 | 内容 |
