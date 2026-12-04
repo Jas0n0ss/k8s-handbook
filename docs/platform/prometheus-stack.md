@@ -14,6 +14,29 @@
 
 前置条件：Kubernetes 1.25+、Helm 3、可用的 StorageClass（默认 `nfs-client`，见 [nfs-provisioner](/platform/nfs-provisioner)）。
 
+先看指标采集与告警链路：
+
+```mermaid
+%% title: Prometheus 栈的数据流与告警链路
+flowchart TD
+  op["Prometheus Operator"]:::cloud
+  rule["PrometheusRule<br/>node-alerts · pod-alerts"]:::security
+  sm["ServiceMonitor"]:::backend
+  p[("Prometheus<br/>TSDB 15d")]:::database
+  am["Alertmanager"]:::backend
+  g["Grafana"]:::frontend
+  tr["Traefik<br/>grafana.home.arpa"]:::security
+  u["浏览器"]:::external
+
+  op -->|"生成配置"| p
+  rule -->|"注入规则"| p
+  sm -->|"抓取目标"| p
+  p -->|"触发告警"| am
+  p -->|"PromQL"| g
+  tr -->|"转发"| g
+  u -->|"访问"| tr
+```
+
 ## 安装
 
 release 名请使用 `prometheus`，IngressRoute 指向的 Service 名 `prometheus-grafana` 由它决定。

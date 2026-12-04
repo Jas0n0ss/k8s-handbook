@@ -14,6 +14,32 @@
 | RBAC 评估 | `rbacassessmentreports` | 权限过大的 Role / ClusterRole |
 | 合规 | `clustercompliancereports` | CIS、NSA 等基线 |
 
+先看扫描结果怎么流转：
+
+```mermaid
+%% title: Trivy Operator 的扫描与报告链路
+flowchart TD
+  wl["工作负载<br/>Pod / Deployment"]:::cloud
+  op["trivy-operator<br/>监听工作负载"]:::backend
+  job[["扫描 Job<br/>并发上限 2"]]:::messagebus
+  trivy["Trivy scanner<br/>HIGH / CRITICAL"]:::security
+  crd[("报告 CRD<br/>漏洞 / 配置 / 密钥")]:::database
+  dev["kubectl / jq<br/>查看明细"]:::external
+  prom["Prometheus"]:::backend
+  sm[("ServiceMonitor<br/>release: prometheus")]:::database
+  graf["Grafana 看板"]:::frontend
+
+  wl -->|"监听"| op
+  op -->|"创建"| job
+  job -->|"运行"| trivy
+  trivy -->|"返回结果"| op
+  op -->|"写入报告"| crd
+  crd -.->|"kubectl get"| dev
+  prom -->|"按标签抓取"| op
+  sm -.->|"声明抓取"| prom
+  graf -->|"查询漏洞数"| prom
+```
+
 ## 安装
 
 ```bash

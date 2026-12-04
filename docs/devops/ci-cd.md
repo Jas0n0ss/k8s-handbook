@@ -9,6 +9,32 @@ prereq: "Git、Docker、Kubernetes、Helm/Kustomize"
 
 > CI 的目标不是「每次提交都跑一遍脚本」，而是让每个 commit 都能产出一个可验证、可追溯、可部署的制品。CD 的目标不是「自动 apply」，而是把已验证的制品安全地推进到环境里。
 
+先看整条链路：
+
+```mermaid
+%% title: CI/CD 从提交到环境晋级
+flowchart TD
+  commit["commit / PR"]:::external
+  build["CI 构建镜像<br/>唯一 digest"]:::backend
+  test["测试分层<br/>单测 · 集成"]:::backend
+  scan["Trivy 扫描"]:::security
+  sign["Cosign 签名"]:::security
+  reg[("镜像仓库<br/>digest + SBOM")]:::database
+  gos[("GitOps 仓库<br/>image digest")]:::database
+  argo["Argo CD 同步"]:::cloud
+  env["dev → staging → prod"]:::cloud
+
+  commit --> build
+  build --> test
+  build --> scan
+  test --> sign
+  scan --> sign
+  sign -->|"推送"| reg
+  reg -->|"记录"| gos
+  gos -->|"变更"| argo
+  argo -->|"同步"| env
+```
+
 ## 流水线的六个阶段
 
 | 阶段 | 产出 | 失败时 |

@@ -11,6 +11,29 @@
 | `values.yml` | Helm values：`expose.type: clusterIP`、NFS 持久化、关闭内置 Trivy |
 | `ingressroute-core.yaml` | HTTPS IngressRoute + HTTP 跳转 HTTPS |
 
+先看请求如何写入镜像存储：
+
+```mermaid
+%% title: Harbor 的请求与镜像存储路径
+flowchart TD
+  cli["docker / containerd"]:::external
+  tr["Traefik<br/>TLS 终结"]:::security
+  ng["Harbor nginx<br/>ClusterIP"]:::frontend
+  core["core<br/>API 与鉴权"]:::backend
+  reg["registry<br/>镜像层读写"]:::backend
+  pg[("PostgreSQL<br/>NFS PVC")]:::database
+  redis[("Redis<br/>NFS PVC")]:::database
+  nfs[("NFS<br/>registry 20Gi")]:::database
+
+  cli -->|"push/pull"| tr
+  tr -->|"转发"| ng
+  ng -->|"/api/"| core
+  ng -->|"/v2/"| reg
+  core -->|"元数据"| pg
+  core -->|"会话"| redis
+  reg -->|"镜像层"| nfs
+```
+
 ## 安装
 
 1. 生成自签证书（带 SAN，新版 Docker/containerd 不再接受只有 CN 的证书）：

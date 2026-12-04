@@ -9,6 +9,30 @@ prereq: "Pod 与容器"
 
 > 把配置从镜像里拆出来，是十二要素应用的第一条。但「拆出来」不等于「管好了」：环境变量不会自动更新，Secret 默认只是 base64，挂载卷还有 subPath 的坑。
 
+先看配置怎么进容器：
+
+```mermaid
+%% title: 配置注入与热更新边界
+flowchart TD
+  cm[("ConfigMap / Secret")]:::database
+  way{"怎么消费？"}:::security
+  env["env / envFrom"]:::frontend
+  dir["目录挂载"]:::frontend
+  sub["subPath 单文件"]:::frontend
+  sync["kubelet 同步卷"]:::cloud
+  reload["应用重新加载"]:::backend
+  restart["重启 Pod"]:::backend
+
+  cm -->|"注入方式"| way
+  way -->|"批量环境变量"| env
+  way -->|"挂载目录"| dir
+  way -->|"绑定单文件"| sub
+  env -->|"重启才变"| restart
+  sub -->|"永不更新"| restart
+  dir -->|"原子切换"| sync
+  sync -->|"文件已变"| reload
+```
+
 ## 你将学到
 
 - ConfigMap 与 Secret 的创建方式与消费方式

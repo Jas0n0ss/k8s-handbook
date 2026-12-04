@@ -9,6 +9,31 @@ prereq: "Argo CD 基础、Kustomize、Argo Rollouts"
 
 > CI 把新 tag 写进部署仓库，接下来必须有人把它变成集群里的副本。这个人不是运维，是 Argo CD。本章的重点不是「装 Argo CD」，而是三件容易做错的事：Application 怎么组织、overlay 怎么只改该改的字段、Argo Rollouts 和 Argo CD 同时改 Istio 资源时怎么不打架。
 
+先看收敛链路：
+
+```mermaid
+%% title: GitOps 收敛与金丝雀发布
+flowchart TD
+  ci["CI<br/>更新镜像 tag"]:::backend
+  repo[("shop-deploy<br/>base + overlays")]:::database
+  root["root-app<br/>App of Apps"]:::frontend
+  argo["Argo CD<br/>sync · selfHeal"]:::cloud
+  rollout["Argo Rollouts<br/>金丝雀步骤"]:::messagebus
+  istio[("Istio<br/>流量权重")]:::database
+  prom["Prometheus<br/>成功率分析"]:::security
+  pods["order-service Pod"]:::backend
+
+  ci -->|"提交 tag"| repo
+  root -->|"声明应用"| argo
+  repo -->|"期望状态"| argo
+  argo -->|"部署"| rollout
+  argo -.->|"selfHeal"| pods
+  rollout -->|"设置权重"| istio
+  rollout -->|"查询指标"| prom
+  prom -.->|"失败中止"| istio
+  istio -->|"分流"| pods
+```
+
 ## 你将学到
 
 - App of Apps 与 ApplicationSet 的取舍，为什么本文用前者

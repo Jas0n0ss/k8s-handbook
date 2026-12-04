@@ -12,6 +12,30 @@ etcd 保存了集群的全部状态：所有 Deployment、Secret、RBAC、CRD �
 
 RKE2、k3s、Talos 自带快照命令和定时任务，见各自的 [install](/start/install/) 文档。
 
+先看备份到恢复的链路：
+
+```mermaid
+%% title: etcd 快照备份与恢复
+flowchart TD
+  cron["CronJob<br/>etcd-backup"]:::backend
+  job["备份 Job<br/>控制面节点"]:::backend
+  etcd[("etcd<br/>127.0.0.1:2379")]:::database
+  pvc[("NFS PVC<br/>保留 14 份")]:::database
+  stop["移走静态 Pod"]:::security
+  restore["etcdutl snapshot restore"]:::backend
+  newdir[("新数据目录")]:::database
+  back["恢复控制面"]:::cloud
+
+  cron -->|"每 6 小时"| job
+  job -->|"snapshot save"| etcd
+  etcd -->|"快照落盘"| pvc
+  pvc -->|"取出快照"| restore
+  stop -->|"停掉控制面"| restore
+  restore -->|"还原到"| newdir
+  newdir -->|"替换目录"| back
+  back -->|"重启"| etcd
+```
+
 ## 定时快照
 
 先确认镜像版本与集群 etcd 一致：

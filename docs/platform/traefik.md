@@ -19,6 +19,29 @@
 
 两份 values 均适配 Traefik chart v41 及以上（`service.spec.type`、`log`、`accessLog` 的新写法）。
 
+先看入口与路由链路：
+
+```mermaid
+%% title: Traefik 入口的路由链路
+flowchart TD
+  client["浏览器"]:::external
+  vip["MetalLB VIP<br/>192.168.2.210"]:::messagebus
+  traefik["Traefik<br/>入口控制器"]:::frontend
+  ingress["IngressRoute<br/>路由规则"]:::security
+  auth["BasicAuth<br/>Dashboard 鉴权"]:::security
+  svc["whoami Service"]:::backend
+  pods["后端 Pod<br/>v1 / v2 / v3"]:::backend
+  cm["cert-manager<br/>签发证书"]:::cloud
+
+  client -->|"HTTP/HTTPS"| vip
+  vip -->|"转发"| traefik
+  traefik -->|"匹配"| ingress
+  ingress -->|"附加"| auth
+  ingress -->|"权重转发"| svc
+  svc -->|"分发"| pods
+  cm -->|"签发"| traefik
+```
+
 ## 安装（HTTP，内网）
 
 ```bash

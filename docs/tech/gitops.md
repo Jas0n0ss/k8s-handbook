@@ -9,6 +9,32 @@ prereq: "Helm、Kustomize、Deployment"
 
 > GitOps 的核心不是「装一个 Argo CD」，而是一条约束：集群的期望状态只能从 Git 收敛，任何手工 `kubectl apply` 都会被控制器纠正。渐进式发布则把「一次全量切换」改成「按指标逐步放量」，两者结合才是可审计、可回滚的交付链路。
 
+先看收敛回路：
+
+```mermaid
+%% title: GitOps 收敛与金丝雀发布
+flowchart TD
+  dev["应用团队<br/>提交清单"]:::frontend
+  git[("Git 仓库<br/>唯一事实源")]:::database
+  repo["repo-server<br/>渲染清单"]:::backend
+  ctrl["Argo CD<br/>selfHeal · prune"]:::backend
+  k8s["集群 API Server"]:::cloud
+  rollout["Argo Rollouts<br/>按权重放量"]:::messagebus
+  prom["Prometheus<br/>错误率 · 延迟"]:::backend
+  abort["abort<br/>回滚上一版本"]:::security
+
+  dev -->|"push"| git
+  git -->|"拉取"| repo
+  repo -->|"渲染"| ctrl
+  ctrl -->|"同步"| k8s
+  k8s -->|"实际状态"| ctrl
+  ctrl -->|"下发"| rollout
+  rollout -->|"放量"| k8s
+  rollout -->|"查询"| prom
+  rollout -.->|"分析失败"| abort
+  abort -.->|"改 Git"| git
+```
+
 ## GitOps 的四个原则
 
 1. **声明式**：集群状态用 YAML/Helm/Kustomize 描述。

@@ -14,6 +14,33 @@
 | `policies/disallow-privileged.yaml` | 禁止特权容器（Enforce，系统组件命名空间除外） |
 | `policies/add-default-labels.yaml` | 自动给 Deployment/StatefulSet 补 `team` 标签（Mutate） |
 
+先看策略在准入链上的位置：
+
+```mermaid
+%% title: Kyverno 准入校验与报告链路
+flowchart TD
+  git["Argo CD<br/>同步策略"]:::cloud
+  api["kube-apiserver<br/>准入链"]:::backend
+  adm["admission controller<br/>mutate / validate"]:::security
+  pol[("ClusterPolicy<br/>YAML 规则")]:::database
+  dec{"违规?"}:::security
+  wl["Pod / Deployment"]:::cloud
+  bg["background controller<br/>扫描存量资源"]:::backend
+  rpt["reports controller"]:::backend
+  report[("PolicyReport<br/>fail 记录")]:::database
+
+  git -->|"下发"| pol
+  api -->|"准入请求"| adm
+  adm -->|"读取规则"| pol
+  adm -->|"校验结果"| dec
+  dec -->|"通过"| wl
+  dec -->|"Audit 记录"| rpt
+  dec -->|"Enforce 拒绝"| api
+  bg -->|"后台评估"| wl
+  bg -->|"上报结果"| rpt
+  rpt -->|"生成报告"| report
+```
+
 ## 安装
 
 ```bash

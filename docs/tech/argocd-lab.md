@@ -14,6 +14,31 @@
 | `applications/podinfo.yaml` | 从本仓库部署 podinfo 示例 |
 | `applications/kyverno-policies.yaml` | 用 GitOps 管理 Kyverno 策略 |
 
+先看 App of Apps 结构：
+
+```mermaid
+%% title: App of Apps：根应用管理子应用
+flowchart TD
+  user["浏览器 / argocd CLI"]:::external
+  ing["Traefik IngressRoute<br/>UI + gRPC"]:::messagebus
+  srv["argocd-server<br/>UI · REST · gRPC"]:::frontend
+  git[("k8s-handbook<br/>Git 仓库")]:::database
+  root["Application root<br/>App of Apps"]:::backend
+  podinfo["Application<br/>podinfo"]:::backend
+  kyverno["Application<br/>kyverno-policies"]:::backend
+  cluster["集群工作负载"]:::cloud
+
+  user -->|"访问"| ing
+  ing -->|"转发"| srv
+  srv -->|"拉取清单"| git
+  srv -->|"创建"| root
+  root -->|"监听目录"| git
+  root -->|"生成"| podinfo
+  root -->|"生成"| kyverno
+  podinfo -->|"同步"| cluster
+  kyverno -->|"同步"| cluster
+```
+
 ## 安装
 
 ```bash

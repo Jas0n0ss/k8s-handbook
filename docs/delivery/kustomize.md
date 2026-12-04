@@ -9,6 +9,33 @@ prereq: "Deployment、Service、ConfigMap 与 Secret"
 
 > 同一套 Deployment，在 dev 要 1 个副本、`v1.0` 镜像，在 prod 要探针、资源限制、TLS 证书和独立命名空间。为每个环境复制一份完整 YAML，迟早会漂移：改一个镜像 tag 要改四处，漏改一处就是事故。Kustomize 把公共部分写成 base，把差异写成 overlay 里的 patch，再用 `kubectl apply -k` 一次渲染并提交。
 
+先看整体结构：
+
+```mermaid
+%% title: Kustomize 的分层渲染与提交
+flowchart TD
+  base["base<br/>公共资源清单"]:::backend
+  dev["dev overlay<br/>副本 · 镜像"]:::frontend
+  prod["prod overlay<br/>标签 · 命名空间"]:::frontend
+  gen[("生成器<br/>名称带内容 hash")]:::database
+  patch["patch<br/>覆盖差异字段"]:::security
+  render["kustomize<br/>渲染纯 YAML"]:::cloud
+  diff["kubectl diff<br/>对比集群现状"]:::security
+  apply["kubectl apply -k<br/>提交"]:::cloud
+  cluster[("Kubernetes 集群")]:::database
+
+  dev -->|"引用"| base
+  prod -->|"引用"| base
+  prod -->|"叠加"| gen
+  prod -->|"叠加"| patch
+  base -->|"输入"| render
+  gen -->|"生成对象"| render
+  patch -->|"改写字段"| render
+  render -->|"渲染结果"| diff
+  diff -->|"确认差异"| apply
+  apply -->|"写入"| cluster
+```
+
 ## 你将学到
 
 - base/overlay 的分层模型，`kustomization.yaml` 各字段的职责边界。

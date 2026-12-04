@@ -13,6 +13,30 @@
 | `values.yaml` | 最后版本的 Helm values，与 Traefik 并存（不抢默认 IngressClass，独立 LB IP） |
 | `demo-ingress.yaml` | 带 rewrite 注解的经典 Ingress 示例 |
 
+先看新旧入口的迁移路径：
+
+```mermaid
+%% title: ingress-nginx 迁移到 Gateway API
+flowchart TD
+  dns["DNS 记录<br/>nginx.home.arpa"]:::external
+  old["ingress-nginx<br/>192.168.2.211"]:::frontend
+  new["Traefik<br/>Gateway API"]:::frontend
+  ing["Ingress<br/>rewrite 注解"]:::security
+  conv["ingress2gateway<br/>转换资源"]:::backend
+  gw["Gateway<br/>监听 80/443"]:::messagebus
+  route["HTTPRoute<br/>路径与权重"]:::security
+  svc["whoami Service"]:::backend
+
+  dns -->|"切换前"| old
+  dns -.->|"验证后"| new
+  old -->|"承载"| ing
+  ing -->|"导出"| conv
+  conv -->|"生成"| gw
+  new -->|"实现"| gw
+  gw -->|"绑定"| route
+  route -->|"转发"| svc
+```
+
 ## 安装（仅限存量 / 演练）
 
 ```bash

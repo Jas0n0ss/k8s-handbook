@@ -9,6 +9,33 @@ prereq: "StatefulSet、PVC、CRD/Operator 基础"
 
 > StatefulSet 只保证「有稳定名字和 PVC 的 Pod」，但数据库真正难的是主从切换、备份恢复、版本升级、扩缩容和故障自愈。Operator 把这些运维知识写成控制器，让「一个 CR 创建一个高可用集群」成为可能。
 
+先看整体结构：
+
+```mermaid
+%% title: Operator 托起的高可用集群
+flowchart TD
+  app["应用"]:::external
+  cr["Cluster CR<br/>demo-pg"]:::security
+  op["CNPG 控制器"]:::backend
+  sts["StatefulSet<br/>3 实例"]:::backend
+  primary["主实例"]:::backend
+  replica["备实例"]:::backend
+  rw["demo-pg-rw<br/>读写 Service"]:::messagebus
+  pvc[("PVC<br/>5Gi")]:::database
+  s3[("S3<br/>基础备份 + WAL")]:::database
+
+  app -->|"连接"| rw
+  rw -->|"转发"| primary
+  cr --> op
+  op -->|"创建"| sts
+  sts --> primary
+  sts --> replica
+  op -.->|"故障切换"| replica
+  op -->|"备份"| s3
+  primary -->|"WAL"| s3
+  sts -->|"挂载"| pvc
+```
+
 ## Operator 在做什么
 
 Operator = CRD + 控制器 + 领域知识。你提交一个 `Cluster` 或 `Kafka` 对象，控制器负责：

@@ -12,6 +12,29 @@
 | `metallb.yml` | 地址池 `192.168.2.210-192.168.2.250` + L2 宣告 |
 | `metallb-test.yml` | whoami 测试应用 + LoadBalancer Service（固定 `192.168.2.220`） |
 
+先看地址分配与宣告链路：
+
+```mermaid
+%% title: MetalLB L2 模式的地址分配与宣告
+flowchart TD
+  client["局域网客户端"]:::external
+  svc["Service<br/>type=LoadBalancer"]:::frontend
+  ctrl["MetalLB controller<br/>分配外部 IP"]:::backend
+  pool[("IPAddressPool<br/>192.168.2.210–250")]:::database
+  adv["L2Advertisement<br/>宣告策略"]:::security
+  speaker["MetalLB speaker<br/>ARP 应答"]:::messagebus
+  nic["节点网卡"]:::cloud
+
+  client -->|"访问 VIP"| nic
+  nic -->|"转发"| svc
+  svc -->|"待分配"| ctrl
+  ctrl -->|"选池"| pool
+  ctrl -->|"回写 IP"| svc
+  adv -->|"绑定"| pool
+  adv -->|"驱动"| speaker
+  speaker -->|"ARP 应答"| nic
+```
+
 ## 安装
 
 使用仓库内的快照：

@@ -9,6 +9,27 @@ prereq: "HPA、requests/limits、调度基础"
 
 > 扩容不触发，通常不是 HPA 坏了，而是指标链路、资源请求、节点容量或调度约束其中一环断了。自动伸缩要按「Pod 数 → Pod 资源 → 节点数」三层拆开看，批处理则要把队列与调度器一起考虑。
 
+先看三层伸缩链路：
+
+```mermaid
+%% title: 三层伸缩的触发链路
+flowchart TD
+  keda["KEDA<br/>读 Kafka 积压"]:::messagebus
+  metrics["metrics-server"]:::cloud
+  hpa["HPA<br/>副本数"]:::backend
+  vpa["VPA<br/>requests 建议"]:::security
+  deploy["Deployment<br/>副本"]:::backend
+  pending{"Pod Pending?"}:::security
+  karpenter["Karpenter / CA<br/>扩容节点池"]:::cloud
+
+  keda -->|"写入"| hpa
+  metrics -->|"指标"| hpa
+  hpa -->|"扩缩"| deploy
+  vpa -.->|"requests"| deploy
+  deploy -->|"调度"| pending
+  pending -->|"是"| karpenter
+```
+
 ## 三层伸缩
 
 | 层 | 工具 | 解决 |

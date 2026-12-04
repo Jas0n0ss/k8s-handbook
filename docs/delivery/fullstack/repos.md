@@ -9,6 +9,31 @@ prereq: "Kubernetes 基础、Git、Helm"
 
 > 流水线的起点不是 Tekton，而是「一次提交应该触发什么」。仓库怎么拆、分支怎么保护、Webhook 带什么信息、镜像 tag 怎么和提交对应，这四个决定会一直影响到回滚和审计。本章先把 Gitea 和 Harbor 准备好，让下一次 `git push` 能自动创建 PipelineRun。
 
+先看触发链路：
+
+```mermaid
+%% title: 从 git push 到 PipelineRun
+flowchart TD
+  dev(["开发者<br/>git push"]):::external
+  gitea["Gitea<br/>仓库 · Webhook"]:::backend
+  listener["EventListener<br/>集群内地址"]:::cloud
+  cel{"CEL 过滤"}:::security
+  binding["TriggerBinding<br/>取 commit SHA"]:::backend
+  run["PipelineRun<br/>Tekton"]:::cloud
+  robot["Harbor 机器人<br/>仅 push / pull"]:::security
+  harbor[("Harbor<br/>项目 shop")]:::database
+  deploy[("shop-deploy<br/>部署仓库")]:::database
+
+  dev -->|"git push"| gitea
+  gitea -->|"webhook"| listener
+  listener -->|"过滤事件"| cel
+  cel -->|"通过"| binding
+  binding -->|"revision"| run
+  run -->|"认证"| robot
+  robot -->|"push"| harbor
+  run -->|"写 tag"| deploy
+```
+
 ## 你将学到
 
 - 多仓库（每服务一仓）与单仓库多模块的取舍

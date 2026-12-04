@@ -12,6 +12,31 @@ Longhorn 把每个节点的本地磁盘组成分布式块存储，卷在多个�
 | `ingressroute.yaml` | BasicAuth + IngressRoute 暴露 `longhorn.home.arpa` |
 | `test-pvc.yaml` | 测试 PVC 和 Pod |
 
+先看卷的副本与备份路径：
+
+```mermaid
+%% title: Longhorn 卷的副本与备份路径
+flowchart TD
+  pod["应用 Pod"]:::frontend
+  pvc["PVC<br/>longhorn StorageClass"]:::backend
+  vol["Longhorn volume<br/>2 副本"]:::backend
+  r1[("副本<br/>节点 A 磁盘")]:::database
+  r2[("副本<br/>节点 B 磁盘")]:::database
+  snap["快照"]:::cloud
+  s3[("S3 桶<br/>seaweedfs")]:::database
+  tr["Traefik<br/>BasicAuth"]:::security
+  ui["Longhorn UI"]:::frontend
+
+  pod -->|"挂载"| pvc
+  pvc -->|"供给"| vol
+  vol -->|"复制"| r1
+  vol -->|"复制"| r2
+  vol -->|"创建"| snap
+  snap -->|"备份"| s3
+  tr -->|"转发"| ui
+  ui -->|"管理卷"| vol
+```
+
 ## 与本仓库其他存储方案对比
 
 | 方案 | 访问模式 | 高可用 | 快照 | 适用 |

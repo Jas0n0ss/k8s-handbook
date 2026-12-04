@@ -9,6 +9,36 @@ prereq: "Linux、容器基础、kubeadm 集群"
 
 > 同样是 Kubernetes，kubeadm、k3s、EKS 的运维方式完全不同；同样是容器，containerd、gVisor、Kata 的隔离边界也完全不同。这一章把「集群从哪来、容器怎么跑、本地怎么练」放在一张图里，帮你在选型时不混淆层次。
 
+先看整体分层：
+
+```mermaid
+%% title: CRI 链路与隔离运行时
+flowchart TD
+  managed["托管集群<br/>EKS/GKE/AKS"]:::cloud
+  self["自建集群<br/>kubeadm/k3s"]:::cloud
+  kubelet["kubelet"]:::backend
+  rc["RuntimeClass<br/>声明 handler"]:::security
+  cri["CRI 接口"]:::security
+  runtime["containerd / CRI-O"]:::backend
+  runc["runc<br/>namespace/cgroup"]:::backend
+  gvisor["gVisor runsc<br/>用户态内核"]:::security
+  kata["Kata<br/>轻量虚拟机"]:::security
+  sandbox["Pod sandbox"]:::external
+
+  managed --> kubelet
+  self --> kubelet
+  kubelet -->|"读取"| rc
+  kubelet -->|"调用"| cri
+  rc -.->|"handler"| cri
+  cri --> runtime
+  runtime -->|"默认"| runc
+  runtime -.->|"可选"| gvisor
+  runtime -.->|"可选"| kata
+  runc --> sandbox
+  gvisor --> sandbox
+  kata --> sandbox
+```
+
 ## 发行版与托管服务
 
 | 类型 | 代表 | 适合 |

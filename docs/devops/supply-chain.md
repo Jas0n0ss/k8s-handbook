@@ -26,6 +26,31 @@ prereq: "CI/CD、镜像仓库、Kubernetes 准入"
 | 证明 | SLSA provenance | 构建过程可信 |
 | 准入 | Kyverno/Gatekeeper | 拒绝不合规镜像 |
 
+先看这条链路的验证点：
+
+```mermaid
+%% title: 供应链的可验证链路
+flowchart TD
+  commit["源码 commit"]:::external
+  ci["CI 构建<br/>产出镜像"]:::backend
+  sbom["Syft 生成 SBOM"]:::backend
+  scan["Trivy 扫描"]:::security
+  sign["Cosign 签名 digest"]:::security
+  reg[("Harbor 镜像仓库<br/>digest + SBOM")]:::database
+  gate{"Kyverno 验签通过？"}:::security
+  deploy["部署到集群"]:::cloud
+  reject["拒绝并告警"]:::security
+
+  commit --> ci
+  ci -->|"生成"| sbom
+  sbom -->|"扫描"| scan
+  scan -->|"通过"| sign
+  sign -->|"推送"| reg
+  reg -->|"拉取"| gate
+  gate -->|"是"| deploy
+  gate -->|"否"| reject
+```
+
 ## SBOM 与扫描
 
 ```bash

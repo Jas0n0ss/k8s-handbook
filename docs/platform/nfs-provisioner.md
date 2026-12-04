@@ -13,6 +13,31 @@
 
 参考：https://github.com/kubernetes-sigs/nfs-subdir-external-provisioner
 
+先看动态供给与挂载链路：
+
+```mermaid
+%% title: NFS 动态供给与挂载链路
+flowchart TD
+  pvc["PVC<br/>ReadWriteMany"]:::frontend
+  sc["StorageClass<br/>nfs-client"]:::security
+  prov["nfs-provisioner<br/>创建子目录"]:::backend
+  nfs[("NFS 服务器<br/>/nfs 共享")]:::database
+  dir[("子目录<br/>pvc-xxx")]:::database
+  pv[("PV")]:::database
+  pod["测试 Pod"]:::frontend
+  kubelet["节点 kubelet<br/>NFS 客户端"]:::cloud
+
+  pvc -->|"引用"| sc
+  sc -->|"触发供给"| prov
+  prov -->|"创建"| dir
+  nfs -->|"包含"| dir
+  dir -->|"登记"| pv
+  pv -->|"绑定"| pvc
+  pod -->|"使用"| pvc
+  kubelet -->|"挂载"| pod
+  kubelet -->|"NFS 读写"| nfs
+```
+
 ## 1. 搭建 NFS 服务端
 
 在 NFS 服务器（示例 `192.168.2.101`）上执行：
