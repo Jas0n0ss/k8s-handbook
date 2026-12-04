@@ -70,7 +70,7 @@ test_stack() {
   done
 
   echo "-- 首页"
-  html=$(curl -fsS localhost:18080/ | head -5 || true)
+  html=$(curl -fsS --max-time 5 localhost:18080/ || true)
   echo "$html" | grep -q 'home.shop' || { echo "首页没有渲染 home.shop"; exit 1; }
 
   echo "-- 正常下单"
