@@ -363,9 +363,15 @@ cat /tmp/kafka.json
 publish order ... failed: ...
 ```
 
-Kafka 恢复后，历史事件不会自动补发——这就是为什么生产需要 outbox 表。
+Kafka 恢复后，outbox relay 会按退避重试，事件最终补发；`shop_outbox_pending` 会先升后降。验证：
 
-**观测**：`ShopOrderHighErrorRate` 不会触发（订单成功），但日志里能看到发布失败。应该再加一条「事件发布失败」的指标告警。
+```bash
+kubectl -n data run mysql-client --rm -it --image=mysql:8.4 --restart=Never -- \
+  mysql -h shop-mysql -ushop -p'ChangeMe-MySQL' shop \
+  -e "SELECT attempts, published_at IS NULL AS pending, last_error FROM outbox_events ORDER BY created_at DESC LIMIT 5;"
+```
+
+**观测**：`ShopOutboxBacklog` 会在积压超过 100 条且持续 10 分钟时触发；Kafka 恢复后 `shop_outbox_pending` 应回到 0。
 
 ### 演练六：灰度指标不达标
 
@@ -396,6 +402,57 @@ kubectl -n shop describe analysisrun -l rollouts.argoproj.io/rollout=order-servi
 kubectl argo rollouts -n shop undo order-service
 kubectl argo rollouts -n shop get rollout order-service
 ```
+
+## NetworkPolicy 实测
+
+kind 默认的 kindnet **不执行** NetworkPolicy，所以不能用它验证「拒绝」是否生效。用 Calico 起一个专用集群：
+
+```bash
+cd labs/delivery/fullstack
+./scripts/networkpolicy-test.sh
+```
+
+脚本会：
+
+1. 创建 `shop-np` kind 集群（关闭默认 CNI）；
+2. 安装 Calico，并把 IP 池改成 kind 的 `10.244.0.0/16`；
+3. 建一个 `np-test` 命名空间，服务端监听 8080，带 readiness/liveness 探针；
+4. 应用与生产等价的策略：默认拒绝 + 同命名空间放行 + `higress-system` 放行；
+5. 分别从同命名空间、`higress-system`、`np-denied` 访问，预期是「放行 / 放行 / 拒绝」；
+6. 同时检查服务端 Pod 是否 Ready，这等价于验证 kubelet 探针有没有被默认拒绝挡住。
+
+预期输出：
+
+```text
+[ok] server Ready，kubelet 探针未被 NetworkPolicy 阻断
+[ok] 同命名空间客户端放行
+[ok] higress-system 跨命名空间放行
+[ok] 其他命名空间按预期拒绝
+NetworkPolicy 实测通过
+```
+
+如果第一项失败，说明 CNI 把节点到 Pod 的探针也纳入策略。在该 CNI 上需要为节点 CIDR 放行健康检查端口，例如：
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-node-probes
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 192.168.2.0/24
+      ports:
+        - protocol: TCP
+          port: 8080
+```
+
+这是按环境变化的配置，不能直接写死进 base；先在目标 CNI 上跑脚本，再把结果回填到 `21-networkpolicy.yaml`。
+
+失败时脚本会保留 `shop-np` 集群，方便看 `kubectl describe pod` 和 Calico 日志；排查完 `kind delete cluster --name shop-np`。
 
 ## 回滚
 

@@ -68,6 +68,7 @@ scripts/               安装、验收、冒烟、清理
 cd labs/delivery/fullstack
 ./scripts/bootstrap.sh all            # 平台 → 数据 → Sonar → 可观测 → 镜像 → CI → 应用 → GitOps
 ./scripts/smoke.sh                    # 下单、幂等、库存、限流
+./scripts/networkpolicy-test.sh       # kind + Calico 实测默认拒绝/跨命名空间/探针
 ```
 
 首次会构建四个服务镜像和飞书桥接镜像，并把 `:bootstrap` / `:1.0.0` 推到 Harbor；没有资源跑 Sonar 时用 `INSTALL_SONAR=false`，已有镜像时用 `SKIP_IMAGES=true`。

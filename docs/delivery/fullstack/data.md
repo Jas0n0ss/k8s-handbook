@@ -142,6 +142,27 @@ CREATE TABLE IF NOT EXISTS orders (
 
 应用启动时 `ddl-auto: validate` 会校验实体与表是否一致，不一致直接失败——这是有意的，避免 Hibernate 在生产偷偷改表。
 
+### 事务性 outbox
+
+订单确认和事件入队必须同一个事务。`outbox_events` 与 `orders` 同库：
+
+```sql
+CREATE TABLE outbox_events (
+    id              VARCHAR(36)  NOT NULL PRIMARY KEY,
+    aggregate_type  VARCHAR(64)  NOT NULL,
+    aggregate_id    VARCHAR(36)  NOT NULL,
+    event_type      VARCHAR(64)  NOT NULL,
+    payload         VARCHAR(4000) NOT NULL,
+    published_at    DATETIME(3)  NULL,
+    next_attempt_at DATETIME(3)  NOT NULL,
+    attempts        INT          NOT NULL DEFAULT 0,
+    last_error      VARCHAR(512) NULL,
+    ...
+);
+```
+
+relay 每 2 秒用 `FOR UPDATE SKIP LOCKED` 抢一批未发送事件，同步发 Kafka；失败写 `attempts` 和指数退避时间。多副本不会抢同一行，但投递语义是**至少一次**，消费端要按 `orderId` 去重。
+
 ### 故障演练：杀主库
 
 ```bash
@@ -249,13 +270,13 @@ env:
     value: shop-kafka-kafka-bootstrap.data.svc.cluster.local:9092
 ```
 
-order 发布 `order-events`，key 是订单号，保证同一订单落到同一分区：
+order 不再直接同步发 Kafka。订单确认与 outbox 入队在一个事务里提交，relay 从 `outbox_events` 取事件后发布，key 是订单号，保证同一订单落到同一分区：
 
 ```java
-kafka.send("order-events", order.getId(), event);
+kafka.send("order-events", event.getAggregateId(), event.getPayload());
 ```
 
-Kafka 不可用时发送会失败，但订单已经落库。本文选择「先落库、后发事件」，并记录失败日志；生产需要 outbox 表 + 定时补偿，才能保证「订单成功 ⇒ 事件一定发出」。
+Kafka 不可用时 relay 记录 `attempts` 与 `last_error`，按 2/4/8… 秒退避；Kafka 恢复后继续补发。订单接口不会因为 Kafka 慢而阻塞，`shop_outbox_pending` 是指标上的第一信号。
 
 ### 故障演练：杀 broker
 

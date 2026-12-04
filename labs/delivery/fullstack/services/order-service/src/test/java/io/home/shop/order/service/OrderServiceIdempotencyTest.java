@@ -10,9 +10,6 @@ import java.math.BigDecimal;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.kafka.core.KafkaTemplate;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.home.shop.order.client.InventoryClient;
 import io.home.shop.order.client.PaymentClient;
@@ -27,16 +24,15 @@ class OrderServiceIdempotencyTest {
     private final OrderRepository repository = mock(OrderRepository.class);
     private final InventoryClient inventory = mock(InventoryClient.class);
     private final PaymentClient payment = mock(PaymentClient.class);
-    @SuppressWarnings("unchecked")
-    private final KafkaTemplate<String, String> kafka = mock(KafkaTemplate.class);
+    private final OrderCommitService commitService = mock(OrderCommitService.class);
 
     private final AppProperties props = new AppProperties(
             "http://inventory:8080", "http://payment:8080", "CNY",
             new BigDecimal("100000"), new BigDecimal("50000"), 5);
 
     private OrderService service() {
-        return new OrderService(repository, inventory, payment, kafka,
-                new ObjectMapper(), props, new SimpleMeterRegistry());
+        return new OrderService(repository, inventory, payment, commitService,
+                props, new SimpleMeterRegistry());
     }
 
     @Test
@@ -50,7 +46,7 @@ class OrderServiceIdempotencyTest {
 
         assertEquals(existing.getId(), response.id());
         assertEquals("tx-1", response.paymentTxId());
-        verifyNoInteractions(inventory, payment, kafka);
+        verifyNoInteractions(inventory, payment, commitService);
     }
 
     @Test

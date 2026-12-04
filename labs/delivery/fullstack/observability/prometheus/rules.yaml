@@ -67,6 +67,16 @@ spec:
             summary: "Pod {{ $labels.pod }} 15 分钟内重启超过 3 次"
             description: "查看 kubectl -n shop describe pod {{ $labels.pod }} 与上一次容器日志。"
 
+        - alert: ShopOutboxBacklog
+          expr: shop_outbox_pending > 100
+          for: 10m
+          labels:
+            severity: warning
+            service: order-service
+          annotations:
+            summary: "order-service outbox 积压超过 100 条"
+            description: "Kafka 可能不可用或 relay 停止；检查 shop_outbox_pending、order-service 日志与 Kafka broker。"
+
         - alert: ShopDeploymentNotReady
           expr: |
             kube_deployment_status_replicas_available{namespace="shop"}

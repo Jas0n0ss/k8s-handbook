@@ -37,8 +37,11 @@ test: ## 离线验收：YAML/Kustomize/Go/Rust/Java
 e2e: ## 集群验收 + 端到端
 	./scripts/verify.sh --cluster
 
-smoke: ## 入口冒烟（含限流）
+smoke: ## 入口冒烟（含限流、幂等）
 	./scripts/smoke.sh
+
+np-test: ## NetworkPolicy 实测（kind + Calico）
+	./scripts/networkpolicy-test.sh
 
 down: ## 删除演示命名空间（平台组件保留）
 	./scripts/bootstrap.sh --delete shop
@@ -46,4 +49,4 @@ down: ## 删除演示命名空间（平台组件保留）
 	./scripts/bootstrap.sh --delete observability
 	./scripts/bootstrap.sh --delete data
 
-.PHONY: help up platform data nacos observability shop gitops local local-test test e2e smoke down
+.PHONY: help up platform data nacos observability shop gitops local local-test test e2e smoke np-test down

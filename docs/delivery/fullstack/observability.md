@@ -261,6 +261,7 @@ web → POST /api/orders
 | `ShopOrderLatencyHigh` | P95 > 800ms 持续 5 分钟 | warning |
 | `ShopNoTraffic` | 10 分钟无请求 | warning |
 | `ShopPodRestarting` | 15 分钟重启 > 3 次 | warning |
+| `ShopOutboxBacklog` | outbox 积压 > 100 持续 10 分钟 | warning |
 | `ShopDeploymentNotReady` | 可用副本 < 期望 10 分钟 | warning |
 
 ### 路由
