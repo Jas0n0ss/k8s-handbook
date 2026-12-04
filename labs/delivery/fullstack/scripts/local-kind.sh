@@ -69,6 +69,10 @@ test_stack() {
     sleep 1
   done
 
+  echo "-- 首页"
+  html=$(curl -fsS localhost:18080/ | head -5 || true)
+  echo "$html" | grep -q 'home.shop' || { echo "首页没有渲染 home.shop"; exit 1; }
+
   echo "-- 正常下单"
   curl -fsS -X POST localhost:18080/api/orders \
     -H 'Content-Type: application/json' \
