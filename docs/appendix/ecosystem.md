@@ -16,6 +16,28 @@
 
 ---
 
+先看这些工具怎么配合：
+
+```mermaid
+%% title: 本地集群周围的常用工具
+flowchart TD
+  demo["2048 / EmojiVoto<br/>示例应用"]:::external
+  kubectl["kubectl<br/>apply / exec"]:::frontend
+  krew["krew<br/>插件管理器"]:::cloud
+  plugins["tree / who-can<br/>images"]:::backend
+  k9s["k9s<br/>终端 UI"]:::frontend
+  scan["Popeye<br/>集群打分"]:::security
+  local["kind / k3d<br/>本地集群"]:::cloud
+
+  demo -->|"apply -k"| kubectl
+  kubectl -->|"krew install"| krew
+  krew -->|"安装"| plugins
+  kubectl -->|"apply"| local
+  plugins -->|"查资源"| local
+  k9s -->|"浏览"| local
+  scan -->|"体检"| local
+```
+
 ## 1. 命令行神器
 
 | 工具 | 一句话 | 安装（macOS） |

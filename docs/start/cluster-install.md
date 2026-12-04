@@ -9,6 +9,28 @@ prereq: "环境与工具"
 
 > 这一章用 kubeadm 搭一个「1 控制面 + 3 工作节点」的集群，拆成可验证的五步：初始化控制面、配置 kubectl、安装 CNI、加入工作节点、逐项验收。每一步都给出命令、预期输出和这一步在节点上改了什么。
 
+先看部署的五步主线：
+
+```mermaid
+%% title: kubeadm 部署五步
+flowchart TD
+  init["1 kubeadm init<br/>cp-1 控制面"]:::backend
+  api["kube-apiserver<br/>静态 Pod"]:::backend
+  etcd[("etcd 数据")]:::database
+  kubeconfig["2 admin.conf"]:::frontend
+  cni["3 CNI 插件"]:::messagebus
+  workers["4 worker-1～3"]:::cloud
+  verify["5 八项验收"]:::security
+
+  init -->|"静态 Pod"| api
+  init -->|"写入清单"| etcd
+  api -->|"读写"| etcd
+  init -->|"生成"| kubeconfig
+  kubeconfig -->|"安装"| cni
+  cni -->|"节点 Ready"| workers
+  workers -->|"逐项确认"| verify
+```
+
 ## 你将学到
 
 - 用配置文件（而不是一长串参数）初始化控制面，以及每个字段的含义

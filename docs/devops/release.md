@@ -9,6 +9,30 @@ prereq: "Deployment、GitOps、可观测性"
 
 > 发布不是「把镜像推上去」，而是一次受控的变更：谁批准、影响哪些用户、失败如何回滚、数据库能否兼容。把发布当成工程问题，而不是勇气问题。
 
+一次发布要走完整链路：
+
+```mermaid
+%% title: 灰度发布与回滚闭环
+flowchart TD
+  chg["变更<br/>镜像 · 配置"]:::external
+  db[("数据库 expand<br/>回滚不删字段")]:::database
+  dev["dev 自动部署"]:::cloud
+  stg["staging 验证"]:::cloud
+  canary["金丝雀 5% → 25%"]:::messagebus
+  metric{"错误率 / P95 达标？"}:::security
+  full["放量 100%"]:::cloud
+  abort["abort 回滚旧 digest"]:::security
+
+  chg --> dev
+  chg -->|"迁移"| db
+  db -->|"兼容"| stg
+  dev -->|"晋级"| stg
+  stg -->|"发布"| canary
+  canary --> metric
+  metric -->|"达标"| full
+  metric -->|"失败"| abort
+```
+
 ## 发布单元
 
 一次发布至少包含四类变更：

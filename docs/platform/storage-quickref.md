@@ -2,6 +2,27 @@
 
 本仓库的实操目录：[local-path](/platform/local-path) · [NFS](/platform/nfs-provisioner) · [Longhorn](/platform/longhorn)。备份见 [Velero](/platform/velero)。
 
+先看各类存储的选型关系：
+
+```mermaid
+%% title: Kubernetes 存储方案的选型关系
+flowchart TD
+  pod["Pod<br/>volumeMounts"]:::frontend
+  pvc["PVC<br/>StorageClass"]:::backend
+  eph["EmptyDir / HostPath<br/>节点临时数据"]:::cloud
+  nfs[("NFS / CephFS<br/>RWX 共享文件")]:::database
+  local[("Local PV<br/>节点本地盘")]:::database
+  lh[("Longhorn<br/>多副本块存储")]:::database
+  csi["云厂商 CSI<br/>EBS / PD / 云盘"]:::external
+
+  pod -->|"临时卷"| eph
+  pod -->|"声明"| pvc
+  pvc -->|"nfs-client"| nfs
+  pvc -->|"local-storage"| local
+  pvc -->|"longhorn"| lh
+  pvc -->|"csi 驱动"| csi
+```
+
 ## Kubernetes 存储类型概览
 
 | 类型               | 描述                          | 典型使用场景                     |

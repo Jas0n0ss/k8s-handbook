@@ -9,6 +9,31 @@ prereq: "工作负载、存储与持久化、Service 与 DNS"
 
 > Deployment 把 Pod 当作可替换的零件，StatefulSet 则承认「每个副本都不一样」：名字、DNS、存储卷都必须跟着序号走。这一章用 etcd 三副本集群，把稳定身份、有序启停、PVC 模板和 partition 灰度一次讲透。
 
+先看稳定身份怎么落地：
+
+```mermaid
+%% title: StatefulSet 的稳定身份与存储
+flowchart TD
+  client["客户端 / peer"]:::external
+  sts["StatefulSet etcd"]:::backend
+  hsvc["Headless Service<br/>etcd-headless"]:::messagebus
+  pod0["etcd-0"]:::backend
+  pod1["etcd-1"]:::backend
+  pod2["etcd-2"]:::backend
+  pvc[("每副本独立 PVC")]:::database
+  order["有序启停<br/>partition 灰度"]:::security
+
+  client -->|"稳定 DNS"| hsvc
+  sts -->|"serviceName"| hsvc
+  hsvc -->|"A 记录"| pod0
+  hsvc -->|"A 记录"| pod1
+  hsvc -->|"A 记录"| pod2
+  pod0 -->|"挂载"| pvc
+  pod1 -->|"挂载"| pvc
+  pod2 -->|"挂载"| pvc
+  sts -->|"滚动升级"| order
+```
+
 ## 你将学到
 
 - StatefulSet 相对 Deployment 的三个额外保证

@@ -9,6 +9,31 @@ prereq: "GitOps、CI/CD、SRE、多集群基础"
 
 > 平台工程不是「把 Kubernetes 包一层 UI」，而是把组织的交付经验固化成一条自助的 Golden Path：开发者不需要成为 Kubernetes 专家，也能安全地申请环境、部署、观测和回滚。它既是产品，也是组织能力。
 
+先看 Golden Path 链路：
+
+```mermaid
+%% title: Golden Path 从脚手架到观测
+flowchart TD
+  dev["开发者"]:::external
+  tmpl["Backstage Template"]:::frontend
+  repo[("服务仓库<br/>Helm + CI")]:::database
+  ci["CI 构建镜像"]:::backend
+  gos[("GitOps 仓库")]:::database
+  argo["Argo CD 同步"]:::cloud
+  env["dev 环境"]:::cloud
+  obs["默认监控与告警"]:::messagebus
+  cat[("Software Catalog<br/>owner · runbook")]:::database
+
+  dev -->|"申请"| tmpl
+  tmpl -->|"生成"| repo
+  repo -->|"触发"| ci
+  ci -->|"digest"| gos
+  gos -->|"变更"| argo
+  argo -->|"部署"| env
+  env -->|"指标"| obs
+  argo -.->|"状态回写"| cat
+```
+
 ## 从 DevOps 到平台工程
 
 | 阶段 | 关注点 | 典型产出 |

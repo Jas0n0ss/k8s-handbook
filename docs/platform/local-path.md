@@ -12,6 +12,29 @@ Rancher 出品的轻量动态供给器：PVC 创建后，在 Pod 所在节点的
 | `pvc.yaml` | 128Mi 测试 PVC |
 | `pod.yaml` | 挂载该 PVC 的 nginx Pod |
 
+先看延迟绑定的完整流程：
+
+```mermaid
+%% title: local-path 卷的延迟绑定流程
+flowchart TD
+  pvc["PVC<br/>WaitForFirstConsumer"]:::frontend
+  sc["StorageClass<br/>local-path"]:::security
+  sched["kube-scheduler<br/>选定节点"]:::cloud
+  prov["local-path-provisioner<br/>创建目录"]:::backend
+  disk[("/opt/local-path-provisioner")]:::database
+  pv[("PV<br/>hostPath")]:::database
+  pod["业务 Pod"]:::frontend
+
+  pvc -->|"引用"| sc
+  sc -->|"延迟绑定"| sched
+  sched -->|"指定节点"| prov
+  prov -->|"建子目录"| disk
+  disk -->|"提供卷"| pv
+  pv -->|"绑定"| pvc
+  sched -->|"调度"| pod
+  pod -->|"挂载"| pv
+```
+
 ## 安装
 
 ```bash

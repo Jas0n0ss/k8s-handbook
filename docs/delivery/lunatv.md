@@ -6,6 +6,29 @@
 
 在集群中部署 LunaTV（镜像 `ghcr.io/moontechlab/lunatv`），使用 Apache Kvrocks 作为存储，数据通过 NFS 持久化，经 Traefik 暴露为 `tv.home.arpa`。
 
+先看访问与存储链路：
+
+```mermaid
+%% title: LunaTV 的访问与存储链路
+flowchart TD
+  user(["浏览器"]):::external
+  traefik["Traefik<br/>tv.home.arpa"]:::frontend
+  core["moontv-core<br/>:3000"]:::backend
+  kv["moontv-kvrocks<br/>:6666"]:::backend
+  auth[("Secret<br/>moontv-auth")]:::database
+  pvc[("PVC<br/>kvrocks-pvc")]:::database
+  pv[("PV<br/>nfs-client")]:::database
+  nfs["NFS<br/>192.168.2.101"]:::cloud
+
+  user -->|"HTTP"| traefik
+  traefik -->|"IngressRoute"| core
+  auth -.->|"注入凭据"| core
+  core -->|"读写数据"| kv
+  kv -->|"挂载"| pvc
+  pvc -->|"绑定"| pv
+  pv -->|"NFS 挂载"| nfs
+```
+
 ## 前置条件
 
 - NFS 服务端 `192.168.2.101:/nfs`（见 [storage/nfs-provisioner](/platform/nfs-provisioner)）

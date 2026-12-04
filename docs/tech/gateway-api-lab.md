@@ -11,6 +11,31 @@ Gateway API 是 Ingress 的继任者：角色分离（平台管 Gateway，应用
 | `traefik-gateway-values.yaml` | 叠加到 Traefik values，开启 Gateway provider |
 | `whoami-demo.yaml` | 两个版本的 whoami + HTTPRoute（路径、Header、权重、改写） |
 
+先看一次请求怎么走：
+
+```mermaid
+%% title: HTTPRoute 的路由规则
+flowchart TD
+  client["客户端<br/>gw.home.arpa"]:::external
+  gw["Gateway<br/>traefik-gateway"]:::frontend
+  route["HTTPRoute whoami<br/>域名 · 路径"]:::backend
+  hdr{"X-Canary: true？"}:::security
+  svc1[["Service<br/>whoami-v1"]]:::messagebus
+  svc2[["Service<br/>whoami-v2"]]:::messagebus
+  v1["whoami-v1<br/>2 副本"]:::backend
+  v2["whoami-v2<br/>1 副本"]:::backend
+
+  client -->|"HTTP"| gw
+  gw -->|"listener web"| route
+  route -->|"/v1"| svc1
+  route -->|"/v2"| svc2
+  route -->|"默认"| hdr
+  hdr -->|"命中"| svc2
+  hdr -->|"未命中"| svc1
+  svc1 -->|"转发"| v1
+  svc2 -->|"转发"| v2
+```
+
 ## IngressRoute 与 Gateway API 对照
 
 | 需求 | Traefik IngressRoute | Gateway API |

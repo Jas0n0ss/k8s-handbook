@@ -9,6 +9,31 @@ prereq: "Deployment、HPA、GPU/存储基础"
 
 > Serverless 把「缩到零、按事件触发」带进 Kubernetes；AI/数据栈把「GPU、模型、批处理、工作流」带进来。两者的共同点是：不能直接套用无状态 Web 服务的副本数与 HPA 策略。
 
+先看两条链路：
+
+```mermaid
+%% title: Serverless 与 AI 推理链路
+flowchart TD
+  client["客户端"]:::external
+  ingress["Kourier 网关"]:::messagebus
+  serving["Knative Serving<br/>缩到零"]:::frontend
+  pod["业务 Pod<br/>按请求扩缩"]:::backend
+  eventing[["Knative Eventing<br/>Broker / Trigger"]]:::messagebus
+  isvc["KServe<br/>InferenceService"]:::backend
+  engine["vLLM / sklearn<br/>推理引擎"]:::backend
+  gpu["GPU 节点"]:::cloud
+  model[("模型存储<br/>S3 / PVC")]:::database
+
+  client -->|"请求"| ingress
+  ingress -->|"路由"| serving
+  serving -->|"冷启动"| pod
+  eventing -->|"触发"| serving
+  client -->|"推理"| isvc
+  isvc --> engine
+  isvc -->|"加载"| model
+  engine --> gpu
+```
+
 ## Serverless：Knative 与事件驱动
 
 | 组件 | 作用 |

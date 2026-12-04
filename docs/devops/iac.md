@@ -9,6 +9,33 @@ prereq: "云网络、Kubernetes、Git"
 
 > IaC 不是「把命令写成脚本」，而是把基础设施变成可评审、可版本化、可重复应用的状态。Kubernetes 时代要管三层：云资源、集群生命周期、集群内资源；三层要用不同的工具与状态模型。
 
+三层边界先理清：
+
+```mermaid
+%% title: 三层 IaC 的工具分工
+flowchart TD
+  pr["Git PR 变更"]:::external
+  layer{"变更属于哪一层？"}:::security
+  tf["Terraform<br/>VPC · IAM · 节点池"]:::backend
+  capi["Cluster API<br/>Machine 控制器"]:::cloud
+  argo["Argo CD 同步"]:::cloud
+  state[("远程 state<br/>S3 + 锁")]:::database
+  cloud["云资源<br/>VPC · 数据库"]:::cloud
+  k8s["工作负载集群"]:::cloud
+  cp["Crossplane<br/>Database Claim"]:::backend
+
+  pr --> layer
+  layer -->|"云资源"| tf
+  layer -->|"集群"| capi
+  layer -->|"集群内"| argo
+  tf -->|"plan 审批"| cloud
+  tf -->|"读写"| state
+  capi -->|"扩缩"| k8s
+  argo -->|"下发"| k8s
+  k8s -->|"申请"| cp
+  cp -->|"RDS · Bucket"| cloud
+```
+
 ## 三层 IaC
 
 | 层 | 典型工具 | 管理对象 |

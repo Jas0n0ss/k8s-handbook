@@ -6,6 +6,31 @@
 
 Rancher 是多集群管理平台：图形化管理工作负载、导入或创建下游集群、统一认证和 RBAC。下面是三种常见安装方式，按你的网络环境选一种。
 
+先看三种暴露方式怎么选：
+
+```mermaid
+%% title: Rancher 三种暴露方式的选择
+flowchart TD
+  pub{"有公网域名？"}
+  multi{"要管多集群吗？"}
+  a["方式 A<br/>HTTP IngressRoute"]:::frontend
+  b["方式 B<br/>Let's Encrypt"]:::security
+  c["方式 C<br/>私有 CA"]:::security
+  tr["Traefik<br/>域名路由"]:::cloud
+  rs["Rancher<br/>cattle-system"]:::backend
+  ag["cattle-agent<br/>下游集群"]:::messagebus
+
+  pub -->|"否"| multi
+  pub -->|"是"| b
+  multi -->|"否"| a
+  multi -->|"是"| c
+  a -->|"接入"| tr
+  b -->|"接入"| tr
+  c -->|"接入"| tr
+  tr -->|"转发"| rs
+  rs -->|"HTTPS 管理"| ag
+```
+
 | 文件 | 说明 |
 | --- | --- |
 | `values.yml` | 方式 A 的 Helm values：`tls: external`、单副本、关闭 chart 自带 Ingress |

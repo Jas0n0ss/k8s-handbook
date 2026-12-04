@@ -9,6 +9,35 @@ prereq: "RBAC、Pod Security、镜像基础"
 
 > Kubernetes 的安全不是「装一个安全组件」，而是一条从镜像构建到准入的链路：镜像是否可信、密钥是否泄漏、Pod 是否越权、运行时是否被攻破。这一章把策略即代码、密钥管理、供应链与运行时安全放在同一条链路上。
 
+先看整体链路：
+
+```mermaid
+%% title: 镜像到运行时的安全链路
+flowchart TD
+  ci["CI 构建镜像"]:::backend
+  scan["Trivy 扫描<br/>生成 SBOM"]:::security
+  sign["Cosign 签名"]:::security
+  harbor[("Harbor<br/>镜像与 digest")]:::database
+  admit["准入校验<br/>签名 + 漏洞阈值"]:::security
+  psa["PSA / Kyverno<br/>Pod 策略"]:::security
+  pod["业务 Pod<br/>非 root · 只读根"]:::backend
+  vault[("Vault<br/>密钥存储")]:::database
+  eso["External Secrets<br/>Operator"]:::backend
+  secret[("Kubernetes Secret")]:::database
+  falco["Falco<br/>运行时检测"]:::security
+
+  ci -->|"扫描"| scan
+  scan -->|"签名"| sign
+  sign -->|"推送"| harbor
+  harbor -->|"按 digest"| admit
+  admit -->|"放行"| psa
+  psa -->|"创建"| pod
+  vault -->|"同步"| eso
+  eso -->|"生成"| secret
+  secret -->|"挂载"| pod
+  pod -.->|"异常 exec"| falco
+```
+
 ## 策略即代码
 
 | 工具 | 模型 | 特点 |

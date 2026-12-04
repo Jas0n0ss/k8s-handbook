@@ -9,6 +9,29 @@ prereq: "Linux、SSH、网络基础"
 
 > 90% 的集群部署失败，都能在安装前避免：swap 没关、内核模块没加载、时间不同步、cgroup 驱动不一致、镜像拉不到。这一章把「装之前该做的事」一次做对，每一步都给出验证命令和预期输出。
 
+先看节点准备的主线：
+
+```mermaid
+%% title: 节点准备与组件安装顺序
+flowchart TD
+  host["节点 Ubuntu 24.04"]:::cloud
+  prep["节点预检<br/>swap · 模块 · 时间"]:::security
+  cri["containerd<br/>SystemdCgroup=true"]:::backend
+  pkg["kubeadm<br/>kubelet · kubectl"]:::backend
+  mirror["hosts.toml<br/>镜像加速"]:::messagebus
+  reg["registry.k8s.io"]:::external
+  check["preflight.sh<br/>全部通过"]:::security
+  init["kubeadm init / join"]:::backend
+
+  host -->|"逐项预检"| prep
+  prep -->|"装运行时"| cri
+  cri -->|"装组件"| pkg
+  pkg -->|"跑脚本"| check
+  check -->|"全部 OK"| init
+  cri -->|"读配置"| mirror
+  mirror -.->|"拉取镜像"| reg
+```
+
 ## 你将学到
 
 - 两种实验环境的取舍：kind 与多节点虚拟机
