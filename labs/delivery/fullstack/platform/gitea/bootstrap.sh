@@ -68,5 +68,16 @@ for repo in order-service payment-service inventory-service web; do
   echo "==> ${repo} -> EventListener"
 done
 
+echo "==> 创建 CI token"
+api -X DELETE "${GITEA_URL}/api/v1/users/${GITEA_USER}/tokens/tekton-ci" >/dev/null 2>&1 || true
+TOKEN_JSON=$(api -X POST "${GITEA_URL}/api/v1/users/${GITEA_USER}/tokens" \
+  -d '{"name":"tekton-ci"}')
+GIT_TOKEN=$(echo "$TOKEN_JSON" | yq -r '.sha1 // .token // ""')
+if [[ -n "$GIT_TOKEN" && "$GIT_TOKEN" != "null" ]]; then
+  GIT_TOKEN="$GIT_TOKEN" "${ROOT}/scripts/ci-secrets.sh"
+else
+  echo "!! token 创建失败，手工在 Gitea 生成后运行：GIT_TOKEN=... scripts/ci-secrets.sh"
+fi
+
 echo
 echo "完成。仓库地址：${GITEA_URL}/${ORG}"

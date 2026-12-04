@@ -1,12 +1,50 @@
-# SonarQube（可选）
+# SonarQube：代码质量门禁
 
-CI 的 `sonarqube-scan` Task 只依赖一个可达的 `SONAR_HOST_URL` 和一个有分析权限的 token。可以用已有实例，也可以在本集群起一个：
+CI 的 `sonarqube-scan` Task 依赖一个可达的 `SONAR_HOST_URL` 和一个分析 token。`bootstrap.sh sonar` 会安装社区版、改掉默认密码并生成 token。
+
+## 安装
+
+```bash
+cd labs/delivery/fullstack
+./scripts/bootstrap.sh sonar
+```
+
+等价的 Helm 命令：
 
 ```bash
 helm repo add sonarqube https://SonarSource.github.io/helm-chart-sonarqube
-helm upgrade --install sonarqube sonarqube/sonarqube -n sonar --create-namespace -f values.yaml
+helm upgrade --install sonarqube sonarqube/sonarqube -n sonar --create-namespace \
+  -f platform/sonar/values.yaml --wait --timeout 20m
+bash platform/sonar/bootstrap.sh
 ```
 
-首次登录 `admin/admin`，改密码后在 **My Account → Security** 生成 token，写入 `ci-secrets` 的 `sonar-token`。
+`bootstrap.sh` 做三件事：
 
-社区版自带 PostgreSQL 子 chart，存储放 Longhorn；生产建议用托管 PostgreSQL，并给分析节点单独的资源池。
+1. 等 `http://sonarqube.sonar.svc:9000` 就绪；
+2. 把 `admin/admin` 改成 `SONAR_ADMIN_PASSWORD`（默认 `ChangeMe-Sonar-Admin`）；
+3. 生成 `tekton-ci` token，写入 `tekton-pipelines/sonar-auth`。
+
+CI Task 从 `sonar-auth` 读取 token，和 `ci-secrets` 分开，避免两处互相覆盖。
+
+## 访问
+
+```bash
+echo "192.168.2.220 sonar.home.arpa" | sudo tee -a /etc/hosts
+open http://sonar.home.arpa
+```
+
+## 关闭
+
+没有资源跑 Sonar 时：
+
+```bash
+INSTALL_SONAR=false ./scripts/bootstrap.sh all
+```
+
+同时把 `ci/tekton/07-eventlistener.yaml` 里的 `sonar-project` 改成空字符串，Pipeline 会跳过 `sonar` Task。
+
+## 说明
+
+- 社区版内置 Java/Go/JS 分析器，不再额外装插件。
+- 自带 PostgreSQL 子 chart，存储放 Longhorn；生产建议用托管 PostgreSQL。
+- 质量门禁是 `sonar.qualitygate.wait=true`，门禁不通过会阻断流水线。

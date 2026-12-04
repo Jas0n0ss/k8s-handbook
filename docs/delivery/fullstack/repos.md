@@ -187,17 +187,10 @@ cd labs/delivery/fullstack/platform/harbor
 - 项目 `shop`（私有）
 - 机器人 `robot$ci`，权限只有 repository push/pull、tag create、artifact read
 - `harbor-pull` Secret，写入 `shop`、`tekton-pipelines`、`observability`
+- `harbor-push` Secret（Tekton 的 Buildah 用）
+- `ci-secrets` 中的 `harbor-username` / `harbor-password`
 
-机器人账号的密码只显示一次，脚本会打印。把它写进 `ci-secrets`：
-
-```bash
-kubectl -n tekton-pipelines create secret generic ci-secrets \
-  --from-literal=harbor-username='robot$ci' \
-  --from-literal=harbor-password='<上一步输出>' \
-  --from-literal=git-token='<Gitea 访问令牌>' \
-  --from-literal=sonar-token='<Sonar token>' \
-  --dry-run=client -o yaml | kubectl apply -f -
-```
+Gitea 那一步还会创建 `tekton-ci` token 并写入 `ci-secrets/git-token`，Sonar 那一步写入 `sonar-auth`。这三个脚本合起来把 CI 凭证补齐，不需要手工拼 Secret。
 
 ## 镜像 tag 策略
 

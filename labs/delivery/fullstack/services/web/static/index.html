@@ -66,6 +66,11 @@
 <script>
 const form = document.querySelector('#order-form');
 const out = document.querySelector('#output');
+// 同一次提交（含失败重试）复用同一个 key，避免重复下单/扣款。
+let pendingKey = null;
+const newIdempotencyKey = () => (crypto.randomUUID
+  ? crypto.randomUUID()
+  : 'web-' + Date.now() + '-' + Math.random().toString(16).slice(2));
 const dot = document.querySelector('#dot');
 const statusText = document.querySelector('#status-text');
 
@@ -85,15 +90,21 @@ async function submit(e) {
     qty: Number(document.querySelector('#qty').value),
     amount: Number(document.querySelector('#amount').value)
   };
+  if (!pendingKey) pendingKey = newIdempotencyKey();
   try {
     const res = await fetch('/api/orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': pendingKey
+      },
       body: JSON.stringify(payload)
     });
     const body = await res.json().catch(() => ({}));
     out.textContent = JSON.stringify({ httpStatus: res.status, ...body }, null, 2);
     setStatus(res.ok ? 'ok' : 'bad', res.ok ? '下单成功' : '下单失败');
+    // 5xx 保留 key，重试仍是同一张订单；4xx 是确定性结果，换 key 允许重新下单。
+    if (res.status < 500) pendingKey = null;
     if (res.ok) refresh();
   } catch (err) {
     out.textContent = String(err);

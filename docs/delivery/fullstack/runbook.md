@@ -70,11 +70,16 @@ flowchart TB
 cd labs/delivery/fullstack
 ./scripts/bootstrap.sh platform
 ./scripts/bootstrap.sh data
+./scripts/bootstrap.sh sonar
 ./scripts/bootstrap.sh nacos
 ./scripts/bootstrap.sh observability
+./scripts/bootstrap.sh images
+./scripts/bootstrap.sh ci
 ./scripts/bootstrap.sh shop
 ./scripts/bootstrap.sh gitops
 ```
+
+或者一次执行 `./scripts/bootstrap.sh all`。首次会构建并推送镜像、安装 Sonar，整体需要 30–60 分钟。
 
 ### 步骤 1 · 平台
 
@@ -102,7 +107,16 @@ kubectl -n data logs job/mysql-bootstrap --tail=30
 
 MySQL 首次拉起需要 3–8 分钟。`InnoDBCluster` 的 `ONLINE` 是唯一可信的就绪信号。
 
-### 步骤 3 · Nacos
+### 步骤 3 · SonarQube
+
+```bash
+./scripts/bootstrap.sh sonar
+kubectl -n sonar get pods
+```
+
+`bootstrap` 会等 Sonar 就绪、改默认密码、生成 `tekton-ci` token，并写入 `tekton-pipelines/sonar-auth`。没有资源时跳过这一步，并把 EventListener 的 `sonar-project` 设为空。
+
+### 步骤 4 · Nacos
 
 ```bash
 ./scripts/bootstrap.sh nacos
@@ -113,7 +127,7 @@ curl -s http://nacos.home.arpa/nacos/v1/console/health/readiness
 
 三个 Nacos Pod 都是 `1/1 Running`，Job 输出 `publish order-service.yaml`。
 
-### 步骤 4 · 可观测
+### 步骤 5 · 可观测
 
 ```bash
 ./scripts/bootstrap.sh observability
@@ -122,7 +136,31 @@ kubectl -n observability get pods
 
 首次拉镜像较慢，尤其是 Prometheus。等所有 Pod `Running` 再做下一步。
 
-### 步骤 5 · 应用
+### 步骤 6 · 初始镜像
+
+```bash
+./scripts/bootstrap.sh images
+docker images | grep harbor.home.arpa/shop
+```
+
+预期看到四个服务 `:bootstrap` 与 `feishu-bridge:1.0.0`。如果 `docker login` 失败，先在宿主机信任 Harbor 证书：
+
+```bash
+sudo mkdir -p /etc/docker/certs.d/harbor.home.arpa
+kubectl -n higress-system get secret home-arpa-tls -o jsonpath='{.data.tls\.crt}' | base64 -d |   sudo tee /etc/docker/certs.d/harbor.home.arpa/ca.crt
+```
+
+### 步骤 7 · CI 与凭证
+
+```bash
+./scripts/bootstrap.sh ci
+kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
+kubectl -n tekton-pipelines get secret ci-secrets harbor-push sonar-auth
+```
+
+四个 Secret 都应由前面的 bootstrap 自动创建。没有 `git-token` 时，Gitea 那一步会打印手工命令。
+
+### 步骤 8 · 应用
 
 ```bash
 ./scripts/bootstrap.sh shop
@@ -140,7 +178,7 @@ inventory-service-...   2/2   Running
 
 如果 `0/2` 或 `1/2`，先看 `kubectl -n shop describe pod` 的 Events。最常见的是 `ImagePullBackOff`（Harbor 证书/凭证）和 `CreateContainerConfigError`（Secret 缺失）。
 
-### 步骤 6 · GitOps
+### 步骤 9 · GitOps
 
 ```bash
 ./scripts/bootstrap.sh gitops
@@ -156,11 +194,21 @@ kubectl -n argocd get applications
 ```bash
 curl -k -s -X POST https://shop.home.arpa/api/orders \
   -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: accept-001' \
   -d '{"sku":"SKU-001","qty":1,"amount":299.00}' | jq
 ```
 
+再发一次同一个 key，预期 `id` 与 `paymentTxId` 不变：
+
+```bash
+curl -k -s -X POST https://shop.home.arpa/api/orders \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: accept-001' \
+  -d '{"sku":"SKU-001","qty":1,"amount":299.00}' | jq '.id, .paymentTxId'
+```
+
 - [ ] 返回 `201`，`status=CONFIRMED`，有 `paymentTxId`
-- [ ] 再发一次相同订单号（如需幂等测试，用固定 `orderId` 的接口变体）不会重复扣款
+- [ ] 用同一个 `Idempotency-Key` 连发两次，返回同一个 `id` 与 `paymentTxId`，库存只扣一次
 - [ ] 超量下单返回 `409`，带 `remaining`
 - [ ] 非法 SKU 返回 `422`
 - [ ] `GET /api/orders?limit=10` 能看到刚创建的订单

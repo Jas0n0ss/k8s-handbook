@@ -109,3 +109,25 @@ spec:
                 name: harbor-core
                 port:
                   number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sonarqube
+  namespace: sonar
+spec:
+  ingressClassName: higress
+  tls:
+    - hosts: ["sonar.home.arpa"]
+      secretName: home-arpa-tls
+  rules:
+    - host: sonar.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sonarqube
+                port:
+                  number: 9000

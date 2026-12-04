@@ -28,6 +28,25 @@ check "POST /api/orders" 201 "$code"
 jq -e '.status == "CONFIRMED" and .paymentTxId != null' /tmp/smoke-ok.json >/dev/null \
   && echo "   订单已确认，支付流水 $(jq -r .paymentTxId /tmp/smoke-ok.json)"
 
+echo "== 幂等重放（同一个 Idempotency-Key）"
+KEY="smoke-$(date +%s)"
+for i in 1 2; do
+  code=$(curl -s -o "/tmp/smoke-idem-${i}.json" -w '%{http_code}' -X POST "$BASE/api/orders" \
+    -H 'Content-Type: application/json' -H "Idempotency-Key: ${KEY}" \
+    -d '{"sku":"SKU-002","qty":1,"amount":1999.00}')
+  check "POST idempotent ${i}" 201 "$code"
+done
+ID1=$(jq -r .id /tmp/smoke-idem-1.json)
+ID2=$(jq -r .id /tmp/smoke-idem-2.json)
+[[ "$ID1" == "$ID2" ]] && echo "[ok] 同一个 key 返回同一订单 ${ID1}" || {
+  echo "[bad] key 相同但订单不同: ${ID1} != ${ID2}"; FAIL=$((FAIL+1))
+}
+TX1=$(jq -r .paymentTxId /tmp/smoke-idem-1.json)
+TX2=$(jq -r .paymentTxId /tmp/smoke-idem-2.json)
+[[ "$TX1" == "$TX2" ]] && echo "[ok] 未重复扣款，流水 ${TX1}" || {
+  echo "[bad] 重复扣款: ${TX1} != ${TX2}"; FAIL=$((FAIL+1))
+}
+
 echo "== 库存不足"
 code=$(curl -s -o /tmp/smoke-409.json -w '%{http_code}' -X POST "$BASE/api/orders" \
   -H 'Content-Type: application/json' -d '{"sku":"SKU-003","qty":5,"amount":9999.00}')

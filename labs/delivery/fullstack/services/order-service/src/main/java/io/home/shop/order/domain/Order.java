@@ -40,6 +40,9 @@ public class Order {
     @Column(name = "payment_tx_id", length = 64)
     private String paymentTxId;
 
+    @Column(name = "idempotency_key", length = 64, unique = true)
+    private String idempotencyKey;
+
     @Column(length = 255)
     private String reason;
 
@@ -52,8 +55,9 @@ public class Order {
     protected Order() {
     }
 
-    public Order(String sku, int qty, BigDecimal amount, String currency) {
+    public Order(String sku, int qty, BigDecimal amount, String currency, String idempotencyKey) {
         this.id = UUID.randomUUID().toString();
+        this.idempotencyKey = idempotencyKey;
         this.sku = sku;
         this.qty = qty;
         this.amount = amount;
@@ -115,6 +119,10 @@ public class Order {
 
     public String getPaymentTxId() {
         return paymentTxId;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
     }
 
     public String getReason() {

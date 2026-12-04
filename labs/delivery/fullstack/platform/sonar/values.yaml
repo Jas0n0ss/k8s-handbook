@@ -1,5 +1,6 @@
-# 可选：代码质量门禁。helm upgrade --install sonarqube sonarqube/sonarqube -n sonar --create-namespace -f values.yaml
+# helm upgrade --install sonarqube sonarqube/sonarqube -n sonar --create-namespace -f values.yaml
 edition: community
+fullnameOverride: sonarqube
 
 persistence:
   enabled: true
@@ -24,6 +25,9 @@ resources:
     cpu: "2"
     memory: 4Gi
 
+# 社区版已内置 Java/Go/JS 分析器，不再额外装插件，避免版本不匹配。
 plugins:
-  install:
-    - https://github.com/SonarSource/sonar-java/releases/download/8.10.0.31524/sonar-java-plugin-8.10.0.31524.jar
+  install: []
+
+sonarProperties:
+  sonar.forceAuthentication: "true"
