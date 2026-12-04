@@ -1,0 +1,26 @@
+server:
+  port: 8082
+
+dubbo:
+  application:
+    register-mode: interface
+    metadata-type: local
+    name: cart-service
+    qos-enable: false
+  registry:
+    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+  protocol:
+    name: dubbo
+    port: 20880
+  consumer:
+    check: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

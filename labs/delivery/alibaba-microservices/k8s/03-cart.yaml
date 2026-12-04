@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart-service
+  namespace: shop
+  labels:
+    app: cart-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cart-service
+  template:
+    metadata:
+      labels:
+        app: cart-service
+    spec:
+      containers:
+        - name: cart-service
+          image: k8s-handbook/cart-service:1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: NACOS_ADDR
+              value: nacos:8848
+            - name: DUBBO_APPLICATION_REGISTER_MODE
+              value: interface
+            - name: DUBBO_APPLICATION_METADATA_TYPE
+              value: local
+          ports:
+            - name: http
+              containerPort: 8082
+            - name: dubbo
+              containerPort: 20880
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 40
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart-service
+  namespace: shop
+spec:
+  selector:
+    app: cart-service
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
+    - name: dubbo
+      port: 20880
+      targetPort: dubbo

@@ -90,6 +90,7 @@ export const STRUCTURE: Part[] = [
       'delivery/gitlab',
       'delivery/wordpress',
       'delivery/microservices',
+      'delivery/alibaba-microservices',
       'delivery/private-cloud',
       'delivery/dashboards',
       'delivery/lunatv',

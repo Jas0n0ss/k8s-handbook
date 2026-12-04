@@ -1,0 +1,76 @@
+services:
+  nacos:
+    build: ./nacos
+    image: k8s-handbook/nacos:2.4.3
+    environment:
+      MODE: standalone
+    ports:
+      - "8848:8848"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8848/nacos/v1/console/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  product-service:
+    build:
+      context: ./services
+      args:
+        SERVICE: product-service
+    image: k8s-handbook/product-service:1.0.0
+    environment:
+      NACOS_ADDR: nacos:8848
+    depends_on:
+      nacos:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+
+  cart-service:
+    build:
+      context: ./services
+      args:
+        SERVICE: cart-service
+    image: k8s-handbook/cart-service:1.0.0
+    environment:
+      NACOS_ADDR: nacos:8848
+      DUBBO_APPLICATION_REGISTER_MODE: interface
+      DUBBO_APPLICATION_METADATA_TYPE: local
+    depends_on:
+      nacos:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+      - "20880:20880"
+
+  checkout-service:
+    build:
+      context: ./services
+      args:
+        SERVICE: checkout-service
+    image: k8s-handbook/checkout-service:1.0.0
+    environment:
+      NACOS_ADDR: nacos:8848
+      DUBBO_APPLICATION_REGISTER_MODE: interface
+      DUBBO_APPLICATION_METADATA_TYPE: local
+    depends_on:
+      nacos:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+
+  frontend:
+    build:
+      context: ./services
+      args:
+        SERVICE: frontend
+    image: k8s-handbook/frontend:1.0.0
+    environment:
+      NACOS_ADDR: nacos:8848
+      DUBBO_APPLICATION_REGISTER_MODE: interface
+      DUBBO_APPLICATION_METADATA_TYPE: local
+    depends_on:
+      nacos:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
