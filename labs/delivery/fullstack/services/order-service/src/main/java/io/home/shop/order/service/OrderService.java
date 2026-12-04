@@ -1,15 +1,11 @@
 package io.home.shop.order.service;
 
 import java.util.List;
-import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.home.shop.order.client.DependencyException;
 import io.home.shop.order.client.InsufficientStockException;
@@ -33,28 +29,24 @@ import io.micrometer.core.instrument.MeterRegistry;
 public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
-    private static final String TOPIC = "order-events";
 
     private final OrderRepository repository;
     private final InventoryClient inventory;
     private final PaymentClient payment;
-    private final KafkaTemplate<String, String> kafka;
-    private final ObjectMapper mapper;
+    private final OrderCommitService commitService;
     private final AppProperties properties;
     private final MeterRegistry meterRegistry;
 
     public OrderService(OrderRepository repository,
                         InventoryClient inventory,
                         PaymentClient payment,
-                        KafkaTemplate<String, String> kafka,
-                        ObjectMapper mapper,
+                        OrderCommitService commitService,
                         AppProperties properties,
                         MeterRegistry meterRegistry) {
         this.repository = repository;
         this.inventory = inventory;
         this.payment = payment;
-        this.kafka = kafka;
-        this.mapper = mapper;
+        this.commitService = commitService;
         this.properties = properties;
         this.meterRegistry = meterRegistry;
     }
@@ -103,10 +95,8 @@ public class OrderService {
                 throw new PaymentDeclinedException(paid == null ? "empty payment response" : paid.reason());
             }
 
-            order.confirm(paid.txId());
-            repository.save(order);
+            commitService.confirmAndEnqueue(order, paid.txId());
             count("confirmed");
-            publish(order);
             return OrderResponse.from(order);
         } catch (InsufficientStockException e) {
             order.reject("insufficient stock");
@@ -157,27 +147,6 @@ public class OrderService {
         }
         order.fail(reason);
         repository.save(order);
-    }
-
-    private void publish(Order order) {
-        try {
-            String event = mapper.writeValueAsString(Map.of(
-                    "orderId", order.getId(),
-                    "sku", order.getSku(),
-                    "qty", order.getQty(),
-                    "amount", order.getAmount(),
-                    "currency", order.getCurrency(),
-                    "status", order.getStatus().name(),
-                    "createdAt", order.getCreatedAt().toString()));
-            kafka.send(TOPIC, order.getId(), event)
-                    .whenComplete((result, ex) -> {
-                        if (ex != null) {
-                            log.warn("publish order {} failed: {}", order.getId(), ex.getMessage());
-                        }
-                    });
-        } catch (Exception e) {
-            log.warn("serialize order event failed: {}", e.getMessage());
-        }
     }
 
     private void count(String status) {

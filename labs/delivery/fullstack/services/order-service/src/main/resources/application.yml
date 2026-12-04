@@ -43,6 +43,10 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+  task:
+    scheduling:
+      pool:
+        size: 2
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:shop-kafka-kafka-bootstrap.data.svc:9092}
     producer:
@@ -52,6 +56,8 @@ spring:
         max.block.ms: 2000
         delivery.timeout.ms: 5000
         request.timeout.ms: 3000
+        enable.idempotence: true
+        acks: all
 
 shop:
   inventory-url: ${INVENTORY_URL:http://inventory-service:8080}
@@ -60,6 +66,9 @@ shop:
   max-amount: 100000
   max-item-amount: 50000
   max-qty: 5
+  outbox:
+    batch-size: 50
+    poll-interval-ms: 2000
 
 management:
   endpoints:
