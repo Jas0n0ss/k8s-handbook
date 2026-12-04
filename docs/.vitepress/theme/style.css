@@ -20,12 +20,13 @@
   --vp-c-brand-soft: rgba(109, 155, 245, 0.16);
 }
 
-/* 正文表格：固定布局，所有单元格在正文栏内换行，不允许撑出容器 */
+/* 正文表格：自动布局。浏览器按每列内容长度分配宽度，
+   长内容列自动变宽，短内容列自动收窄；所有单元格允许换行。 */
 .vp-doc table {
   display: table;
   width: 100%;
   max-width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
   font-size: 14px;
 }
 .vp-doc th,
@@ -33,19 +34,17 @@
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-word;
+  padding: 8px 10px;
+  vertical-align: top;
 }
 .vp-doc td code {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* 第一列放路径/键名，最后一列放说明，给它们多一点宽度，正文列自动均分 */
+/* 第一列通常放工具名/键名/路径，给一个最小宽度，避免 kubeadm 这类单词被拆开 */
 .vp-doc th:first-child,
 .vp-doc td:first-child {
-  width: 28%;
-}
-.vp-doc th:last-child,
-.vp-doc td:last-child {
-  width: 30%;
+  min-width: 96px;
 }
 
 /* 首页特性卡片 */

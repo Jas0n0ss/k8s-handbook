@@ -160,7 +160,7 @@ kubectl -n kube-system get pod
 
 ## 与 k3s 的区别
 
-| | RKE2 | k3s |
+| 对比项 | RKE2 | k3s |
 | --- | --- | --- |
 | 定位 | 数据中心、合规 | 边缘、资源受限 |
 | 数据存储 | 只用 etcd | etcd 或 SQLite / 外部数据库 |

@@ -12,6 +12,10 @@
 4. **部署**：推送后由 GitHub Actions（[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)）自动构建并部署到 Cloudflare Pages 项目 `k8s-handbook`，不需要手动跑 `deploy.sh`。
 5. **确认**：用 `gh run list --limit 1` 或 `gh api repos/Jas0n0ss/k8s-handbook/actions/runs` 确认这次部署成功；失败就修好再推一次，并在回复里说明原因。
 
+## 表格
+
+所有表格遵守 [TABLE_GUIDE.md](TABLE_GUIDE.md)：`table-layout: auto`、单元格自动换行、688px 内不横向滚动。新增或修改表格后跑 `npm run lint:tables`，再按下面的发布流程走。
+
 ## 边界
 
 - 不手动执行 `npx wrangler pages deploy`，除非 CI 不可用且用户明确要求。
