@@ -127,6 +127,8 @@ async function render() {
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'base',
+        // Mermaid 12 的 base 主题默认是 neo look（阴影 + 渐变描边），压成经典平面样式
+        look: 'classic',
         themeVariables: { ...themeVariables(isDark.value), fontFamily: 'inherit', fontSize: '13px' },
         flowchart: narrow
           ? { curve: 'basis', nodeSpacing: horizontal ? 10 : 12, rankSpacing: 26, padding: horizontal ? 6 : 8, diagramPadding: 4, htmlLabels: true, wrappingWidth: horizontal ? wrapNarrow : wrapWide }
