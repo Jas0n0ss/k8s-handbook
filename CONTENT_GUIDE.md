@@ -93,6 +93,26 @@ pod/speaker-xxxxx condition met
 - 不写版权声明、公众号二维码、广告；少用装饰性 emoji。
 - 示例 IP、域名统一按 [实验环境约定](docs/appendix/lab-environment.md)；密码一律用 `ChangeMe-*` 占位，不提交私钥。
 
+## 内容宽度（硬约束）
+
+正文栏宽度约 **688px**，任何元素都不得让页面出现横向滚动。
+
+| 内容 | 规则 |
+| --- | --- |
+| 表格 | `table-layout: fixed`、宽度 100%；单元格允许换行；列数尽量 ≤5，列太多就拆成两张表或把细节移到 `::: details` |
+| 表格里的路径/代码 | 允许在单元格内换行，不允许用 `nowrap` 把表撑宽 |
+| 代码块 | 在自身容器内横向滚动，不撑宽页面 |
+| 图片 / iframe | `max-width: 100%` |
+| Mermaid | 按 [mermaid-design 落地规范](mermaid-design/references/k8s-handbook-layout.md)，688px 内两行或纵向 |
+
+验收方式：在 1440px 视口打开页面，确认
+
+```js
+document.documentElement.scrollWidth === document.documentElement.clientWidth
+```
+
+并且表格的 `scrollWidth === clientWidth`。CSS 统一在 `docs/.vitepress/theme/style.css` 维护，不要在单篇文章里写行内宽度。
+
 ## 构建检查
 
 ```bash
