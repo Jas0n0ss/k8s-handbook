@@ -43,7 +43,7 @@ jobs:
       - name: Verify
         working-directory: labs/delivery/fullstack
         env:
-          SKIP_JAVA: "1"
+          SKIP_JAVA: "true"
         run: ./scripts/verify.sh
 
   java:
