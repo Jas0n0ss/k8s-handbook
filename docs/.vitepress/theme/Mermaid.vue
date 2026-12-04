@@ -129,6 +129,7 @@ async function render() {
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'base',
+        look: 'classic',
         themeVariables: { ...themeVariables(isDark.value), fontFamily: 'inherit', fontSize: '13px' },
         flowchart: narrow
           ? { curve: 'basis', nodeSpacing: 12, rankSpacing: 26, padding: 8, diagramPadding: 4, htmlLabels: true, wrappingWidth: wrap }

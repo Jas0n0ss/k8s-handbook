@@ -38,18 +38,24 @@ prereq: "Docker、Deployment、Service、Nacos 基础概念"
 
 ```mermaid
 %% title: Spring Cloud Alibaba 微服务调用关系
-flowchart TB
-  browser("浏览器"):::external --> fe("frontend<br/>:8080"):::frontend
-  fe -->|"HTTP · 负载均衡"| product("product-service<br/>2 副本"):::backend
-  fe -->|"Dubbo RPC"| cart("cart-service<br/>:20880"):::messagebus
-  fe -->|"HTTP"| co("checkout-service<br/>:8083"):::security
+flowchart TD
+  browser(["浏览器"]):::external
+  fe["frontend<br/>:8080"]:::frontend
+  product["product-service<br/>2 副本"]:::backend
+  cart["cart-service<br/>:20880"]:::messagebus
+  co["checkout-service<br/>:8083"]:::security
+  nacos[("Nacos 2.4.3<br/>注册 + 配置")]:::database
+
+  browser --> fe
+  fe -->|"HTTP"| product
+  fe -->|"Dubbo"| cart
+  fe -->|"HTTP"| co
   co -->|"HTTP"| product
   co -->|"Dubbo"| cart
-  nacos[("Nacos 2.4.3<br/>注册 + 配置")]:::database
-  fe -.注册 / 订阅.-> nacos
-  product -.注册.-> nacos
-  cart -.注册.-> nacos
-  co -.注册.-> nacos
+  fe -.->|"注册 / 订阅"| nacos
+  product -.->|"注册"| nacos
+  cart -.->|"注册"| nacos
+  co -.->|"注册"| nacos
 ```
 
 > 图：HTTP 调用走 Nacos 实例列表 + Spring Cloud LoadBalancer；Dubbo 调用走 Nacos 注册中心 + Dubbo 协议。两条路径都不经过 Kubernetes Service 的 ClusterIP。
@@ -59,22 +65,19 @@ flowchart TB
 sequenceDiagram
   autonumber
   participant B as 浏览器
-  participant F as frontend
-  participant N as Nacos
-  participant C as cart-service
-  participant K as checkout-service
-  participant P as product-service
-  B->>F: POST /checkout
-  F->>N: 订阅 checkout-service
-  F->>K: POST /api/checkout?user=demo
-  K->>N: 订阅 cart-service / product-service
-  K->>C: Dubbo items("demo")
-  C-->>K: [{productId, quantity}]
-  K->>P: GET /api/products/{id}
-  P-->>K: 商品与价格
-  K->>C: Dubbo clear("demo")
-  K-->>F: 订单号 + 总价
-  F-->>B: order.html
+  participant F as 前端
+  participant C as 购物车
+  participant K as 结算
+  participant P as 商品
+  B->>F: 提交结算
+  F->>K: 创建订单
+  K->>C: Dubbo 读取购物车
+  C-->>K: 商品与数量
+  K->>P: 查询商品价格
+  P-->>K: 单价与名称
+  K->>C: Dubbo 清空购物车
+  K-->>F: 订单号与总价
+  F-->>B: 结算结果
 ```
 
 ## 组件原理
