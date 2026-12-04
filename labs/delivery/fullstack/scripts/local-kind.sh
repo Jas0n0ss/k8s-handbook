@@ -121,7 +121,13 @@ test_stack() {
     [ "${published:-0}" -ge 1 ] && break
     sleep 2
   done
-  [ "${published:-0}" -ge 1 ] || { echo "outbox 没有已发布事件"; exit 1; }
+  [ "${published:-0}" -ge 1 ] || {
+    echo "outbox 没有已发布事件，当前行："
+    kubectl -n shop-local exec deploy/mysql -- sh -c \
+      'mysql -t -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT id,attempts,published_at,next_attempt_at,last_error,NOW(6) AS db_now FROM outbox_events ORDER BY created_at DESC LIMIT 5"' \
+      || true
+    exit 1
+  }
   echo "outbox published rows: $published"
 
   msg=$(timeout 30 kubectl -n shop-local exec deploy/kafka -- \

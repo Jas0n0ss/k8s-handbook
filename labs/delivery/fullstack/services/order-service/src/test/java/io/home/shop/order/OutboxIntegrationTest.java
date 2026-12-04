@@ -36,7 +36,6 @@ import io.home.shop.order.domain.OrderStatus;
 import io.home.shop.order.domain.OutboxEvent;
 import io.home.shop.order.domain.OutboxEventRepository;
 import io.home.shop.order.service.OrderCommitService;
-import io.home.shop.order.service.OutboxService;
 
 /**
  * 真实 MySQL + 真实 Kafka：验证 Flyway、FOR UPDATE SKIP LOCKED、订单确认与 outbox 同事务、
@@ -47,7 +46,6 @@ import io.home.shop.order.service.OutboxService;
         "spring.cloud.nacos.discovery.enabled=false",
         "spring.cloud.nacos.config.enabled=false",
         "spring.cloud.service-registry.auto-registration.enabled=false",
-        "shop.outbox.poll-interval-ms=3600000",
         "logging.level.com.alibaba.nacos=ERROR"
 })
 @Testcontainers(disabledWithoutDocker = true)
@@ -80,9 +78,6 @@ class OutboxIntegrationTest {
     @Autowired
     private OrderCommitService commitService;
 
-    @Autowired
-    private OutboxService outboxService;
-
     @BeforeEach
     void clean() {
         outbox.deleteAll();
@@ -90,26 +85,23 @@ class OutboxIntegrationTest {
     }
 
     @Test
-    void orderConfirmationAndOutboxPublishToRealKafka() throws Exception {
+    void schedulerPublishesOutboxToRealKafka() throws Exception {
         createTopic();
-
-        Order order = new Order("SKU-001", 1, new BigDecimal("299.00"), "CNY", "it-key-1");
-        orders.saveAndFlush(order);
-
-        commitService.confirmAndEnqueue(order, "tx-it-1");
-
-        assertEquals(OrderStatus.CONFIRMED,
-                orders.findById(order.getId()).orElseThrow().getStatus());
-        assertEquals(1, outbox.count());
 
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps())) {
             consumer.subscribe(List.of("order-events"));
             consumer.poll(Duration.ofMillis(500));
 
-            int processed = outboxService.publishBatch();
-            assertEquals(1, processed);
+            Order order = new Order("SKU-001", 1, new BigDecimal("299.00"), "CNY", "it-key-1");
+            orders.saveAndFlush(order);
+            commitService.confirmAndEnqueue(order, "tx-it-1");
 
-            OutboxEvent event = outbox.findAll().get(0);
+            assertEquals(OrderStatus.CONFIRMED,
+                    orders.findById(order.getId()).orElseThrow().getStatus());
+            assertEquals(1, outbox.count());
+
+            // 不直接调用 publishBatch：等 @Scheduled relay 自己把事件发出去。
+            OutboxEvent event = awaitPublished(Duration.ofSeconds(20));
             assertNotNull(event.getPublishedAt());
 
             ConsumerRecord<String, String> found = pollFor(consumer, order.getId());
@@ -118,6 +110,18 @@ class OutboxIntegrationTest {
             assertTrue(found.value().contains("order.confirmed"));
             assertTrue(found.value().contains("SKU-001"));
         }
+    }
+
+    private OutboxEvent awaitPublished(Duration timeout) throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline) {
+            var events = outbox.findAll();
+            if (!events.isEmpty() && events.get(0).getPublishedAt() != null) {
+                return events.get(0);
+            }
+            Thread.sleep(500);
+        }
+        return outbox.findAll().stream().findFirst().orElse(null);
     }
 
     private void createTopic() throws Exception {
