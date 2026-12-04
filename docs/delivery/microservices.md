@@ -52,7 +52,7 @@ flowchart TB
 > 图：请求从入口进入 frontend，再扇出到各后端；checkout 串起购物车、支付、发货、邮件；链路数据经 Collector 汇入 Jaeger。
 
 ::: tip Java 生态的同类案例
-国内课程常用 mall 商城 + Nacos + SkyWalking 做这一章，组件更多（MySQL 主从、Nacos 集群、Redis Sentinel、RabbitMQ、MongoDB、Elasticsearch），完整跑起来至少要 3 台 4C8G。思路完全一样：先基础服务、后业务服务，注册中心与配置中心先于应用。本章选 Online Boutique 是因为它能在小集群里完整复现，链路追踪改用厂商中立的 OpenTelemetry。
+国内课程常用 mall 商城 + Nacos + SkyWalking 做这一章，组件更多（MySQL 主从、Nacos 集群、Redis Sentinel、RabbitMQ、MongoDB、Elasticsearch），完整跑起来至少要 3 台 4C8G。思路完全一样：先基础服务、后业务服务，注册中心与配置中心先于应用。本章选 Online Boutique 是因为它能在小集群里完整复现，链路追踪改用厂商中立的 OpenTelemetry。想看 Nacos + Dubbo 的 Java 版本，移步 [Spring Cloud Alibaba 微服务实战](alibaba-microservices)。
 :::
 
 ## 核心概念

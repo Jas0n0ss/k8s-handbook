@@ -1,0 +1,35 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    register-mode: interface
+    metadata-type: local
+    name: checkout-service
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+
+dubbo:
+  application:
+    register-mode: interface
+    metadata-type: local
+    name: checkout-service
+    qos-enable: false
+  registry:
+    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+  consumer:
+    check: false
+    timeout: 3000
+    retries: 1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

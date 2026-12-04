@@ -7,7 +7,7 @@ prereq: "核心对象、平台能力"
 
 # 应用交付与实战
 
-> 会部署一个 Pod，和能交付一套系统，是两件事。这一部分把 Helm、CI/CD、Ingress、存储、可观测性串成一条完整链路，再用三个真实案例检验你是否能把它们组合起来。
+> 会部署一个 Pod，和能交付一套系统，是两件事。这一部分把 Helm、CI/CD、Ingress、存储、可观测性串成一条完整链路，再用四个真实案例检验你是否能把它们组合起来。
 
 ## 你将学到
 
@@ -43,9 +43,9 @@ flowchart TB
 | 暴露 | 域名、TLS、灰度 | [负载均衡](../platform/loadbalancer) |
 | 观测 | 部署后如何确认真的健康 | [Prometheus](../platform/prometheus) |
 
-## 三条实战路线
+## 四条实战路线
 
-三个案例的复杂度递增，建议按顺序做：
+四个案例的复杂度递增，建议按顺序做：
 
 ### 路线一：WordPress（单应用、全对象）
 
@@ -72,6 +72,12 @@ flowchart TB
 从六台裸机开始，kubeadm + Calico、MetalLB + Traefik、NFS CSI、metrics-server、面板、GitLab，最后让 WordPress 和商城上线，每一层都有验收脚本。这是最接近「从零交付一个私有云」的路径。
 
 进入：[私有云案例](private-cloud)
+
+### 专题：Spring Cloud Alibaba 微服务（Nacos + Dubbo）
+
+如果你更想练 Java 生态的注册中心与 RPC，这条路线和路线二互补：Nacos 做服务发现与配置，Dubbo 做接口级调用，四个 Spring Boot 服务全部本地构建镜像，不依赖 MySQL/Redis 或官方 demo 镜像。
+
+进入：[Spring Cloud Alibaba 微服务实战](alibaba-microservices)
 
 ## 工具链定位
 
@@ -129,7 +135,7 @@ flowchart TB
 
 - 交付不是「apply 一下」，而是构建、打包、部署、暴露、观测、回滚的闭环。
 - Helm 解决复用与版本化，CI/CD 解决一致性，案例解决「组合能力」。
-- 三个案例不必全做，但至少完整做完一个，并亲手制造一次失败再恢复。
+- 四个案例不必全做，但至少完整做完一个，并亲手制造一次失败再恢复。
 
 ## 延伸阅读
 

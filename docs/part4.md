@@ -1,6 +1,6 @@
 # 第四部分 · 交付与实战
 
-> 会装组件，不等于能交付系统。这一篇把 Helm、Kustomize、CI/CD、入口、存储与可观测性组合成一条可重复的交付链路，再用三个真实案例检验你能否把前面的能力串起来。
+> 会装组件，不等于能交付系统。这一篇把 Helm、Kustomize、CI/CD、入口、存储与可观测性组合成一条可重复的交付链路，再用四个真实案例检验你能否把前面的能力串起来。
 
 **LEVEL 04 · 实战 · 建议 3 周**
 
@@ -8,7 +8,7 @@
 
 前三篇按「对象」和「组件」组织，这一篇按「交付流程」组织：构建镜像 → 打包清单 → 部署 → 暴露 → 验证 → 回滚。每个案例都要求你先手工跑通，再考虑自动化。
 
-三个案例的复杂度递增：WordPress 练全对象链路，微服务商城练依赖顺序与可观测性，私有云案例练从基础设施到应用的完整交付。
+四个案例的复杂度递增：WordPress 练全对象链路，微服务商城练依赖顺序与可观测性，Spring Cloud Alibaba 案例练注册中心与 RPC，私有云案例练从基础设施到应用的完整交付。
 
 ## 学完你能
 
@@ -31,7 +31,8 @@
 2. **Jenkins / GitLab**：选一个 CI 工具跑通构建与部署。
 3. **WordPress**：最小的全对象案例，验证存储与入口。
 4. **微服务商城**：多组件依赖与链路追踪。
-5. **私有云案例**：把主机、集群、平台、应用串成一条完整链路。
+5. **Spring Cloud Alibaba**：Nacos 注册/配置与 Dubbo RPC。
+6. **私有云案例**：把主机、集群、平台、应用串成一条完整链路。
 
 ## 本篇章节
 
@@ -42,6 +43,7 @@
 - [GitLab 平台部署](delivery/gitlab)
 - [WordPress 综合实战](delivery/wordpress)
 - [微服务商城实战](delivery/microservices)
+- [Spring Cloud Alibaba 微服务实战：Nacos + Dubbo](delivery/alibaba-microservices)
 - [私有云环境综合案例](delivery/private-cloud)
 - [集群面板：Headlamp 与 Kuboard](delivery/dashboards)
 - [LunaTV](delivery/lunatv)
