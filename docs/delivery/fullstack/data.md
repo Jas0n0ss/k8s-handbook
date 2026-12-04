@@ -163,6 +163,8 @@ CREATE TABLE outbox_events (
 
 relay 每 2 秒用 `FOR UPDATE SKIP LOCKED` 抢一批未发送事件，同步发 Kafka；失败写 `attempts` 和指数退避时间。多副本不会抢同一行，但投递语义是**至少一次**，消费端要按 `orderId` 去重。
 
+集成测试 `OutboxIntegrationTest` 用 Testcontainers 起真实 `mysql:8.4` 和 `apache/kafka:3.9.0`，验证 Flyway 建表、`SKIP LOCKED` 查询、订单确认与 outbox 同事务、以及 relay 最终把事件写到 `order-events`。
+
 ### 故障演练：杀主库
 
 ```bash
