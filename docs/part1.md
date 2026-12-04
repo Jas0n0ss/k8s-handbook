@@ -1,4 +1,4 @@
-# 第一部分 · 基础与集群
+# 第一部分 · 入门与集群
 
 > 从容器与 Kubernetes 的系统模型开始，先建立整体认知，再拥有一个可以反复销毁、重建的实验集群，并把第一个应用完整部署上去。它是后面所有章节的地基。
 
@@ -36,8 +36,8 @@
 
 ## 本篇章节
 
-- [Kubernetes 系统基础](start/foundation)
 - [学习路线：从零到生产](start/)
+- [Kubernetes 系统基础](start/foundation)
 - [学习路线：部署 → 理解 → 学习 → 掌握](start/hands-on-path)
 - [环境与工具](start/environment)
 - [集群部署](start/cluster-install)

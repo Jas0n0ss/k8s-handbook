@@ -1,12 +1,12 @@
-# 第四部分 · 交付与实战
+# 第三部分 · 交付与实战
 
 > 会装组件，不等于能交付系统。这一篇把 Helm、Kustomize、CI/CD、入口、存储与可观测性组合成一条可重复的交付链路，再用四个真实案例检验你能否把前面的能力串起来。
 
-**LEVEL 04 · 实战 · 建议 3 周**
+**LEVEL 03 · 实战 · 建议 3 周**
 
 ## 本篇定位
 
-前三篇按「对象」和「组件」组织，这一篇按「交付流程」组织：构建镜像 → 打包清单 → 部署 → 暴露 → 验证 → 回滚。每个案例都要求你先手工跑通，再考虑自动化。
+前两部分按「对象」和「组件」组织，这一部分按「交付流程」组织：构建镜像 → 打包清单 → 部署 → 暴露 → 验证 → 回滚。每个案例都要求你先手工跑通，再考虑自动化。
 
 四个案例的复杂度递增：WordPress 练全对象链路，微服务商城练依赖顺序与可观测性，Spring Cloud Alibaba 案例练注册中心与 RPC，私有云案例练从基础设施到应用的完整交付。
 
@@ -21,7 +21,7 @@
 
 ## 前置条件
 
-- 完成第三部分，集群具备 Ingress、StorageClass 与监控
+- 完成第二部分，集群具备 Ingress、StorageClass 与监控
 - 会写基础 Dockerfile，理解镜像 tag 与仓库
 - 能读懂 Deployment、StatefulSet、PVC 与 Service 的清单
 
@@ -41,6 +41,17 @@
 - [Kustomize 声明式应用管理](delivery/kustomize)
 - [Jenkins 流水线](delivery/jenkins)
 - [GitLab 平台部署](delivery/gitlab)
+- [DevOps 工程体系](devops/)
+  - [CI/CD 流水线](devops/ci-cd)
+  - [基础设施即代码](devops/iac)
+  - [发布与变更](devops/release)
+  - [SRE 与事件响应](devops/sre)
+  - [供应链安全](devops/supply-chain)
+  - [平台工程](devops/platform)
+  - [端到端交付实战](devops/golden-path)
+- [GitOps 与 Argo CD](tech/delivery)
+  - [GitOps 与渐进式发布](tech/gitops)
+  - [Argo CD：用 Git 管理集群](tech/argocd-lab)
 - [WordPress 综合实战](delivery/wordpress)
 - [微服务商城实战](delivery/microservices)
 - [Spring Cloud Alibaba 微服务实战：Nacos + Dubbo](delivery/alibaba-microservices)

@@ -6,12 +6,11 @@
 
 | 部分 | 内容 |
 | --- | --- |
-| 1 基础与集群 | 系统基础、学习路线、环境、kubeadm、部署工具对比（kubeadm HA、Kubespray、kubeasz、RKE2、k3s、Talos、Cluster API）、升级、etcd 备份、第一个应用 |
-| 2 核心对象 | 架构、资源模型、Pod、工作负载、StatefulSet、配置、存储、网络、安全 |
-| 3 平台能力 | 调度、Prometheus/Loki/EFK、CNI、MetalLB/Traefik/Ingress、存储（local-path/NFS/Ceph/Longhorn）、cert-manager、Velero、Rancher、Harbor、Karmada、扩展 |
-| 4 交付与实战 | Helm、Kustomize、Jenkins、GitLab、WordPress、微服务、Spring Cloud Alibaba（Nacos + Dubbo）、私有云、仪表盘、自托管应用 |
-| 5–14 技术栈专题 | DevOps、运行时、网络与 Mesh、存储与数据、GitOps、可观测性、安全、伸缩与平台工程、Serverless 与 AI |
-| 15 附录与速查 | 命令速查、排错、运维工具箱、术语、周边大全、实验环境约定、原书映射 |
+| 1 入门与集群 | 系统基础、学习路线、环境、kubeadm、部署工具对比（kubeadm HA、Kubespray、kubeasz、RKE2、k3s、Talos、Cluster API）、升级、etcd 备份、第一个应用 |
+| 2 核心与平台 | 架构、资源模型、Pod、工作负载、StatefulSet、配置、存储、网络、安全；调度、CNI、入口、存储、可观测、备份、Rancher/Harbor/Karmada |
+| 3 交付与实战 | Helm、Kustomize、Jenkins、GitLab、DevOps、GitOps、WordPress、微服务、Spring Cloud Alibaba、生产级全链路、私有云、自托管应用 |
+| 4 技术栈进阶 | 运行时、网络与 Service Mesh、存储与数据、可观测性与追踪、安全与策略、伸缩与平台工程、Serverless 与 AI |
+| 5 附录与速查 | 命令速查、排错、运维工具箱、术语、周边大全、实验环境约定、原书映射 |
 
 融合《Kubernetes 进阶实战（第 2 版）》的 16 章体系，逐章对应见 [原书章节映射](docs/appendix/book-map.md)。
 
