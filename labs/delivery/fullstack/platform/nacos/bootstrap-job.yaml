@@ -1,0 +1,81 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nacos-bootstrap
+  namespace: nacos
+spec:
+  backoffLimit: 10
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bootstrap
+          image: curlimages/curl:8.12.1
+          env:
+            - name: NACOS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nacos-secrets
+                  key: NACOS_PASSWORD
+          command: ["sh", "-ec"]
+          args:
+            - |
+              BASE=http://nacos.nacos.svc.cluster.local:8848
+              until curl -fsS "$BASE/nacos/v1/console/health/readiness" >/dev/null; do
+                echo "waiting for nacos"; sleep 5
+              done
+
+              # 初始密码是 nacos/nacos，登录后立即改成密码文件里的值。
+              TOKEN=$(curl -fsS -X POST "$BASE/nacos/v1/auth/login" \
+                -d "username=nacos&password=nacos" | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')
+              [ -n "$TOKEN" ] || { echo "login failed"; exit 1; }
+
+              curl -fsS -X PUT "$BASE/nacos/v1/auth/users" \
+                --data-urlencode "username=nacos" \
+                --data-urlencode "newPassword=$NACOS_PASSWORD" \
+                --data-urlencode "accessToken=$TOKEN" >/dev/null || true
+
+              # 幂等创建命名空间
+              curl -fsS -X POST "$BASE/nacos/v1/console/namespaces" \
+                --data-urlencode "customNamespaceId=shop" \
+                --data-urlencode "namespaceName=shop" \
+                --data-urlencode "namespaceDesc=shop services" \
+                --data-urlencode "accessToken=$TOKEN" >/dev/null || true
+
+              for f in /configs/*; do
+                name=$(basename "$f")
+                case "$name" in
+                  *.yaml) type=yaml ;;
+                  *) type=properties ;;
+                esac
+                echo "publish $name"
+                curl -fsS -X POST "$BASE/nacos/v1/cs/configs" \
+                  --data-urlencode "dataId=$name" \
+                  --data-urlencode "group=DEFAULT_GROUP" \
+                  --data-urlencode "tenant=shop" \
+                  --data-urlencode "type=$type" \
+                  --data-urlencode "content@$f" \
+                  --data-urlencode "accessToken=$TOKEN" >/dev/null
+              done
+              echo "nacos bootstrap done"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: configs
+              mountPath: /configs
+              readOnly: true
+      volumes:
+        - name: configs
+          configMap:
+            name: nacos-bootstrap-configs

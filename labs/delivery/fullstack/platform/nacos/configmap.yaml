@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nacos-bootstrap-configs
+  namespace: nacos
+data:
+  order-service.yaml: |
+    shop:
+      max-amount: 100000
+      max-item-amount: 50000
+      max-qty: 3
+      currency: CNY
+    logging:
+      level:
+        io.home.shop: INFO
+  payment-service.properties: |
+    payment.max_amount=100000
+    payment.currency=CNY
+    payment.chaos_fail_rate=0
+  inventory-service.properties: |
+    inventory.low_stock_threshold=10
+    inventory.chaos_fail_rate=0

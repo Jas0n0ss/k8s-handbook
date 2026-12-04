@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# 全链路平台一键部署。每个阶段都可以单独执行：
+#   ./scripts/bootstrap.sh platform
+#   ./scripts/bootstrap.sh data
+#   ./scripts/bootstrap.sh nacos
+#   ./scripts/bootstrap.sh observability
+#   ./scripts/bootstrap.sh shop
+#   ./scripts/bootstrap.sh gitops
+#   ./scripts/bootstrap.sh all
+#   ./scripts/bootstrap.sh --delete shop
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT="$(pwd)"
+
+STAGE="all"
+DELETE="false"
+if [[ "${1:-}" == "--delete" ]]; then DELETE="true"; STAGE="${2:-shop}"; else STAGE="${1:-all}"; fi
+
+log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
+warn() { printf '\033[1;33m[skip]\033[0m %s\n' "$*"; }
+
+need() { command -v "$1" >/dev/null || { echo "缺少 $1，请先安装"; exit 1; }; }
+
+namespaces() {
+  kubectl create namespace shop --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  for ns in argocd data nacos observability gitea harbor tekton-pipelines sonar istio-system higress-system; do
+    kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  done
+}
+
+platform() {
+  log "MetalLB"
+  kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/v0.16.2/config/manifests/metallb-native.yaml
+  kubectl -n metallb-system wait --for=condition=Ready pod --all --timeout=180s
+  kubectl apply -f platform/metallb/pool.yaml
+
+  log "cert-manager"
+  kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.18.2/cert-manager.yaml
+  kubectl -n cert-manager wait --for=condition=Available deploy --all --timeout=180s
+
+  log "Istio"
+  if command -v istioctl >/dev/null; then
+    istioctl install -y -f platform/istio/istiooperator.yaml
+    kubectl -n istio-system rollout status deploy/istiod --timeout=5m
+  else
+    warn "未安装 istioctl，跳过 Istio；ch9 需要它"
+  fi
+
+  log "Higress"
+  helm repo add higress.io https://higress.cn/helm-charts >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install higress higress.io/higress -n higress-system --create-namespace \
+    -f platform/higress/values.yaml --wait --timeout 10m
+
+  log "Gitea"
+  helm repo add gitea-charts https://dl.gitea.com/charts/ >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install gitea gitea-charts/gitea -n gitea --create-namespace \
+    -f platform/gitea/values.yaml --wait --timeout 10m
+
+  log "Harbor"
+  helm repo add harbor https://helm.goharbor.io >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install harbor harbor/harbor -n harbor --create-namespace \
+    -f platform/harbor/values.yaml --wait --timeout 15m
+
+  log "Argo CD"
+  helm repo add argo https://argoproj.github.io/argo-helm >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace \
+    -f gitops/argocd/values.yaml --wait --timeout 10m
+
+  log "Argo Rollouts"
+  helm upgrade --install argo-rollouts argo/argo-rollouts -n argo-rollouts --create-namespace \
+    --wait --timeout 5m
+
+  log "Tekton"
+  kubectl apply -f https://storage.googleapis.com/tekton-releases/pipeline/latest/release.yaml
+  kubectl apply -f https://storage.googleapis.com/tekton-releases/triggers/latest/release.yaml
+  kubectl apply -f https://storage.googleapis.com/tekton-releases/triggers/latest/interceptors.yaml || \
+    warn "interceptors.yaml 拉取失败，检查 Tekton 版本"
+
+  log "TLS 证书"
+  kubectl apply -f platform/higress/tls.yaml
+}
+
+data() {
+  log "MySQL / Redis / Strimzi / RabbitMQ Operator"
+  helm repo add mysql-operator https://mysql.github.io/mysql-operator/ >/dev/null 2>&1 || true
+  helm repo add redis-operator https://spotahome.github.io/redis-operator >/dev/null 2>&1 || true
+  helm repo add strimzi https://strimzi.io/charts/ >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install mysql-operator mysql-operator/mysql-operator -n mysql-operator --create-namespace --wait --timeout 10m
+  helm upgrade --install redis-operator redis-operator/redis-operator -n redis-operator --create-namespace --wait --timeout 10m
+  helm upgrade --install strimzi strimzi/strimzi-kafka-operator -n strimzi --create-namespace --wait --timeout 10m
+  kubectl apply -f https://github.com/rabbitmq/cluster-operator/releases/latest/download/cluster-operator.yml
+  kubectl -n rabbitmq-system wait --for=condition=Available deploy --all --timeout=5m
+
+  log "实例"
+  kubectl apply -f data/mysql/cluster.yaml
+  kubectl apply -f data/redis/redisfailover.yaml
+  kubectl apply -f data/kafka/kafka.yaml
+  kubectl apply -f data/rabbitmq/cluster.yaml
+}
+
+nacos() {
+  log "Nacos 集群"
+  kubectl apply -f platform/nacos/nacos.yaml
+  kubectl -n nacos rollout status statefulset/nacos --timeout=10m
+  kubectl apply -f platform/nacos/configmap.yaml
+  kubectl -n nacos delete job nacos-bootstrap --ignore-not-found
+  kubectl apply -f platform/nacos/bootstrap-job.yaml
+  kubectl -n nacos wait --for=condition=complete job/nacos-bootstrap --timeout=5m || \
+    kubectl -n nacos logs job/nacos-bootstrap --tail=50
+}
+
+observability() {
+  log "Loki / Tempo / Prometheus"
+  helm repo add grafana https://grafana.github.io/helm-charts >/dev/null 2>&1 || true
+  helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install loki grafana/loki -n observability --create-namespace -f observability/loki/values.yaml --wait --timeout 10m
+  helm upgrade --install tempo grafana/tempo -n observability -f observability/tempo/values.yaml --wait --timeout 10m
+  helm upgrade --install prometheus prometheus-community/kube-prometheus-stack -n observability \
+    -f observability/prometheus/values.yaml --wait --timeout 15m
+
+  kubectl apply -f observability/otel/collector.yaml
+  kubectl apply -f observability/otel/daemonset-logs.yaml
+  kubectl apply -f observability/prometheus/rules.yaml
+  kubectl apply -k observability/grafana/
+  kubectl apply -f observability/alertmanager/feishu-bridge/deployment.yaml
+}
+
+shop() {
+  log "命名空间与密钥"
+  namespaces
+  kubectl apply -f gitops/shop-deploy/apps/shop/base/98-shop-secrets.example.yaml
+  kubectl apply -f platform/higress/ingress-platform.yaml
+
+  log "渲染并应用应用清单"
+  kubectl kustomize gitops/shop-deploy/apps/shop/overlays/dev | kubectl apply -f -
+  kubectl -n shop rollout status deploy/web --timeout=5m || true
+  kubectl -n shop rollout status deploy/payment-service --timeout=5m || true
+  kubectl -n shop rollout status deploy/inventory-service --timeout=5m || true
+  kubectl -n shop rollout status rollout/order-service --timeout=8m || true
+}
+
+gitops() {
+  log "Argo CD App of Apps"
+  kubectl apply -f gitops/shop-deploy/argocd/project.yaml
+  kubectl apply -f gitops/shop-deploy/argocd/root-app.yaml
+  kubectl -n argocd get applications
+}
+
+case "$STAGE" in
+  platform|data|nacos|observability|shop|gitops)
+    if [[ "$DELETE" == "true" ]]; then
+      case "$STAGE" in
+        shop) kubectl delete namespace shop --ignore-not-found ;;
+        nacos) kubectl delete namespace nacos --ignore-not-found ;;
+        observability) kubectl delete namespace observability --ignore-not-found ;;
+        data) kubectl delete namespace data --ignore-not-found ;;
+        all)
+          kubectl delete namespace shop observability nacos data --ignore-not-found
+          ;;
+        gitops) kubectl -n argocd delete application shop-root --ignore-not-found ;;
+        platform) warn "平台组件默认保留，避免误删镜像仓库与代码仓库" ;;
+      esac
+    else
+      namespaces
+      "$STAGE"
+    fi
+    ;;
+  all)
+    namespaces
+    platform
+    data
+    nacos
+    observability
+    shop
+    gitops
+    log "完成"
+    kubectl get svc -n higress-system higress-gateway -o wide
+    ;;
+  *)
+    echo "用法: $0 [platform|data|nacos|observability|shop|gitops|all] [--delete]"; exit 2 ;;
+esac

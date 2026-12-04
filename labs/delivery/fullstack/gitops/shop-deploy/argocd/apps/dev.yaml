@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: shop
+  source:
+    repoURL: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+    targetRevision: main
+    path: apps/shop/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+  # 这两处由 Argo Rollouts 在发布过程中持续改写；不让 Argo CD 纠偏，否则两边会打架。
+  ignoreDifferences:
+    - group: networking.istio.io
+      kind: VirtualService
+      jsonPointers:
+        - /spec/http/0/route
+    - group: networking.istio.io
+      kind: DestinationRule
+      jsonPointers:
+        - /spec/subsets

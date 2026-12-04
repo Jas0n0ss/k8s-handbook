@@ -1,0 +1,137 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: shop-listener
+  namespace: tekton-pipelines
+spec:
+  serviceAccountName: tekton-triggers-sa
+  triggers:
+    # 每个仓库一条触发器：把「仓库 → 语言 / Dockerfile / 镜像名」的映射显式写出来，
+    # 比在 webhook 里猜路径可读得多。
+    - name: order-service
+      interceptors:
+        - ref:
+            name: cel
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: >-
+                header.match('X-Gitea-Event', 'push') &&
+                body.repository.name == 'order-service' &&
+                body.ref == 'refs/heads/main'
+      bindings:
+        - ref: gitea-push
+        - spec:
+            params:
+              - name: repo-url
+                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/order-service.git
+              - name: service
+                value: order-service
+              - name: language
+                value: java
+              - name: image
+                value: harbor.home.arpa/shop/order-service
+              - name: sonar-project
+                value: shop-order-service
+              - name: deploy-repo
+                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+              - name: overlay
+                value: dev
+      template:
+        ref: shop-ci
+
+    - name: payment-service
+      interceptors:
+        - ref:
+            name: cel
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: >-
+                header.match('X-Gitea-Event', 'push') &&
+                body.repository.name == 'payment-service' &&
+                body.ref == 'refs/heads/main'
+      bindings:
+        - ref: gitea-push
+        - spec:
+            params:
+              - name: repo-url
+                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/payment-service.git
+              - name: service
+                value: payment-service
+              - name: language
+                value: go
+              - name: image
+                value: harbor.home.arpa/shop/payment-service
+              - name: sonar-project
+                value: shop-payment-service
+              - name: deploy-repo
+                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+              - name: overlay
+                value: dev
+      template:
+        ref: shop-ci
+
+    - name: inventory-service
+      interceptors:
+        - ref:
+            name: cel
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: >-
+                header.match('X-Gitea-Event', 'push') &&
+                body.repository.name == 'inventory-service' &&
+                body.ref == 'refs/heads/main'
+      bindings:
+        - ref: gitea-push
+        - spec:
+            params:
+              - name: repo-url
+                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/inventory-service.git
+              - name: service
+                value: inventory-service
+              - name: language
+                value: rust
+              - name: image
+                value: harbor.home.arpa/shop/inventory-service
+              - name: sonar-project
+                value: ""
+              - name: deploy-repo
+                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+              - name: overlay
+                value: dev
+      template:
+        ref: shop-ci
+
+    - name: web
+      interceptors:
+        - ref:
+            name: cel
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: >-
+                header.match('X-Gitea-Event', 'push') &&
+                body.repository.name == 'web' &&
+                body.ref == 'refs/heads/main'
+      bindings:
+        - ref: gitea-push
+        - spec:
+            params:
+              - name: repo-url
+                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/web.git
+              - name: service
+                value: web
+              - name: language
+                value: go
+              - name: image
+                value: harbor.home.arpa/shop/web
+              - name: sonar-project
+                value: shop-web
+              - name: deploy-repo
+                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+              - name: overlay
+                value: dev
+      template:
+        ref: shop-ci

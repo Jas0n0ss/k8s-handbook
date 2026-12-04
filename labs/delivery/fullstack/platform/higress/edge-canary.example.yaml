@@ -1,0 +1,37 @@
+# 边缘灰度示例：不随 base 部署，确认 web-canary Deployment 存在后再 apply。
+# 权重改到多少由 Git 提交决定，Argo CD 同步后 Higress 立即生效（无需 reload）。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop-canary
+  namespace: shop
+  annotations:
+    higress.io/canary: "true"
+    higress.io/canary-weight: "10"
+spec:
+  ingressClassName: higress
+  rules:
+    - host: shop.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web-canary
+                port:
+                  number: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-canary
+  namespace: shop
+spec:
+  selector:
+    app: web
+    track: canary
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

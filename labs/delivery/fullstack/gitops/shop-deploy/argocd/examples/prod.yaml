@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: shop
+  source:
+    repoURL: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+    targetRevision: main
+    path: apps/shop/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    # 生产关闭自动同步：由值班在 Argo CD UI 上点 Sync，或流水线里 argocd app sync。
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+  ignoreDifferences:
+    - group: networking.istio.io
+      kind: VirtualService
+      jsonPointers:
+        - /spec/http/0/route
+    - group: networking.istio.io
+      kind: DestinationRule
+      jsonPointers:
+        - /spec/subsets

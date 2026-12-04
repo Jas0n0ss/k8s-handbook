@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: shop
+  namespace: argocd
+spec:
+  description: 商城应用与它依赖的平台组件
+  sourceRepos:
+    - http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: shop
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+  roles:
+    - name: read-only
+      description: 只读角色，给值班同学排查用
+      policies:
+        - p, proj:shop:read-only, applications, get, shop/*, allow
+        - p, proj:shop:read-only, logs, get, shop/*, allow
+      groups:
+        - shop-oncall

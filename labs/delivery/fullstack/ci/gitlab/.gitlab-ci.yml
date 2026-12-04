@@ -1,0 +1,88 @@
+# 等价于 Tekton 的 GitLab CI 实现。仓库根目录放这个文件即可。
+# 需要的 CI/CD Variables（Masked）：
+#   HARBOR_USER / HARBOR_PASSWORD / SONAR_TOKEN / GITOPS_TOKEN
+stages: [test, sonar, build, scan, gitops]
+
+variables:
+  IMAGE: harbor.home.arpa/shop/order-service
+  SONAR_HOST_URL: http://sonar.home.arpa
+  DEPLOY_REPO: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+  OVERLAY: dev
+  STORAGE_DRIVER: vfs
+  DOCKERFILE: Dockerfile
+
+test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  cache:
+    key: m2-$CI_PROJECT_NAME
+    paths: [.m2/repository]
+  script:
+    - mvn -B -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository verify
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+sonar:
+  stage: sonar
+  image: sonarsource/sonar-scanner-cli:11.4
+  needs: [test]
+  script:
+    - sonar-scanner -Dsonar.projectKey=shop-order-service -Dsonar.qualitygate.wait=true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+build:
+  stage: build
+  image: quay.io/buildah/stable:v1.41
+  needs: [sonar]
+  variables:
+    TAG: $CI_COMMIT_SHORT_SHA
+  script:
+    - echo "$HARBOR_PASSWORD" | buildah login --username "$HARBOR_USER" --password-stdin --tls-verify=false harbor.home.arpa
+    - buildah bud --storage-driver vfs --isolation chroot -t "$IMAGE:$TAG" .
+    - buildah push --storage-driver vfs --digestfile digest --tls-verify=false "$IMAGE:$TAG"
+    - cat digest
+  artifacts:
+    paths: [digest]
+    expire_in: 1 week
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+scan:
+  stage: scan
+  image: aquasec/trivy:0.77.0
+  needs: [build]
+  variables:
+    TAG: $CI_COMMIT_SHORT_SHA
+  script:
+    - trivy image --insecure --scanners vuln --exit-code 1 --ignore-unfixed
+        --severity HIGH,CRITICAL
+        --username "$HARBOR_USER" --password "$HARBOR_PASSWORD"
+        "$IMAGE:$TAG"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+gitops:
+  stage: gitops
+  image: alpine:3.22
+  needs: [scan]
+  variables:
+    TAG: $CI_COMMIT_SHORT_SHA
+  script:
+    - apk add --no-cache git yq
+    - git clone --depth 1 "http://oauth2:${GITOPS_TOKEN}@${DEPLOY_REPO#http://}" deploy
+    - cd deploy
+    - yq -i '(.images[] | select(.name == strenv(IMAGE))).newTag = strenv(TAG)'
+        "apps/shop/overlays/${OVERLAY}/kustomization.yaml"
+    - git config user.email "gitlab-ci@shop.local"
+    - git config user.name "gitlab-ci"
+    - git add .
+    - |
+      if git diff --cached --quiet; then
+        echo "no change"
+        exit 0
+      fi
+    - git commit -m "chore(${OVERLAY}): bump ${IMAGE##*/} to ${TAG}"
+    - git push origin HEAD:main
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'

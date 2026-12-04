@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+  labels:
+    istio-injection: enabled
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shop-env
+  namespace: shop
+data:
+  OTEL_RESOURCE_ATTRIBUTES: "deployment.environment=dev,k8s.namespace.name=shop"
+  NACOS_NAMESPACE: "shop"
+  NACOS_ADDR: "http://nacos.nacos.svc.cluster.local:8848"
+  KAFKA_BOOTSTRAP: "shop-kafka-kafka-bootstrap.data.svc.cluster.local:9092"
+  MYSQL_HOST: "shop-mysql-primary.data.svc.cluster.local"
+  REDIS_ADDR: "rfs-shop-redis.data.svc.cluster.local:6379"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: web
+  namespace: shop
+imagePullSecrets:
+  - name: harbor-pull
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: order
+  namespace: shop
+imagePullSecrets:
+  - name: harbor-pull
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: payment
+  namespace: shop
+imagePullSecrets:
+  - name: harbor-pull
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: inventory
+  namespace: shop
+imagePullSecrets:
+  - name: harbor-pull

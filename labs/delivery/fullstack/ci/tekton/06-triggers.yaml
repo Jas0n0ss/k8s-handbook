@@ -1,0 +1,72 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: gitea-push
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: revision
+      value: $(body.after)
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: shop-ci
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: repo-url
+    - name: revision
+    - name: service
+    - name: language
+    - name: image
+    - name: sonar-project
+    - name: deploy-repo
+    - name: overlay
+      default: dev
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: $(tt.params.service)-
+        labels:
+          app.kubernetes.io/part-of: shop
+          shop.io/service: $(tt.params.service)
+      spec:
+        pipelineRef:
+          name: shop-ci
+        taskRunTemplate:
+          serviceAccountName: tekton-ci
+          podTemplate:
+            securityContext:
+              fsGroup: 65532
+        params:
+          - name: repo-url
+            value: $(tt.params.repo-url)
+          - name: revision
+            value: $(tt.params.revision)
+          - name: service
+            value: $(tt.params.service)
+          - name: language
+            value: $(tt.params.language)
+          - name: image
+            value: $(tt.params.image)
+          - name: tag
+            value: $(tt.params.revision)
+          - name: sonar-project-key
+            value: $(tt.params.sonar-project)
+          - name: deploy-repo
+            value: $(tt.params.deploy-repo)
+          - name: overlay
+            value: $(tt.params.overlay)
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes: ["ReadWriteOnce"]
+                resources:
+                  requests:
+                    storage: 5Gi
+          - name: dockerconfig
+            secret:
+              secretName: harbor-push

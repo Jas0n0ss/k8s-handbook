@@ -1,0 +1,42 @@
+# Higress 2.2.x 的 umbrella chart 值与 higress-core / higress-console 两个子 chart 对应。
+global:
+  local: false
+  # 使用自建 Prometheus，不启用 chart 自带的 o11y 套件
+  o11y:
+    enabled: false
+
+higress-core:
+  gateway:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 500m
+        memory: 512Mi
+      limits:
+        cpu: "2"
+        memory: 1Gi
+    service:
+      type: LoadBalancer
+      loadBalancerIP: 192.168.2.220
+      annotations:
+        metallb.universe.tf/address-pool: shop-pool
+        metallb.universe.tf/loadBalancerIPs: 192.168.2.220
+  controller:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: "1"
+        memory: 512Mi
+
+higress-console:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

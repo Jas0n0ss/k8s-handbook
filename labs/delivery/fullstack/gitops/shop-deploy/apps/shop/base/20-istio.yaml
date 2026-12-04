@@ -1,0 +1,185 @@
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: shop
+spec:
+  mtls:
+    mode: STRICT
+---
+# web 是南北向入口，Higress 不在网格内。只对这一工作负载放宽为 PERMISSIVE，
+# 其余服务保持 STRICT。生产可改为 Higress → Istio Gateway 链路，全链路 mTLS。
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: web-permissive
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: web
+  mtls:
+    mode: PERMISSIVE
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: order-service
+  namespace: shop
+spec:
+  host: order-service.shop.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 100
+      http:
+        http2MaxRequests: 1000
+        maxRequestsPerConnection: 20
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+  subsets:
+    - name: stable
+      labels:
+        rollouts-pod-template-hash: initial
+    - name: canary
+      labels:
+        rollouts-pod-template-hash: initial
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: order-service
+  namespace: shop
+spec:
+  hosts:
+    - order-service
+  http:
+    - name: primary
+      route:
+        - destination:
+            host: order-service
+            subset: stable
+          weight: 100
+        - destination:
+            host: order-service
+            subset: canary
+          weight: 0
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+        retryOn: 5xx,reset,connect-failure
+      timeout: 5s
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: payment-service
+  namespace: shop
+spec:
+  host: payment-service.shop.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 50
+      http:
+        http2MaxRequests: 200
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: inventory-service
+  namespace: shop
+spec:
+  host: inventory-service.shop.svc.cluster.local
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+---
+# 默认拒绝：只要存在 ALLOW 规则，未被匹配的请求就会被拒绝。
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: order-service
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: order-service
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            paths: ["/healthz", "/readyz", "/actuator/health/*"]
+    - from:
+        - source:
+            principals: ["cluster.local/ns/shop/sa/web"]
+    - from:
+        - source:
+            namespaces: ["observability"]
+      to:
+        - operation:
+            paths: ["/metrics", "/actuator/prometheus"]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: payment-service
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: payment-service
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            paths: ["/healthz", "/readyz"]
+    - from:
+        - source:
+            principals: ["cluster.local/ns/shop/sa/order"]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: inventory-service
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: inventory-service
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            paths: ["/healthz", "/readyz"]
+    - from:
+        - source:
+            principals: ["cluster.local/ns/shop/sa/order"]
+---
+# web 接受来自 Higress 的明文；只放行页面与 API 的读写方法。
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: web
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: web
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            methods: ["GET", "POST"]
+            paths: ["/", "/api/*", "/healthz", "/readyz"]

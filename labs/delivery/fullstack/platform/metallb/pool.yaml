@@ -1,0 +1,19 @@
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: shop-pool
+  namespace: metallb-system
+spec:
+  # 只用 .220-.230，避开实验室里 Traefik(.210) 与 ingress-nginx(.211) 已占用的地址。
+  addresses:
+    - 192.168.2.220-192.168.2.230
+  autoAssign: false
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: shop-l2
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - shop-pool

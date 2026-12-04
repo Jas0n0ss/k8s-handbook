@@ -1,0 +1,162 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: shop-ci
+  namespace: tekton-pipelines
+spec:
+  description: 检出 → 测试 → Sonar → 构建推送 → 扫描 → 更新部署仓库。
+  params:
+    - name: repo-url
+      type: string
+    - name: revision
+      type: string
+      default: main
+    - name: service
+      type: string
+    - name: language
+      type: string
+      enum: ["java", "go", "rust"]
+    - name: context
+      type: string
+      default: "."
+    - name: dockerfile
+      type: string
+      default: Dockerfile
+    - name: image
+      type: string
+    - name: tag
+      type: string
+    - name: deploy-repo
+      type: string
+    - name: overlay
+      type: string
+      default: dev
+    - name: sonar-project-key
+      type: string
+      default: ""
+  workspaces:
+    - name: source
+    - name: dockerconfig
+  tasks:
+    - name: clone
+      taskRef:
+        name: git-clone-shallow
+      params:
+        - name: url
+          value: $(params.repo-url)
+        - name: revision
+          value: $(params.revision)
+      workspaces:
+        - name: source
+          workspace: source
+
+    - name: test-java
+      runAfter: ["clone"]
+      when:
+        - input: $(params.language)
+          operator: in
+          values: ["java"]
+      taskRef:
+        name: maven-verify
+      params:
+        - name: subdir
+          value: $(params.context)
+      workspaces:
+        - name: source
+          workspace: source
+
+    - name: test-go
+      runAfter: ["clone"]
+      when:
+        - input: $(params.language)
+          operator: in
+          values: ["go"]
+      taskRef:
+        name: go-test-build
+      params:
+        - name: subdir
+          value: $(params.context)
+      workspaces:
+        - name: source
+          workspace: source
+
+    - name: test-rust
+      runAfter: ["clone"]
+      when:
+        - input: $(params.language)
+          operator: in
+          values: ["rust"]
+      taskRef:
+        name: cargo-test
+      params:
+        - name: subdir
+          value: $(params.context)
+      workspaces:
+        - name: source
+          workspace: source
+
+    - name: sonar
+      runAfter: ["test-java", "test-go", "test-rust"]
+      when:
+        - input: $(params.language)
+          operator: in
+          values: ["java", "go"]
+        - input: $(params.sonar-project-key)
+          operator: notin
+          values: [""]
+      taskRef:
+        name: sonarqube-scan
+      params:
+        - name: subdir
+          value: $(params.context)
+        - name: project-key
+          value: $(params.sonar-project-key)
+      workspaces:
+        - name: source
+          workspace: source
+
+    - name: build-image
+      runAfter: ["sonar"]
+      taskRef:
+        name: buildah-build-push
+      params:
+        - name: image
+          value: $(params.image)
+        - name: tag
+          value: $(params.tag)
+        - name: dockerfile
+          value: $(params.dockerfile)
+        - name: context
+          value: $(params.context)
+      workspaces:
+        - name: source
+          workspace: source
+        - name: dockerconfig
+          workspace: dockerconfig
+
+    - name: scan
+      runAfter: ["build-image"]
+      taskRef:
+        name: trivy-image-scan
+      params:
+        - name: image
+          value: $(params.image)
+        - name: tag
+          value: $(params.tag)
+      workspaces:
+        - name: source
+          workspace: source
+
+    - name: update-gitops
+      runAfter: ["scan"]
+      taskRef:
+        name: gitops-update-image
+      params:
+        - name: deploy-repo
+          value: $(params.deploy-repo)
+        - name: overlay
+          value: $(params.overlay)
+        - name: image
+          value: $(params.image)
+        - name: tag
+          value: $(params.tag)

@@ -1,0 +1,10 @@
+# 通常由 platform/harbor/bootstrap.sh 自动创建；这里只作为手工兜底示例。
+apiVersion: v1
+kind: Secret
+metadata:
+  name: harbor-pull
+  namespace: shop
+type: kubernetes.io/dockerconfigjson
+stringData:
+  .dockerconfigjson: |
+    {"auths":{"harbor.home.arpa":{"username":"robot$ci","password":"ChangeMe-Harbor","auth":"cm9ib3QkY2k6Q2hhbmdlTWUtSGFyYm9y"}}}

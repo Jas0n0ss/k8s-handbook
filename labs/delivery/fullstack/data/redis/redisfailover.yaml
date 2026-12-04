@@ -1,0 +1,37 @@
+# 需要先安装 Spotahome Redis Operator：
+#   helm repo add redis-operator https://spotahome.github.io/redis-operator
+#   helm upgrade --install redis-operator redis-operator/redis-operator -n redis-operator --create-namespace
+apiVersion: databases.spotahome.com/v1
+kind: RedisFailover
+metadata:
+  name: shop-redis
+  namespace: data
+spec:
+  redis:
+    replicas: 3
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+    storage:
+      persistentVolumeClaim:
+        metadata:
+          name: redis-data
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          storageClassName: longhorn
+          resources:
+            requests:
+              storage: 5Gi
+  sentinel:
+    replicas: 3
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi

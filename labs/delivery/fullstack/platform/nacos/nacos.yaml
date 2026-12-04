@@ -1,0 +1,191 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nacos
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nacos-secrets
+  namespace: nacos
+type: Opaque
+stringData:
+  MYSQL_PASSWORD: ChangeMe-MySQL
+  NACOS_PASSWORD: ChangeMe-Nacos
+  NACOS_AUTH_TOKEN: "Q2hhbmdlTWUtTmFjb3MtVG9rZW4tMzJieXRlcy1taW4="
+  NACOS_AUTH_IDENTITY_KEY: serverIdentity
+  NACOS_AUTH_IDENTITY_VALUE: ChangeMe-Identity
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nacos-headless
+  namespace: nacos
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: nacos
+  ports:
+    - name: client
+      port: 8848
+    - name: grpc
+      port: 9848
+    - name: grpc-raft
+      port: 9849
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nacos
+  namespace: nacos
+spec:
+  selector:
+    app: nacos
+  ports:
+    - name: http
+      port: 8848
+      targetPort: client
+    - name: grpc
+      port: 9848
+      targetPort: grpc
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: nacos
+  namespace: nacos
+spec:
+  serviceName: nacos-headless
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: nacos
+  template:
+    metadata:
+      labels:
+        app: nacos
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: nacos
+      initContainers:
+        - name: wait-for-mysql
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - until nc -z shop-mysql.data.svc.cluster.local 3306; do echo waiting for mysql; sleep 3; done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+      containers:
+        - name: nacos
+          image: nacos/nacos-server:v2.5.5
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: client
+              containerPort: 8848
+            - name: grpc
+              containerPort: 9848
+            - name: grpc-raft
+              containerPort: 9849
+          env:
+            - name: MODE
+              value: cluster
+            - name: NACOS_SERVERS
+              value: nacos-0.nacos-headless.nacos.svc.cluster.local:8848 nacos-1.nacos-headless.nacos.svc.cluster.local:8848 nacos-2.nacos-headless.nacos.svc.cluster.local:8848
+            - name: PREFER_HOST_MODE
+              value: hostname
+            - name: SPRING_DATASOURCE_PLATFORM
+              value: mysql
+            - name: MYSQL_SERVICE_HOST
+              value: shop-mysql.data.svc.cluster.local
+            - name: MYSQL_SERVICE_PORT
+              value: "3306"
+            - name: MYSQL_SERVICE_DB_NAME
+              value: nacos
+            - name: MYSQL_SERVICE_USER
+              value: nacos
+            - name: MYSQL_SERVICE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nacos-secrets
+                  key: MYSQL_PASSWORD
+            - name: NACOS_AUTH_ENABLE
+              value: "true"
+            - name: NACOS_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: nacos-secrets
+                  key: NACOS_AUTH_TOKEN
+            - name: NACOS_AUTH_IDENTITY_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nacos-secrets
+                  key: NACOS_AUTH_IDENTITY_KEY
+            - name: NACOS_AUTH_IDENTITY_VALUE
+              valueFrom:
+                secretKeyRef:
+                  name: nacos-secrets
+                  key: NACOS_AUTH_IDENTITY_VALUE
+            - name: JVM_XMS
+              value: 512m
+            - name: JVM_XMX
+              value: 768m
+            - name: JVM_XMN
+              value: 256m
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /nacos/v1/console/health/readiness
+              port: client
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /nacos/v1/console/health/liveness
+              port: client
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /home/nacos/data
+            - name: logs
+              mountPath: /home/nacos/logs
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: longhorn
+        resources:
+          requests:
+            storage: 10Gi
+    - metadata:
+        name: logs
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: longhorn
+        resources:
+          requests:
+            storage: 5Gi

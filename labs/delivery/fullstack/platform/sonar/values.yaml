@@ -1,0 +1,29 @@
+# 可选：代码质量门禁。helm upgrade --install sonarqube sonarqube/sonarqube -n sonar --create-namespace -f values.yaml
+edition: community
+
+persistence:
+  enabled: true
+  storageClass: longhorn
+  size: 10Gi
+
+postgresql:
+  enabled: true
+  persistence:
+    enabled: true
+    storageClass: longhorn
+    size: 10Gi
+
+ingress:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 2Gi
+  limits:
+    cpu: "2"
+    memory: 4Gi
+
+plugins:
+  install:
+    - https://github.com/SonarSource/sonar-java/releases/download/8.10.0.31524/sonar-java-plugin-8.10.0.31524.jar

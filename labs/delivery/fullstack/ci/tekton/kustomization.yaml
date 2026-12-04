@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tekton-pipelines
+resources:
+  - 00-rbac.yaml
+  - 01-task-git.yaml
+  - 02-tasks-build.yaml
+  - 02-task-sonar.yaml
+  - 03-tasks-image.yaml
+  - 04-task-gitops.yaml
+  - 05-pipeline.yaml
+  - 06-triggers.yaml
+  - 07-eventlistener.yaml
