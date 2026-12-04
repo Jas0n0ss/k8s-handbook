@@ -205,7 +205,6 @@ spec:
                 curl -fsS -X POST "$BASE/nacos/v1/cs/configs" \
                   --data-urlencode "dataId=$name" \
                   --data-urlencode "group=DEFAULT_GROUP" \
-                  --data-urlencode "tenant=public" \
                   --data-urlencode "type=$type" \
                   --data-urlencode "content@$f" >/dev/null
                 echo "published $name"

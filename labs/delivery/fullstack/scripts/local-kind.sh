@@ -91,10 +91,16 @@ test_stack() {
   [ "$id1" = "$id2" ] || { echo "idempotency failed: $id1 != $id2"; exit 1; }
   echo "idempotent order: $id1"
 
-  echo "-- 库存不足"
+  echo "-- 库存不足（SKU-003 初始库存 20，每单 5 件，第 5 单应失败）"
+  for i in 1 2 3 4; do
+    code=$(curl -s -o /tmp/order-stock-${i}.json -w '%{http_code}' -X POST localhost:18080/api/orders \
+      -H 'Content-Type: application/json' \
+      -d '{"sku":"SKU-003","qty":5,"amount":100.00}')
+    [ "$code" = "201" ] || { echo "第 ${i} 单应成功，实际 ${code}: $(cat /tmp/order-stock-${i}.json)"; exit 1; }
+  done
   code=$(curl -s -o /tmp/order-conflict.json -w '%{http_code}' -X POST localhost:18080/api/orders \
     -H 'Content-Type: application/json' \
-    -d '{"sku":"SKU-003","qty":5,"amount":9999.00}')
+    -d '{"sku":"SKU-003","qty":5,"amount":100.00}')
   cat /tmp/order-conflict.json; echo
   [ "$code" = "409" ] || { echo "expected 409, got $code"; exit 1; }
 

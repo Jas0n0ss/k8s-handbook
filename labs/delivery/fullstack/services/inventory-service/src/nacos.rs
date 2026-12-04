@@ -90,13 +90,13 @@ pub async fn fetch_config(
         .timeout(Duration::from_secs(5))
         .build()
         .map_err(|e| e.to_string())?;
+    let mut query = vec![("dataId", data_id), ("group", "DEFAULT_GROUP")];
+    if namespace != "public" {
+        query.push(("tenant", namespace));
+    }
     let resp = client
         .get(url)
-        .query(&[
-            ("dataId", data_id),
-            ("group", "DEFAULT_GROUP"),
-            ("tenant", namespace),
-        ])
+        .query(&query)
         .send()
         .await
         .map_err(|e| format!("fetch config: {e}"))?;
