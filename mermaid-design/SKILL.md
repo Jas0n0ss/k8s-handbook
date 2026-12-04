@@ -50,7 +50,7 @@ description: 生成或修复可直接渲染、版式稳定的 Mermaid 图表（f
 
 ## 2. 全局视觉：固定 init
 
-以下整行复制，只允许替换 `fontFamily` 的字体名，其他不要动（深色模式例外见 §9.2）。
+以下整行复制，只允许替换 `fontFamily` 的字体名，其他不要动（深色模式例外见 §9.2）。这是片段，不是完整图，要和 §6 那样的 diagram 声明一起用。
 
 ```text
 %%{init: {"theme": "base", "look": "classic", "themeVariables": {"background": "transparent", "fontFamily": "PingFang SC, Microsoft YaHei, Segoe UI, sans-serif", "fontSize": "14px", "lineColor": "#94a3b8", "textColor": "#334155", "primaryColor": "#e0e7ff", "primaryTextColor": "#0f172a", "primaryBorderColor": "#4f46e5", "clusterBkg": "#f8fafc", "clusterBorder": "#e2e8f0", "edgeLabelBackground": "#ffffff", "titleColor": "#475569", "actorBkg": "#e0e7ff", "actorBorder": "#4f46e5", "actorTextColor": "#312e81", "signalColor": "#94a3b8", "signalTextColor": "#334155", "noteBkgColor": "#fef3c7", "noteBorderColor": "#b45309", "noteTextColor": "#78350f", "labelBoxBkgColor": "#f8fafc"}, "flowchart": {"curve": "basis", "nodeSpacing": 30, "rankSpacing": 46, "padding": 12, "diagramPadding": 14, "htmlLabels": true, "wrappingWidth": 240, "useMaxWidth": true}}}%%
@@ -59,7 +59,7 @@ description: 生成或修复可直接渲染、版式稳定的 Mermaid 图表（f
 | 配置 | 值 | 为什么必须是它 |
 |---|---|---|
 | `theme` | `base` | 唯一能被 `themeVariables` 完整控制的主题；`default` 自带黄紫色 |
-| `look` | `classic` | **必须显式设置**。Mermaid 12 默认 `neo` 会给 cluster 加渐变描边和投影，和扁平色板冲突；`classic` 才是稳定的纯色平面 |
+| `look` | `classic` | **必须显式设置**。Mermaid 12 在 `theme: base` 下默认渲染成 `neo` look，会给 cluster 加渐变描边和投影，和扁平色板冲突；`classic` 才是稳定的纯色平面 |
 | `fontSize` | `14px` | 与正文一致；再小在缩放的图里不可读 |
 | `fontFamily` | 系统中文字体栈 | 避免 CJK 回退到衬线体，字宽也会突变 |
 | `curve` | `basis` | 平滑贝塞尔曲线；默认折线显生硬 |
@@ -80,7 +80,7 @@ description: 生成或修复可直接渲染、版式稳定的 Mermaid 图表（f
 
 ### 3.1 classDef 模板
 
-紧跟在 `flowchart` 声明之后、节点声明之前，整块复制。
+紧跟在 `flowchart` 声明之后、节点声明之前，整块复制（片段，不是完整图）。
 
 ```text
 classDef entry fill:#cffafe,stroke:#0e7490,stroke-width:1.5px,color:#164e63
@@ -159,10 +159,11 @@ linkStyle default stroke:#94a3b8,stroke-width:1.5px
 估算宽度（14px 字号）：
 
 ```text
-宽度 ≈ 层数 × (最长标签 em × 14 + 48) + (层数 − 1) × 46
+LR：宽度 ≈ 层数 × (最长标签 em × 14 + 48) + (层数 − 1) × 46
+TD：宽度 ≈ 同层最多并行节点数 × (最长标签 em × 14 + 48) + (并行数 − 1) × 30
 ```
 
-结果 > 1100px 就换 `TD` 或拆图。不要等渲染出来再发现字只有 7px。
+任一方向估算 > 1100px 就换向或拆图。不要等渲染出来再发现字只有 7px。
 
 - 一张图只用一个方向，禁止 `LR` 和 `TD` 混排。
 - `LR`：异常/备选分支放主路径下方，形成“主线在上、异常在下”。
