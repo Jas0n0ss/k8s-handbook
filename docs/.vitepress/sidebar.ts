@@ -165,14 +165,18 @@ export const STRUCTURE: Part[] = [
       },
       {
         page: 'delivery/wordpress',
-        title: '综合案例',
-        children: [
-          'delivery/microservices',
-          'delivery/alibaba-microservices',
-          'delivery/private-cloud',
-          'delivery/dashboards',
-          'delivery/lunatv',
-        ],
+        title: '传统应用',
+        children: ['delivery/lunatv'],
+      },
+      {
+        page: 'delivery/microservices',
+        title: '微服务',
+        children: ['delivery/alibaba-microservices'],
+      },
+      {
+        page: 'delivery/private-cloud',
+        title: '平台化案例',
+        children: ['delivery/dashboards'],
       },
     ],
   },
