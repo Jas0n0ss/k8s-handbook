@@ -30,15 +30,7 @@ MetalLB 与 OpenELB 监听 `LoadBalancer` Service，从地址池分配 IP，再�
 ```mermaid
 %% title: 裸金属 LoadBalancer 的请求路径
 flowchart TB
-  c("集群外客户端"):::external --> dns("DNS<br/>*.home.arpa"):::security
-  subgraph l4["四层：MetalLB"]
-    vip("VIP 192.168.2.210"):::messagebus --> node("持有 VIP 的节点<br/>L2 ARP / BGP"):::cloud --> kp("kube-proxy / eBPF"):::backend
-  end
-  subgraph l7["七层：Ingress"]
-    tr("Traefik Pod<br/>按 Host / Path 选后端"):::frontend --> app("业务 Pod"):::backend
-  end
-  dns --> vip
-  kp --> tr
+  c("集群外客户端"):::external --> dns("DNS<br/>*.home.arpa"):::security --> vip("MetalLB VIP<br/>四层 · 192.168.2.210"):::messagebus --> node("持有 VIP 的节点<br/>L2 ARP / BGP"):::cloud --> kp("kube-proxy / eBPF"):::backend --> tr("Traefik（七层）<br/>按 Host / Path 选后端"):::frontend --> app("业务 Pod"):::backend
 ```
 
 > 图：南北向流量在四层与七层各经过一次转发，MetalLB 把包送到节点，Ingress 选后端。
