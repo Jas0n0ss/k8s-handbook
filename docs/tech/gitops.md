@@ -21,7 +21,7 @@ flowchart TD
   k8s["集群 API Server"]:::cloud
   rollout["Argo Rollouts<br/>按权重放量"]:::messagebus
   prom["Prometheus<br/>错误率 · 延迟"]:::backend
-  abort["abort<br/>回滚上一版本"]:::security
+  abort["abort<br/>回滚并改 Git"]:::security
 
   dev -->|"push"| git
   git -->|"拉取"| repo
@@ -32,7 +32,6 @@ flowchart TD
   rollout -->|"放量"| k8s
   rollout -->|"查询"| prom
   rollout -.->|"分析失败"| abort
-  abort -.->|"改 Git"| git
 ```
 
 ## GitOps 的四个原则
