@@ -1,3 +1,3 @@
 # prometheus
 
-文章：https://k8s-handbook.pages.dev/platform/prometheus
+文章：https://k8s.404x.io/platform/prometheus

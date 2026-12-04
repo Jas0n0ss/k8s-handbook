@@ -1,3 +1,3 @@
 # backup
 
-文章：https://k8s-handbook.pages.dev/platform/backup
+文章：https://k8s.404x.io/platform/backup

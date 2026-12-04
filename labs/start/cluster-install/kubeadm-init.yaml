@@ -1,5 +1,5 @@
 # 单控制面集群的 kubeadm 配置（API v1beta4）
-# 文章：https://k8s-handbook.pages.dev/start/cluster-install
+# 文章：https://k8s.404x.io/start/cluster-install
 # 在 cp-1 上执行：sudo kubeadm init --config kubeadm-init.yaml --upload-certs
 apiVersion: kubeadm.k8s.io/v1beta4
 kind: InitConfiguration

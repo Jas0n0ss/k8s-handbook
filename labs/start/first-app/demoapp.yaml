@@ -1,5 +1,5 @@
 # 第一个应用：Deployment + Service
-# 文章：https://k8s-handbook.pages.dev/start/first-app
+# 文章：https://k8s.404x.io/start/first-app
 apiVersion: apps/v1
 kind: Deployment
 metadata:

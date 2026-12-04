@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = 'https://k8s-handbook.pages.dev'
+SITE = 'https://k8s.404x.io'
 PAGES = ['index', 'kubeadm', 'kubespray', 'kubeasz', 'rke2', 'k3s', 'talos', 'cluster-api']
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'exports' / 'k8s-cluster-install.md'
 

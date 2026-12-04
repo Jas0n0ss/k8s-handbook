@@ -1,3 +1,3 @@
 # Talos Linux：不可变的 Kubernetes 操作系统
 
-本目录是手册文章的配套清单，步骤说明见：https://k8s-handbook.pages.dev/start/install/talos
+本目录是手册文章的配套清单，步骤说明见：https://k8s.404x.io/start/install/talos

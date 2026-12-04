@@ -1,3 +1,3 @@
 # security
 
-文章：https://k8s-handbook.pages.dev/core/security
+文章：https://k8s.404x.io/core/security

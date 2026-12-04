@@ -1,3 +1,3 @@
 # extension
 
-文章：https://k8s-handbook.pages.dev/platform/extension
+文章：https://k8s.404x.io/platform/extension

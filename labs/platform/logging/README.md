@@ -1,3 +1,3 @@
 # logging
 
-文章：https://k8s-handbook.pages.dev/platform/logging
+文章：https://k8s.404x.io/platform/logging

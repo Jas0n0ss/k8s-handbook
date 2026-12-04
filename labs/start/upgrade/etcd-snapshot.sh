@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 在控制面节点上为 kubeadm 集群的 etcd 做快照（不需要在节点上安装 etcdctl）。
 # 借用 etcd 静态 Pod 里的 etcdctl/etcdutl，快照写到 hostPath 挂载的 /var/lib/etcd 下，再移到 /var/backups。
-# 用法：sudo ./etcd-snapshot.sh            文章：https://k8s-handbook.pages.dev/start/upgrade
+# 用法：sudo ./etcd-snapshot.sh            文章：https://k8s.404x.io/start/upgrade
 set -euo pipefail
 
 NODE="$(hostname)"

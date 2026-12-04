@@ -1,3 +1,3 @@
 # resources
 
-文章：https://k8s-handbook.pages.dev/core/resources
+文章：https://k8s.404x.io/core/resources

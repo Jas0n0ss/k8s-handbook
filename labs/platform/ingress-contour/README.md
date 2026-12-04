@@ -1,3 +1,3 @@
 # ingress-contour
 
-文章：https://k8s-handbook.pages.dev/platform/ingress-contour
+文章：https://k8s.404x.io/platform/ingress-contour

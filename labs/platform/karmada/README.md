@@ -1,3 +1,3 @@
 # karmada
 
-文章：https://k8s-handbook.pages.dev/platform/karmada
+文章：https://k8s.404x.io/platform/karmada

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 安装集群前的节点检查：任何一项 FAIL 都不要继续 kubeadm init/join。
-# 文章：https://k8s-handbook.pages.dev/start/environment
+# 文章：https://k8s.404x.io/start/environment
 set -uo pipefail
 
 fail=0
