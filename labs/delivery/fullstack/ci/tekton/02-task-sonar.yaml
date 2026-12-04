@@ -32,8 +32,8 @@ spec:
         - name: SONAR_TOKEN
           valueFrom:
             secretKeyRef:
-              name: ci-secrets
-              key: sonar-token
+              name: sonar-auth
+              key: token
         - name: HOME
           value: /tmp
       script: |

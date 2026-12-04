@@ -59,11 +59,25 @@ if [[ "$CLUSTER" == "true" ]]; then
 
   echo "== 端到端"
   HOST="${SHOP_HOST:-shop.home.arpa}"
-  code=$(curl -s -o /tmp/shop-verify.json -w '%{http_code}' -X POST "http://${HOST}/api/orders" \
-    -H 'Content-Type: application/json' -d '{"sku":"SKU-001","qty":1,"amount":299.00}')
+  BASE="https://${HOST}"
+  KEY="verify-$(date +%s)"
+  code=$(curl -ks -o /tmp/shop-verify.json -w '%{http_code}' -X POST "${BASE}/api/orders" \
+    -H 'Content-Type: application/json' -H "Idempotency-Key: ${KEY}" \
+    -d '{"sku":"SKU-001","qty":1,"amount":299.00}')
   if [[ "$code" == "201" ]]; then ok "下单成功"; else bad "下单返回 $code: $(cat /tmp/shop-verify.json)"; fi
+  ID1=$(jq -r '.id // empty' /tmp/shop-verify.json)
 
-  code=$(curl -s -o /tmp/shop-verify.json -w '%{http_code}' -X POST "http://${HOST}/api/orders" \
+  code=$(curl -ks -o /tmp/shop-verify-idem.json -w '%{http_code}' -X POST "${BASE}/api/orders" \
+    -H 'Content-Type: application/json' -H "Idempotency-Key: ${KEY}" \
+    -d '{"sku":"SKU-001","qty":1,"amount":299.00}')
+  ID2=$(jq -r '.id // empty' /tmp/shop-verify-idem.json)
+  if [[ "$code" == "201" && -n "$ID1" && "$ID1" == "$ID2" ]]; then
+    ok "幂等重放返回同一订单"
+  else
+    bad "幂等失败：${ID1} != ${ID2} (HTTP $code)"
+  fi
+
+  code=$(curl -ks -o /tmp/shop-verify.json -w '%{http_code}' -X POST "${BASE}/api/orders" \
     -H 'Content-Type: application/json' -d '{"sku":"SKU-003","qty":999,"amount":1}')
   if [[ "$code" == "409" ]]; then ok "库存不足返回 409"; else bad "库存不足返回 $code"; fi
 fi

@@ -247,7 +247,7 @@ trafficPolicy:
 原则：
 
 - 应用侧的超时必须比网格侧短，否则网格重试时上游还在处理，放大重复写入；
-- 下单是**非幂等**操作，不要对 `POST /api/orders` 开自动重试。本文的 retry 只放在 `order → payment` 这种带幂等键的调用上；`web ↔ order` 不重试。
+- 下单带 `Idempotency-Key` 时是幂等的，但不要因此默认对 `POST /api/orders` 自动重试：调用方必须复用同一个 key。本文的 retry 只放在 `order → payment` 这种带幂等键的调用上；`web ↔ order` 不重试。
 - `outlierDetection` 是「被动熔断」：连续 5 次 5xx 就把实例摘掉 30 秒。它不能替代限流和超时。
 
 ## 授权：默认拒绝

@@ -2,6 +2,9 @@
 # 全链路平台一键部署。每个阶段都可以单独执行：
 #   ./scripts/bootstrap.sh platform
 #   ./scripts/bootstrap.sh data
+#   ./scripts/bootstrap.sh sonar
+#   ./scripts/bootstrap.sh images
+#   ./scripts/bootstrap.sh ci
 #   ./scripts/bootstrap.sh nacos
 #   ./scripts/bootstrap.sh observability
 #   ./scripts/bootstrap.sh shop
@@ -21,6 +24,22 @@ warn() { printf '\033[1;33m[skip]\033[0m %s\n' "$*"; }
 
 need() { command -v "$1" >/dev/null || { echo "缺少 $1，请先安装"; exit 1; }; }
 
+preflight() {
+  need kubectl
+  need helm
+  need yq
+  need jq
+  need git
+  kubectl cluster-info >/dev/null 2>&1 || { echo "kubectl 连不上集群"; exit 1; }
+  local nodes
+  nodes=$(kubectl get nodes --no-headers 2>/dev/null | wc -l | tr -d ' ')
+  log "节点数：${nodes}"
+  if [[ "${nodes}" -lt 3 ]]; then
+    warn "少于 3 个节点：Longhorn 副本会降到 1，MySQL/Kafka 的高可用无法演示"
+  fi
+  kubectl get storageclass >/dev/null 2>&1 || warn "没有 StorageClass，data 阶段会先安装 Longhorn"
+}
+
 namespaces() {
   kubectl create namespace shop --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   for ns in argocd data nacos observability gitea harbor tekton-pipelines sonar istio-system higress-system; do
@@ -37,6 +56,12 @@ platform() {
   log "cert-manager"
   kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.18.2/cert-manager.yaml
   kubectl -n cert-manager wait --for=condition=Available deploy --all --timeout=180s
+
+  log "metrics-server（HPA 依赖）"
+  helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install metrics-server metrics-server/metrics-server -n kube-system \
+    -f platform/metrics-server/values.yaml --wait --timeout 5m
 
   log "Istio"
   if command -v istioctl >/dev/null; then
@@ -82,9 +107,29 @@ platform() {
 
   log "TLS 证书"
   kubectl apply -f platform/higress/tls.yaml
+
+  log "Harbor 项目与机器人账号"
+  HARBOR_URL=http://harbor-core.harbor.svc.cluster.local bash platform/harbor/bootstrap.sh
+
+  log "Gitea 仓库、Webhook 与 CI token"
+  GITEA_URL=http://gitea-http.gitea.svc.cluster.local:3000 bash platform/gitea/bootstrap.sh
 }
 
 data() {
+  log "Longhorn"
+  helm repo add longhorn https://charts.longhorn.io >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  local nodes replicas
+  nodes=$(kubectl get nodes --no-headers | wc -l | tr -d ' ')
+  replicas=2
+  [[ "${nodes}" -lt 3 ]] && replicas=1
+  helm upgrade --install longhorn longhorn/longhorn -n longhorn-system --create-namespace \
+    -f data/longhorn/values.yaml \
+    --set persistence.defaultClassReplicaCount="${replicas}" \
+    --set defaultSettings.defaultReplicaCount="${replicas}" \
+    --wait --timeout 15m
+  kubectl get sc longhorn >/dev/null
+
   log "MySQL / Redis / Strimzi / RabbitMQ Operator"
   helm repo add mysql-operator https://mysql.github.io/mysql-operator/ >/dev/null 2>&1 || true
   helm repo add redis-operator https://spotahome.github.io/redis-operator >/dev/null 2>&1 || true
@@ -101,6 +146,45 @@ data() {
   kubectl apply -f data/redis/redisfailover.yaml
   kubectl apply -f data/kafka/kafka.yaml
   kubectl apply -f data/rabbitmq/cluster.yaml
+}
+
+sonar() {
+  if [[ "${INSTALL_SONAR:-true}" != "true" ]]; then
+    warn "INSTALL_SONAR=false，跳过 SonarQube；CI 的 sonar 步骤会连接失败"
+    return
+  fi
+  log "SonarQube"
+  helm repo add sonarqube https://SonarSource.github.io/helm-chart-sonarqube >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install sonarqube sonarqube/sonarqube -n sonar --create-namespace \
+    -f platform/sonar/values.yaml --wait --timeout 20m
+  bash platform/sonar/bootstrap.sh
+}
+
+images() {
+  need docker
+  if [[ "${SKIP_IMAGES:-false}" == "true" ]]; then
+    warn "SKIP_IMAGES=true，跳过首次镜像构建"
+    return
+  fi
+  log "构建并推送初始镜像"
+  if kubectl -n tekton-pipelines get secret ci-secrets >/dev/null 2>&1; then
+    local user pass
+    user=$(kubectl -n tekton-pipelines get secret ci-secrets -o jsonpath='{.data.harbor-username}' | base64 -d)
+    pass=$(kubectl -n tekton-pipelines get secret ci-secrets -o jsonpath='{.data.harbor-password}' | base64 -d)
+    printf '%s' "$pass" | docker login harbor.home.arpa -u "$user" --password-stdin || \
+      warn "docker login 失败，请确认主机信任 Harbor 证书"
+  fi
+  "${ROOT}/scripts/build-images.sh"
+}
+
+ci() {
+  log "Tekton Task / Pipeline / Trigger"
+  kubectl apply -k ci/tekton/
+  if ! kubectl -n tekton-pipelines get secret ci-secrets >/dev/null 2>&1; then
+    warn "ci-secrets 未创建；执行 platform/harbor/bootstrap.sh 与 platform/gitea/bootstrap.sh 会自动写入"
+  fi
+  kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
 }
 
 nacos() {
@@ -139,10 +223,10 @@ shop() {
 
   log "渲染并应用应用清单"
   kubectl kustomize gitops/shop-deploy/apps/shop/overlays/dev | kubectl apply -f -
-  kubectl -n shop rollout status deploy/web --timeout=5m || true
-  kubectl -n shop rollout status deploy/payment-service --timeout=5m || true
-  kubectl -n shop rollout status deploy/inventory-service --timeout=5m || true
-  kubectl -n shop rollout status rollout/order-service --timeout=8m || true
+  kubectl -n shop rollout status deploy/web --timeout=5m
+  kubectl -n shop rollout status deploy/payment-service --timeout=5m
+  kubectl -n shop rollout status deploy/inventory-service --timeout=5m
+  kubectl -n shop rollout status rollout/order-service --timeout=8m
 }
 
 gitops() {
@@ -152,8 +236,10 @@ gitops() {
   kubectl -n argocd get applications
 }
 
+preflight
+
 case "$STAGE" in
-  platform|data|nacos|observability|shop|gitops)
+  platform|data|sonar|images|ci|nacos|observability|shop|gitops)
     if [[ "$DELETE" == "true" ]]; then
       case "$STAGE" in
         shop) kubectl delete namespace shop --ignore-not-found ;;
@@ -175,13 +261,16 @@ case "$STAGE" in
     namespaces
     platform
     data
+    sonar
     nacos
     observability
+    images
+    ci
     shop
     gitops
     log "完成"
     kubectl get svc -n higress-system higress-gateway -o wide
     ;;
   *)
-    echo "用法: $0 [platform|data|nacos|observability|shop|gitops|all] [--delete]"; exit 2 ;;
+    echo "用法: $0 [platform|data|sonar|images|ci|nacos|observability|shop|gitops|all] [--delete]"; exit 2 ;;
 esac

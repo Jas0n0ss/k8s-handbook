@@ -48,7 +48,7 @@ scripts/               安装、验收、冒烟、清理
 | --- | --- |
 | 节点 | `192.168.2.11-13`，Kubernetes 1.30+ |
 | MetalLB 池 | `192.168.2.210-250`，Higress 取 `192.168.2.220` |
-| 入站域名 | `shop.home.arpa`、`api.home.arpa`、`grafana.home.arpa`、`argocd.home.arpa`、`nacos.home.arpa`、`harbor.home.arpa`、`gitea.home.arpa`、`tekton.home.arpa` |
+| 入站域名 | `shop.home.arpa`、`grafana.home.arpa`、`argocd.home.arpa`、`nacos.home.arpa`、`harbor.home.arpa`、`gitea.home.arpa`、`sonar.home.arpa` |
 | 镜像 | `harbor.home.arpa/shop/<服务>:<git-sha>` |
 | 命名空间 | `shop`（业务）、`nacos`、`data`、`observability`、`argocd`、`tekton-pipelines`、`gitea`、`harbor`、`higress-system`、`istio-system` |
 | 服务端口 | 全部 `8080`，网关只按 Service 名路由 |
@@ -66,15 +66,17 @@ scripts/               安装、验收、冒烟、清理
 
 ```bash
 cd labs/delivery/fullstack
-./scripts/bootstrap.sh                # 平台 → 数据 → 可观测 → 应用
-./scripts/smoke.sh                    # 下单、超时、限流、灰度四类冒烟
+./scripts/bootstrap.sh all            # 平台 → 数据 → Sonar → 可观测 → 镜像 → CI → 应用 → GitOps
+./scripts/smoke.sh                    # 下单、幂等、库存、限流
 ```
+
+首次会构建四个服务镜像和飞书桥接镜像，并把 `:bootstrap` / `:1.0.0` 推到 Harbor；没有资源跑 Sonar 时用 `INSTALL_SONAR=false`，已有镜像时用 `SKIP_IMAGES=true`。
 
 只在本机 kind 上跑业务链路（不含 GitLab/Tekton/Argo CD）：
 
 ```bash
 ./scripts/local-kind.sh up            # 建 kind、装 Nacos/MySQL/Redis、构建并加载镜像
-./scripts/local-kind.sh test          # 下单成功 + 库存不足 + 参数校验
+./scripts/local-kind.sh test          # 下单成功 + 幂等重放 + 库存不足 + 参数校验
 ./scripts/local-kind.sh down
 ```
 
@@ -95,4 +97,4 @@ cd labs/delivery/fullstack
 ./scripts/bootstrap.sh --delete
 ```
 
-会删除 `shop`、`observability`、`nacos`、`data` 四个命名空间。平台组件（Tekton、Argo CD、Harbor、Gitea、Higress、Istio）默认保留，避免误删镜像与代码仓库。
+会删除 `shop`、`observability`、`nacos`、`data` 四个命名空间。平台组件（Tekton、Argo CD、Harbor、Gitea、Higress、Istio、Sonar）默认保留，避免误删镜像与代码仓库。

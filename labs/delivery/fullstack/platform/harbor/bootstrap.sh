@@ -8,6 +8,7 @@ HARBOR_ADMIN_PASSWORD="${HARBOR_ADMIN_PASSWORD:-ChangeMe-Harbor}"
 PROJECT="${PROJECT:-shop}"
 ROBOT_NAME="${ROBOT_NAME:-ci}"
 
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CURL=(curl -k -fsS -u "${HARBOR_ADMIN}:${HARBOR_ADMIN_PASSWORD}")
 
 echo "==> 创建项目 ${PROJECT}"
@@ -18,10 +19,15 @@ echo "==> 创建项目 ${PROJECT}"
 echo "==> 创建机器人账号 robot\$${ROBOT_NAME}"
 ROBOT=$("${CURL[@]}" -X POST "${HARBOR_URL}/api/v2.0/robots" \
   -H 'Content-Type: application/json' \
-  -d "{\"name\":\"${ROBOT_NAME}\",\"duration\":-1,\"level\":\"project\",\"permissions\":[{\"kind\":\"project\",\"namespace\":\"${PROJECT}\",\"access\":[{\"resource\":\"repository\",\"action\":\"push\"},{\"resource\":\"repository\",\"action\":\"pull\"},{\"resource\":\"tag\",\"action\":\"create\"},{\"resource\":\"artifact\",\"action\":\"read\"}]}]}")
+  -d "{\"name\":\"${ROBOT_NAME}\",\"duration\":-1,\"level\":\"project\",\"permissions\":[{\"kind\":\"project\",\"namespace\":\"${PROJECT}\",\"access\":[{\"resource\":\"repository\",\"action\":\"push\"},{\"resource\":\"repository\",\"action\":\"pull\"},{\"resource\":\"tag\",\"action\":\"create\"},{\"resource\":\"artifact\",\"action\":\"read\"}]}]}" 2>/dev/null || true)
 
-NAME=$(echo "$ROBOT" | yq -r '.name')
-SECRET=$(echo "$ROBOT" | yq -r '.secret')
+NAME=$(echo "$ROBOT" | yq -r '.name // ""' 2>/dev/null)
+SECRET=$(echo "$ROBOT" | yq -r '.secret // ""' 2>/dev/null)
+if [[ -z "$NAME" || -z "$SECRET" ]]; then
+  echo "!! robot \$${ROBOT_NAME} 已存在，Harbor 不会再次返回 secret。"
+  echo "   保留现有 ci-secrets / harbor-pull；如需轮换，先在 Harbor 控制台删除旧机器人再重跑。"
+  exit 0
+fi
 echo "robot: ${NAME}"
 
 AUTH=$(printf '%s:%s' "$NAME" "$SECRET" | base64 | tr -d '\n')
@@ -36,7 +42,10 @@ for ns in shop tekton-pipelines observability; do
   echo "==> 已写入 ${ns}/harbor-pull"
 done
 
-echo
-echo "把下面两项写进 ci/tekton/08-secrets.example.yaml 生成的 Secret："
-echo "  harbor-username: ${NAME}"
-echo "  harbor-password: ${SECRET}"
+kubectl -n tekton-pipelines create secret generic harbor-push \
+  --type=kubernetes.io/dockerconfigjson \
+  --from-literal=.dockerconfigjson="$DOCKERCFG" \
+  --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+echo "==> 已写入 tekton-pipelines/harbor-push"
+
+HARBOR_USERNAME="$NAME" HARBOR_PASSWORD="$SECRET" "$ROOT/scripts/ci-secrets.sh"

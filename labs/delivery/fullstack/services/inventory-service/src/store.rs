@@ -13,6 +13,7 @@ pub enum ReserveError {
     UnknownSku,
     InvalidQty,
     Insufficient { remaining: i64 },
+    Backend(String),
 }
 
 pub struct Inventory {

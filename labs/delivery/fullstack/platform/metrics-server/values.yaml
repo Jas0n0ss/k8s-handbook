@@ -1,0 +1,15 @@
+# 实验环境用自签 kubelet 证书，metrics-server 需要跳过校验。
+# 生产请去掉 --kubelet-insecure-tls，并确保证书由集群 CA 签发。
+args:
+  - --kubelet-insecure-tls
+  - --kubelet-preferred-address-types=InternalIP,Hostname
+
+replicas: 1
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi

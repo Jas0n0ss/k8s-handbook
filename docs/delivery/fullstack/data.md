@@ -7,7 +7,7 @@ prereq: "StatefulSet、PVC、StorageClass、Operator 基础"
 
 # 数据与存储：MySQL、Redis、Kafka 与 Longhorn
 
-> 应用可以随时重建，数据不行。这一章把四类有状态组件放到位：事务库 MySQL、缓存/幂等 Redis、事件流 Kafka、队列 RabbitMQ，底座是 Longhorn。重点不是「装起来」，而是搞清楚每个 Operator 创建了哪些 Service、持久化边界在哪、丢一个 Pod 会怎样、备份怎么验证。
+> 应用可以随时重建，数据不行。这一章把四类有状态组件放到位：事务库 MySQL、缓存/库存/幂等 Redis、事件流 Kafka、队列 RabbitMQ，底座是 Longhorn。重点不是「装起来」，而是搞清楚每个 Operator 创建了哪些 Service、持久化边界在哪、丢一个 Pod 会怎样、备份怎么验证。
 
 ## 你将学到
 
@@ -38,12 +38,13 @@ flowchart TB
   ord --> mysql
   ord -- 事件 --> kafka
   pay --> redis
+  inv --> redis
   inv -. 未来扩展 .-> mysql
   rabbit -. 延迟任务 .-> ord
   mysql & redis & kafka & rabbit --> lh
 ```
 
-> 图：order 同时依赖 MySQL 与 Kafka，payment 依赖 Redis，inventory 目前是内存库存；RabbitMQ 预留给延迟/优先级任务。
+> 图：order 同时依赖 MySQL 与 Kafka，payment 与 inventory 共用 Redis；RabbitMQ 预留给延迟/优先级任务。
 
 ## Longhorn：先有存储再谈有状态
 
@@ -131,8 +132,9 @@ CREATE TABLE IF NOT EXISTS orders (
     sku           VARCHAR(64)    NOT NULL,
     qty           INT            NOT NULL,
     amount        DECIMAL(12, 2) NOT NULL,
-    status        VARCHAR(16)    NOT NULL,
-    payment_tx_id VARCHAR(64)    NULL,
+    status          VARCHAR(16)  NOT NULL,
+    payment_tx_id   VARCHAR(64)  NULL,
+    idempotency_key VARCHAR(64)  NULL UNIQUE,
     created_at    DATETIME(3)    NOT NULL,
     ...
 );
@@ -179,6 +181,20 @@ env:
     value: rfs-shop-redis.data.svc.cluster.local:6379
 ```
 
+### 库存扣减
+
+inventory 的多副本共享同一份库存，key 是 `shop:stock:<sku>`，扣减用 Lua 保证「检查 + DECRBY」原子：
+
+```lua
+local v = redis.call('GET', KEYS[1])
+if not v then return {-1, 0} end
+local n = tonumber(v)
+if n < tonumber(ARGV[1]) then return {0, n} end
+return {1, redis.call('DECRBY', KEYS[1], ARGV[1])}
+```
+
+启动时用 `SETNX` 播种初始库存，不会覆盖已有值；补偿走 `INCRBY`。没有配置 `REDIS_ADDR` 时服务退回进程内 map，那种模式只能跑单副本，否则会各扣各的。
+
 ### 幂等键
 
 payment 用 Redis 存幂等结果：
@@ -188,7 +204,7 @@ key := "pay:idem:" + req.OrderID
 // SET key <response-json> EX 86400
 ```
 
-同一订单重复扣款返回同一个 `txId`，并标记 `duplicate: true`。Redis 不可用时降级到进程内 map——单副本能撑住，多副本会失去全局幂等，这是有意的取舍，日志里会打 `redis unavailable`。
+同一订单重复扣款返回同一个 `txId`，并标记 `duplicate: true`。支付幂等只能防「同一张订单重复扣款」；订单服务自己还要处理客户端重试，用 `Idempotency-Key` + 数据库唯一索引保证「同一个 key 只创建一张订单」，否则服务端换一个 UUID 就能绕过支付幂等。
 
 ### 故障演练：杀 master
 

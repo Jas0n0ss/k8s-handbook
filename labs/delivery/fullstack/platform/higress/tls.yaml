@@ -74,3 +74,17 @@ spec:
   dnsNames:
     - harbor.home.arpa
     - "*.home.arpa"
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-arpa-wildcard
+  namespace: sonar
+spec:
+  secretName: home-arpa-tls
+  issuerRef:
+    name: home-arpa-selfsigned
+    kind: ClusterIssuer
+  dnsNames:
+    - sonar.home.arpa
+    - "*.home.arpa"

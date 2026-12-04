@@ -74,6 +74,18 @@ test_stack() {
     -d '{"sku":"SKU-001","qty":1,"amount":299.00}' | tee /tmp/order-ok.json
   echo
 
+  echo "-- 幂等重放"
+  key="local-$(date +%s)"
+  for i in 1 2; do
+    curl -fsS -X POST localhost:18080/api/orders \
+      -H 'Content-Type: application/json' -H "Idempotency-Key: ${key}" \
+      -d '{"sku":"SKU-002","qty":1,"amount":1999.00}' > "/tmp/local-idem-${i}.json"
+  done
+  id1=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' /tmp/local-idem-1.json)
+  id2=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' /tmp/local-idem-2.json)
+  [ "$id1" = "$id2" ] || { echo "idempotency failed: $id1 != $id2"; exit 1; }
+  echo "idempotent order: $id1"
+
   echo "-- 库存不足"
   code=$(curl -s -o /tmp/order-conflict.json -w '%{http_code}' -X POST localhost:18080/api/orders \
     -H 'Content-Type: application/json' \

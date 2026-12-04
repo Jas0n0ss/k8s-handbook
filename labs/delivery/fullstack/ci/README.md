@@ -16,12 +16,24 @@ kubectl apply -k ci/tekton/
 kubectl -n tekton-pipelines get tasks,pipelines
 ```
 
-创建凭证（把示例里的 `ChangeMe-*` 换掉）：
+凭证由平台脚本自动写入：
+
+- `platform/harbor/bootstrap.sh` → `ci-secrets` 的 Harbor 账密 + `harbor-push`
+- `platform/gitea/bootstrap.sh` → `ci-secrets` 的 `git-token`
+- `platform/sonar/bootstrap.sh` → `sonar-auth`
+
+手工兜底可以复制示例并替换 `ChangeMe-*`：
 
 ```bash
 cp ci/tekton/08-secrets.example.yaml /tmp/ci-secrets.yaml
 # 编辑后
 kubectl apply -f /tmp/ci-secrets.yaml
+```
+
+首次部署还需要初始镜像：
+
+```bash
+./scripts/bootstrap.sh images
 ```
 
 ## 手工触发一次

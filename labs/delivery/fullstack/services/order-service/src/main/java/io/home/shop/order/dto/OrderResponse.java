@@ -13,6 +13,7 @@ public record OrderResponse(
         String currency,
         String status,
         String paymentTxId,
+        String idempotencyKey,
         String reason,
         LocalDateTime createdAt) {
 
@@ -25,6 +26,7 @@ public record OrderResponse(
                 order.getCurrency(),
                 order.getStatus().name(),
                 order.getPaymentTxId(),
+                order.getIdempotencyKey(),
                 order.getReason(),
                 order.getCreatedAt());
     }

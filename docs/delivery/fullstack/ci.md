@@ -62,12 +62,19 @@ kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
 
 ## 前置：凭证与工作区
 
+`bootstrap.sh platform` 会执行 Harbor 与 Gitea 的 bootstrap，自动完成：
+
+- `tekton-pipelines/ci-secrets`：`harbor-username`、`harbor-password`、`git-token`
+- `tekton-pipelines/harbor-push`：Buildah 的 `--authfile`
+- `tekton-pipelines/sonar-auth`：`bootstrap.sh sonar` 生成的分析 token
+
+手工创建等价命令：
+
 ```bash
 kubectl -n tekton-pipelines create secret generic ci-secrets \
   --from-literal=harbor-username='robot$ci' \
   --from-literal=harbor-password='<harbor secret>' \
-  --from-literal=git-token='<gitea token>' \
-  --from-literal=sonar-token='<sonar token>'
+  --from-literal=git-token='<gitea token>'
 ```
 
 ```bash
@@ -77,7 +84,22 @@ kubectl -n tekton-pipelines create secret docker-registry harbor-push \
   --docker-password='<harbor secret>'
 ```
 
-两个 Secret 的分工：`ci-secrets` 给步骤读环境变量，`harbor-push` 给 Buildah 当 `--authfile`，也给节点拉镜像。
+```bash
+kubectl -n tekton-pipelines create secret generic sonar-auth \
+  --from-literal=token='<sonar token>'
+```
+
+三个 Secret 的分工：`ci-secrets` 给步骤读环境变量，`harbor-push` 给 Buildah 当 `--authfile`，`sonar-auth` 单独放质量门禁 token，避免和另外两个互相覆盖。
+
+## 前置：初始镜像
+
+流水线自己构建 `:<sha>` 镜像，但 Argo CD 首次同步用的是 `:bootstrap`（服务镜像）和 `:1.0.0`（飞书桥接）。这两个 tag 必须先存在：
+
+```bash
+./scripts/bootstrap.sh images
+```
+
+脚本会构建四个服务与 `feishu-bridge`，`docker login` 后推送到 Harbor。已有镜像时可以用 `SKIP_IMAGES=true ./scripts/bootstrap.sh all` 跳过。
 
 ## 步骤 1 · 浅克隆
 
@@ -142,7 +164,9 @@ sonar-scanner \
 
 `qualitygate.wait=true` 会让 Task 等到质量门禁结果，不通过就失败。代价是流水线变慢；好处是「质量门禁」真的能拦住合并，而不是只生成一份报告。
 
-Rust 暂不接 Sonar（社区 Rust 分析器覆盖有限），所以 `sonar-project` 传空字符串，Pipeline 里用 `notin [""]` 跳过。
+SonarQube 由 `bootstrap.sh sonar` 安装，token 由 `platform/sonar/bootstrap.sh` 写进 `sonar-auth`。没有资源时用 `INSTALL_SONAR=false`，并把 EventListener 里的 `sonar-project` 设为空字符串，Pipeline 会跳过该 Task。
+
+Rust 暂不接 Sonar（社区 Rust 分析器覆盖有限），所以 `sonar-project` 同样传空字符串。
 
 ## 步骤 4 · Buildah 构建与推送
 

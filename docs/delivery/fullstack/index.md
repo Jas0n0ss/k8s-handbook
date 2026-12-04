@@ -50,6 +50,7 @@ flowchart TB
   order --> mysql[("MySQL")]:::database
   order --> kafka[("Kafka")]:::messagebus
   pay --> redis[("Redis")]:::database
+  inv --> redis
   order -. 注册/配置 .-> nacos("Nacos 集群"):::cloud
   pay -. 注册/配置 .-> nacos
   inv -. 注册/配置 .-> nacos
@@ -89,9 +90,9 @@ flowchart TB
 | 服务 | 语言 | 端口 | 职责 | 依赖 |
 | --- | --- | --- | --- | --- |
 | `web` | Go | 8080 | 静态页面 + `/api` 反向代理，保证同源 | order-service |
-| `order-service` | Java 21 / Spring Boot 3.3 | 8080 | 下单编排、补偿、落库、发事件 | MySQL、Kafka、Nacos、payment、inventory |
+| `order-service` | Java 21 / Spring Boot 3.3 | 8080 | 下单编排、补偿、幂等落库、发事件 | MySQL、Kafka、Nacos、payment、inventory |
 | `payment-service` | Go 1.26 | 8080 | 幂等扣款、随机失败注入 | Redis、Nacos |
-| `inventory-service` | Rust 1.97 / axum | 8080 | 库存预占与释放 | Nacos |
+| `inventory-service` | Rust 1.97 / axum | 8080 | 库存预占与释放（Redis 原子扣减） | Nacos、Redis |
 
 统一接口：`GET /healthz`、`GET /readyz`、`GET /metrics`。下单接口：
 
@@ -128,7 +129,7 @@ curl -X POST http://shop.home.arpa/api/orders \
 
 | 轨道 | 包含 | 启动方式 | 适合 |
 | --- | --- | --- | --- |
-| 完整平台 | 全部组件 | `./scripts/bootstrap.sh all` | 三节点实验集群 |
+| 完整平台 | 全部组件（含 Sonar、metrics-server、首次镜像） | `./scripts/bootstrap.sh all` | 三节点实验集群 |
 | 本地精简 | MySQL、Redis、Nacos standalone、四个服务 | `./scripts/local-kind.sh up` | 单机验证代码与接口 |
 
 精简轨道没有 GitOps、网格和观测，但能跑通下单、库存不足、支付拒绝三种业务路径：
@@ -136,7 +137,7 @@ curl -X POST http://shop.home.arpa/api/orders \
 ```bash
 cd labs/delivery/fullstack
 ./scripts/local-kind.sh up
-./scripts/local-kind.sh test
+./scripts/local-kind.sh test   # 含幂等重放
 ```
 
 ## 关键取舍
@@ -148,6 +149,8 @@ cd labs/delivery/fullstack
 3. **CI 里只有一个特权步骤**：Buildah。它需要 mount 和 chroot。生产应放到专用节点池或集群外 runner，并用 NetworkPolicy 限制出网。
 4. **镜像 tag 用 commit SHA，不用 `latest`**。`latest` 让「回滚到上一版」变成猜谜；SHA 可以和 Git 提交一一对应。
 5. **Nacos 配置只在启动时读取**（本文的 Go/Rust 实现）。改配置要重启 Pod，这是有意的取舍：动态刷新需要监听长连接和合并策略，属于下一层复杂度。
+6. **库存是有状态服务**。库存放在 Redis，用 Lua 脚本做「检查 + 扣减」的原子操作，多副本共享同一份库存；没有配置 `REDIS_ADDR` 时才退回进程内 map，那种模式只能跑单副本。
+7. **下单必须幂等**。同一个 `Idempotency-Key` 重复请求返回同一张订单，数据库唯一索引兜住并发。没有它，客户端超时重试会生成新订单并重复扣款，payment 的幂等键救不了服务端换 ID 的情况。
 
 ## 目录与约定
 
@@ -167,14 +170,14 @@ labs/delivery/fullstack/
 | --- | --- |
 | 节点 | `192.168.2.11-13`，Kubernetes 1.30+ |
 | MetalLB | `192.168.2.220-230`，Higress 固定 `.220` |
-| 域名 | `shop`、`argocd`、`grafana`、`nacos`、`harbor`、`gitea`.home.arpa |
+| 域名 | `shop`、`argocd`、`grafana`、`nacos`、`harbor`、`gitea`、`sonar`.home.arpa |
 | 镜像 | `harbor.home.arpa/shop/<service>:<git-sha>` |
 | 命名空间 | `shop`、`nacos`、`data`、`observability`、`argocd`、`tekton-pipelines` 等 |
 
 域名先写进 `/etc/hosts`：
 
 ```bash
-echo "192.168.2.220 shop.home.arpa argocd.home.arpa grafana.home.arpa nacos.home.arpa harbor.home.arpa gitea.home.arpa" | sudo tee -a /etc/hosts
+echo "192.168.2.220 shop.home.arpa argocd.home.arpa grafana.home.arpa nacos.home.arpa harbor.home.arpa gitea.home.arpa sonar.home.arpa" | sudo tee -a /etc/hosts
 ```
 
 ## 章节地图

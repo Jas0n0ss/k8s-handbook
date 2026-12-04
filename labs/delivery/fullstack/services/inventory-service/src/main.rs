@@ -1,5 +1,6 @@
 mod nacos;
 mod otel;
+mod stock;
 mod store;
 
 use axum::extract::{Path, State};
@@ -11,9 +12,9 @@ use prometheus::{Encoder, Histogram, HistogramOpts, IntCounterVec, Opts, Registr
 use serde::Serialize;
 use serde_json::json;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
-use store::{Inventory, ReserveError};
+use store::ReserveError;
 
 #[derive(Clone, Serialize)]
 struct Config {
@@ -63,7 +64,7 @@ impl Metrics {
 
 #[derive(Clone)]
 struct AppState {
-    inventory: Arc<Mutex<Inventory>>,
+    stock: Arc<stock::Stock>,
     cfg: Arc<Config>,
     metrics: Arc<Metrics>,
 }
@@ -104,8 +105,16 @@ async fn main() {
     .map(|(k, v)| (k.to_string(), *v))
     .collect();
 
+    let stock = stock::Stock::new(
+        std::env::var("REDIS_ADDR").ok(),
+        initial,
+        cfg.low_stock_threshold,
+    )
+    .await
+    .expect("stock backend unavailable");
+
     let state = AppState {
-        inventory: Arc::new(Mutex::new(Inventory::new(initial, cfg.low_stock_threshold))),
+        stock: Arc::new(stock),
         cfg: Arc::new(cfg),
         metrics: Arc::new(Metrics::new()),
     };
@@ -130,7 +139,7 @@ async fn main() {
     let app = Router::new()
         .route("/reserve", post(reserve))
         .route("/release", post(release))
-        .route("/stock/{sku}", get(stock))
+        .route("/stock/{sku}", get(get_stock))
         .route("/config", get(config))
         .route("/healthz", get(|| async { "ok" }))
         .route("/readyz", get(|| async { "ready" }))
@@ -167,10 +176,7 @@ async fn reserve(State(state): State<AppState>, Json(req): Json<ReserveRequest>)
             .into_response();
     }
 
-    let result = {
-        let inv = state.inventory.lock().expect("inventory lock");
-        inv.reserve(&req.sku, req.qty)
-    };
+    let result = state.stock.reserve(&req.sku, req.qty).await;
     state
         .metrics
         .latency
@@ -213,14 +219,20 @@ async fn reserve(State(state): State<AppState>, Json(req): Json<ReserveRequest>)
             )
                 .into_response()
         }
+        Err(ReserveError::Backend(err)) => {
+            state.metrics.reserve_total.with_label_values(&["backend"]).inc();
+            tracing::error!(error = %err, "stock backend failed");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"reserved": false, "error": "stock backend unavailable"})),
+            )
+                .into_response()
+        }
     }
 }
 
 async fn release(State(state): State<AppState>, Json(req): Json<ReserveRequest>) -> Response {
-    let result = {
-        let inv = state.inventory.lock().expect("inventory lock");
-        inv.release(&req.sku, req.qty)
-    };
+    let result = state.stock.release(&req.sku, req.qty).await;
     match result {
         Ok(remaining) => Json(json!({"released": true, "sku": req.sku, "remaining": remaining})).into_response(),
         Err(ReserveError::UnknownSku) => (
@@ -228,6 +240,14 @@ async fn release(State(state): State<AppState>, Json(req): Json<ReserveRequest>)
             Json(json!({"released": false, "error": "unknown sku"})),
         )
             .into_response(),
+        Err(ReserveError::Backend(err)) => {
+            tracing::error!(error = %err, "stock backend failed");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"released": false, "error": "stock backend unavailable"})),
+            )
+                .into_response()
+        }
         Err(_) => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({"released": false, "error": "qty must be positive"})),
@@ -236,14 +256,19 @@ async fn release(State(state): State<AppState>, Json(req): Json<ReserveRequest>)
     }
 }
 
-async fn stock(State(state): State<AppState>, Path(sku): Path<String>) -> Response {
-    let remaining = {
-        let inv = state.inventory.lock().expect("inventory lock");
-        inv.get(&sku)
-    };
-    match remaining {
-        Some(v) => Json(json!({"sku": sku, "remaining": v})).into_response(),
-        None => (StatusCode::NOT_FOUND, Json(json!({"error": "unknown sku"}))).into_response(),
+async fn get_stock(State(state): State<AppState>, Path(sku): Path<String>) -> Response {
+    match state.stock.get(&sku).await {
+        Ok(Some(v)) => Json(json!({"sku": sku, "remaining": v})).into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, Json(json!({"error": "unknown sku"}))).into_response(),
+        Err(ReserveError::Backend(err)) => {
+            tracing::error!(error = %err, "stock backend failed");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"error": "stock backend unavailable"})),
+            )
+                .into_response()
+        }
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": "stock read failed"}))).into_response(),
     }
 }
 
