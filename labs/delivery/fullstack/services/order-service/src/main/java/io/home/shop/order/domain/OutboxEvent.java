@@ -54,13 +54,19 @@ public class OutboxEvent {
         this.eventType = eventType;
         this.payload = payload;
         this.attempts = 0;
+        this.createdAt = LocalDateTime.now();
+        this.nextAttemptAt = this.createdAt;
     }
 
     @PrePersist
     void onCreate() {
         var now = LocalDateTime.now();
-        this.createdAt = now;
-        this.nextAttemptAt = now;
+        if (this.createdAt == null) {
+            this.createdAt = now;
+        }
+        if (this.nextAttemptAt == null) {
+            this.nextAttemptAt = now;
+        }
     }
 
     public void markPublished() {

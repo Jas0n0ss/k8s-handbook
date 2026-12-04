@@ -63,12 +63,18 @@ public class Order {
         this.amount = amount;
         this.currency = currency;
         this.status = OrderStatus.PENDING;
+        // ID 是手动赋值的，Spring Data 可能走 merge 而不是 persist；
+        // 时间戳在构造器里就落定，避免 @PrePersist 没作用到调用方持有的对象。
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = this.createdAt;
     }
 
     @PrePersist
     void onCreate() {
         var now = LocalDateTime.now();
-        this.createdAt = now;
+        if (this.createdAt == null) {
+            this.createdAt = now;
+        }
         this.updatedAt = now;
     }
 
