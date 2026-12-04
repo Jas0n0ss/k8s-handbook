@@ -60,4 +60,7 @@ jobs:
 
       - name: Test
         working-directory: labs/delivery/fullstack/services/order-service
+        env:
+          # runner 的 Docker 守护进程只接受 >=1.40；Testcontainers 默认 1.32 会被拒绝
+          DOCKER_API_VERSION: "1.43"
         run: mvn -B verify
