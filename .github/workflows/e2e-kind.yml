@@ -1,0 +1,79 @@
+name: E2E Kind
+
+# 在 GitHub Actions 的 kind 里跑真实业务链路：
+# web -> order -> inventory/payment -> MySQL/Redis -> outbox -> Kafka
+on:
+  push:
+    paths:
+      - "labs/delivery/fullstack/**"
+      - ".github/workflows/e2e-kind.yml"
+  pull_request:
+    paths:
+      - "labs/delivery/fullstack/**"
+      - ".github/workflows/e2e-kind.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-kind-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: kind data flow
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-kubectl@v5
+        with:
+          version: latest
+
+      - name: Install kind
+        run: |
+          curl -fsSL -o /tmp/kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64
+          chmod +x /tmp/kind
+          sudo mv /tmp/kind /usr/local/bin/kind
+          kind version
+          docker info
+
+      - name: Deploy and verify
+        working-directory: labs/delivery/fullstack
+        env:
+          CLUSTER: shop-ci
+        run: |
+          ./scripts/local-kind.sh up
+          ./scripts/local-kind.sh test
+
+      - name: Dump on failure
+        if: failure()
+        run: |
+          echo "===== pods ====="
+          kubectl get pods -A -o wide || true
+          echo "===== events ====="
+          kubectl -n shop-local get events --sort-by=.lastTimestamp | tail -60 || true
+          echo "===== logs ====="
+          for d in mysql redis kafka nacos order-service payment-service inventory-service web; do
+            echo "----- $d -----"
+            kubectl -n shop-local logs deploy/$d --tail=80 || true
+          done
+          echo "===== kafka ====="
+          kubectl -n shop-local exec deploy/kafka -- \
+            /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || true
+          echo "===== docker ====="
+          docker ps -a || true
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-smoke-artifacts
+          path: |
+            /tmp/order-ok.json
+            /tmp/local-idem-1.json
+            /tmp/local-idem-2.json
+            /tmp/order-conflict.json
+            /tmp/order-bad.json
+            /tmp/shop-portforward.log
+          if-no-files-found: ignore

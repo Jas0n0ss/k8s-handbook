@@ -43,10 +43,14 @@ smoke: ## 入口冒烟（含限流、幂等）
 np-test: ## NetworkPolicy 实测（kind + Calico）
 	./scripts/networkpolicy-test.sh
 
+e2e-kind: ## 本地完整数据流（kind：MySQL/Redis/Nacos/Kafka + 四服务）
+	CLUSTER=shop-e2e ./scripts/local-kind.sh up
+	./scripts/local-kind.sh test
+
 down: ## 删除演示命名空间（平台组件保留）
 	./scripts/bootstrap.sh --delete shop
 	./scripts/bootstrap.sh --delete nacos
 	./scripts/bootstrap.sh --delete observability
 	./scripts/bootstrap.sh --delete data
 
-.PHONY: help up platform data nacos observability shop gitops local local-test test e2e smoke np-test down
+.PHONY: help up platform data nacos observability shop gitops local local-test test e2e smoke np-test e2e-kind down

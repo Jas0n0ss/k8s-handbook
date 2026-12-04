@@ -69,6 +69,7 @@ cd labs/delivery/fullstack
 ./scripts/bootstrap.sh all            # 平台 → 数据 → Sonar → 可观测 → 镜像 → CI → 应用 → GitOps
 ./scripts/smoke.sh                    # 下单、幂等、库存、限流
 ./scripts/networkpolicy-test.sh       # kind + Calico 实测默认拒绝/跨命名空间/探针
+make e2e-kind                         # kind：MySQL/Redis/Nacos/Kafka + 四服务 + outbox->Kafka
 ```
 
 首次会构建四个服务镜像和飞书桥接镜像，并把 `:bootstrap` / `:1.0.0` 推到 Harbor；没有资源跑 Sonar 时用 `INSTALL_SONAR=false`，已有镜像时用 `SKIP_IMAGES=true`。
@@ -90,7 +91,7 @@ cd labs/delivery/fullstack
 
 ## 验证边界
 
-仓库里的清单以「可读、可改、可验证」为目标：所有 YAML 通过 `kubectl kustomize` 渲染，Go/Rust 服务通过 `go test` / `cargo test`，Java 服务通过 Maven + Testcontainers（真实 MySQL 8.4 + Kafka 3.9）验证 Flyway、`FOR UPDATE SKIP LOCKED` 与 outbox 投递。NetworkPolicy 在 kind + Calico 上实测。没有在真实多节点集群上跑完整链路的部分，文中会标注「未验证」，不写成已验证。
+仓库里的清单以「可读、可改、可验证」为目标：所有 YAML 通过 `kubectl kustomize` 渲染，Go/Rust 服务通过 `go test` / `cargo test`，Java 服务通过 Maven + Testcontainers（真实 MySQL 8.4 + Kafka 3.9）验证 Flyway、`FOR UPDATE SKIP LOCKED` 与 outbox 投递。NetworkPolicy 在 kind + Calico 上实测；GitHub Actions 的 `E2E Kind` 在 kind 里跑通下单、幂等、库存不足与 outbox→Kafka。没有在真实多节点集群上跑完整链路的部分，文中会标注「未验证」，不写成已验证。
 
 ## 清理
 
