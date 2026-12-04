@@ -1,0 +1,22 @@
+# 这是 Higress OIDC 插件的配置内容，不是 Kubernetes CRD。
+# 在 Higress 控制台 → 插件市场 → OIDC 认证 → 启用，把 config.yaml 的内容粘进去。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: higress-oidc-plugin-config
+  namespace: hardening
+data:
+  config.yaml: |
+    redirect_url: https://shop.home.arpa/oauth2/callback
+    oidc_issuer_url: https://dex.home.arpa
+    client_id: higress
+    client_secret: ChangeMe-OIDC-Client
+    scope: openid email profile offline_access
+    cookie_secret: voU-jybPD6F7P2dtItxBsMZeuyJU3FPhvjMW0rEdrpA=
+    service_name: dex.hardening.svc.cluster.local
+    service_port: 5556
+    match_type: whitelist
+    match_list:
+      - match_rule_domain: shop.home.arpa
+        match_rule_path: /
+        match_rule_type: prefix

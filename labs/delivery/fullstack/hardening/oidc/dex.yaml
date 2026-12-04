@@ -1,0 +1,102 @@
+# Dex 仅作为实验 IdP。生产用 Entra ID / Keycloak / Auth0，并启用 TLS 与真实用户源。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dex-config
+  namespace: hardening
+data:
+  config.yaml: |
+    issuer: https://dex.home.arpa
+    storage:
+      type: memory
+    web:
+      http: 0.0.0.0:5556
+    staticClients:
+      - id: higress
+        name: Higress
+        secret: ChangeMe-OIDC-Client
+        redirectURIs:
+          - https://shop.home.arpa/oauth2/callback
+    staticPasswords:
+      - email: admin@home.arpa
+        username: admin
+        userID: "1"
+        # ChangeMe-OIDC 的 bcrypt；生产不要用静态密码
+        hash: "$2a$05$jE2GAt41MJHbImpaM5RqSO.bd6.VH.2AoJO2rgwSfPjWukP3QDLCq"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dex
+  namespace: hardening
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: dex}
+  template:
+    metadata:
+      labels: {app: dex}
+    spec:
+      containers:
+        - name: dex
+          image: ghcr.io/dexidp/dex:v2.42.0
+          args: ["dex", "serve", "/etc/dex/config.yaml"]
+          ports:
+            - {name: http, containerPort: 5556}
+          readinessProbe:
+            httpGet: {path: /.well-known/openid-configuration, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/dex}
+      volumes:
+        - name: config
+          configMap: {name: dex-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dex
+  namespace: hardening
+spec:
+  selector: {app: dex}
+  ports:
+    - {name: http, port: 5556, targetPort: http}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dex-tls
+  namespace: hardening
+spec:
+  secretName: home-arpa-tls
+  issuerRef:
+    name: home-arpa-selfsigned
+    kind: ClusterIssuer
+  dnsNames:
+    - dex.home.arpa
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dex
+  namespace: hardening
+spec:
+  ingressClassName: higress
+  tls:
+    - hosts: ["dex.home.arpa"]
+      secretName: home-arpa-tls
+  rules:
+    - host: dex.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dex
+                port:
+                  number: 5556

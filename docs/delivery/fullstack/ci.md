@@ -210,6 +210,44 @@ script: |
 | BuildKit rootless + `--oci-worker-no-process-sandbox` | 少一层特权 | 仍需 seccomp 调整，兼容性差 |
 | 镜像构建服务（如 Ko、Jib、Buildpacks） | 不需要 Docker daemon | 只适合特定语言/框架 |
 
+## 步骤 4.5 · Cosign 签名
+
+Buildah 的 `--digestfile` 已经产出 digest，接着在**同一个 PipelineRun** 里签名，避免「镜像推上去了，部署仓库已经更新，但签名还没完成」的窗口。
+
+```yaml
+- name: sign-image
+  runAfter: ["build-image"]
+  when:
+    - input: $(params.sign-image)
+      operator: in
+      values: ["true"]
+  taskRef:
+    name: cosign-sign
+  params:
+    - name: image
+      value: $(params.image)
+    - name: digest
+      value: $(tasks.build-image.results.digest)
+  workspaces:
+    - name: cosign
+      workspace: cosign
+```
+
+签名 Task 用 `cosign-key` Secret（`cosign.key` / `cosign.pub` / `password`）：
+
+```bash
+bash labs/delivery/fullstack/hardening/supply-chain/generate-keys.sh
+```
+
+验证签名：
+
+```bash
+cosign verify --key cosign.pub \
+  harbor.home.arpa/shop/order-service@sha256:<digest>
+```
+
+`sign-image` 默认是 `true`；没有密钥时流水线会失败，这是有意的 fail-closed。先跑签名实验，再让 Kyverno 进入 `Enforce`。完整的密钥轮换、keyless、Tekton Chains 与准入拒绝演练见[供应链签名与准入](supply-chain)。
+
 ## 步骤 5 · Trivy 扫描与 SBOM
 
 ```yaml [ci/tekton/03-tasks-image.yaml（节选）]

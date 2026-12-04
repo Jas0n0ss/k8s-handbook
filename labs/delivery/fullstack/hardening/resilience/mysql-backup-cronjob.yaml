@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-backup
+  namespace: data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+  namespace: data
+spec:
+  schedule: "0 2 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: dump
+              image: mysql:8.4
+              env:
+                - name: MYSQL_PWD
+                  valueFrom:
+                    secretKeyRef: {name: shop-mysql-init, key: shopPassword}
+              command: ["sh", "-ec"]
+              args:
+                - |
+                  mysqldump -h shop-mysql.data.svc.cluster.local -ushop \
+                    --single-transaction shop \
+                    > "/backup/shop-$(date +%F-%H%M).sql"
+                  ls -lh /backup | tail -5
+              volumeMounts:
+                - {name: backup, mountPath: /backup}
+          volumes:
+            - name: backup
+              persistentVolumeClaim: {claimName: mysql-backup}

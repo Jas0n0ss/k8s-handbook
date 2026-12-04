@@ -9,6 +9,7 @@
 #   ./scripts/bootstrap.sh observability
 #   ./scripts/bootstrap.sh shop
 #   ./scripts/bootstrap.sh gitops
+#   ./scripts/bootstrap.sh hardening
 #   ./scripts/bootstrap.sh all
 #   ./scripts/bootstrap.sh --delete shop
 set -euo pipefail
@@ -181,10 +182,44 @@ images() {
 ci() {
   log "Tekton Task / Pipeline / Trigger"
   kubectl apply -k ci/tekton/
+  if ! kubectl -n tekton-pipelines get secret cosign-key >/dev/null 2>&1; then
+    log "生成 Cosign 签名密钥"
+    bash hardening/supply-chain/generate-keys.sh || warn "Cosign 密钥生成失败，流水线签名步骤会失败"
+  fi
   if ! kubectl -n tekton-pipelines get secret ci-secrets >/dev/null 2>&1; then
     warn "ci-secrets 未创建；执行 platform/harbor/bootstrap.sh 与 platform/gitea/bootstrap.sh 会自动写入"
   fi
   kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
+}
+
+hardening() {
+  log "External Secrets Operator + Vault"
+  helm repo add external-secrets https://charts.external-secrets.io >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install external-secrets external-secrets/external-secrets \
+    -n external-secrets --create-namespace -f hardening/secrets/eso-values.yaml \
+    --wait --timeout 5m
+  kubectl apply -f hardening/secrets/vault-dev.yaml
+  kubectl -n hardening rollout status deploy/vault --timeout=5m
+  kubectl apply -f hardening/secrets/cluster-secret-store.yaml
+
+  log "Cosign + Kyverno"
+  helm repo add kyverno https://kyverno.github.io/kyverno/ >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace \
+    --wait --timeout 10m
+  bash hardening/supply-chain/install.sh
+
+  log "Chaos Mesh"
+  helm repo add chaos-mesh https://charts.chaos-mesh.org >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
+    -n chaos-mesh --create-namespace -f hardening/resilience/chaos-mesh-values.yaml \
+    --wait --timeout 10m
+
+  log "Dex（OIDC 实验 IdP）"
+  kubectl apply -f hardening/oidc/dex.yaml
+  warn "在 Higress 控制台启用 OIDC 插件，配置见 hardening/oidc/higress-oidc-config.yaml"
 }
 
 nacos() {
@@ -239,7 +274,7 @@ gitops() {
 preflight
 
 case "$STAGE" in
-  platform|data|sonar|images|ci|nacos|observability|shop|gitops)
+  platform|data|sonar|images|ci|nacos|observability|shop|gitops|hardening)
     if [[ "$DELETE" == "true" ]]; then
       case "$STAGE" in
         shop) kubectl delete namespace shop --ignore-not-found ;;

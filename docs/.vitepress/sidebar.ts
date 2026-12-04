@@ -161,6 +161,9 @@ export const STRUCTURE: Part[] = [
           'delivery/fullstack/data',
           'delivery/fullstack/observability',
           'delivery/fullstack/runbook',
+          'delivery/fullstack/secrets-oidc',
+          'delivery/fullstack/supply-chain',
+          'delivery/fullstack/resilience',
         ],
       },
       {
@@ -218,6 +221,11 @@ export const STRUCTURE: Part[] = [
         page: 'tech/serverless-ai',
         title: 'Serverless 与 AI',
         children: ['tech/serverless-ai-stack'],
+      },
+      {
+        page: 'tech/azure',
+        title: 'Azure 与 Terraform',
+        children: ['tech/terraform-aks', 'tech/aks', 'tech/azure-devops'],
       },
     ],
   },

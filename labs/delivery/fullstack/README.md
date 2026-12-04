@@ -33,6 +33,11 @@ data/
   kafka/               Strimzi KRaft 集群与 order-events topic
   rabbitmq/            RabbitMQ Cluster Operator
   longhorn/            分布式存储 values
+hardening/
+  secrets/             External Secrets + Vault
+  oidc/                Dex IdP + Higress OIDC 配置
+  supply-chain/        Cosign 签名 + Kyverno 验签
+  resilience/          Chaos Mesh + k6 + 备份恢复
 observability/
   otel/                Collector：网关（trace/metric）+ DaemonSet（日志）
   prometheus/          kube-prometheus-stack values 与 SLO 规则

@@ -30,7 +30,7 @@ features:
     link: /part4
     linkText: 进入第三阶段
   - title: L4 · 技术栈进阶
-    details: 运行时、Service Mesh、数据 Operator、可观测性与追踪、安全与策略、伸缩与平台工程、Serverless 与 AI。
+    details: 运行时、Service Mesh、数据 Operator、可观测性与追踪、安全与策略、伸缩与平台工程、Serverless 与 AI，以及 AKS / Terraform / Azure DevOps。
     link: /tech/stack
     linkText: 技术栈总览
   - title: L5 · 附录与速查
