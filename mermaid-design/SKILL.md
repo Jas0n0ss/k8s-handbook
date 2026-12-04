@@ -504,6 +504,7 @@ mermaid.live、VS Code 预览、导出 SVG/PNG、浅色文档：完整使用 §2
 - 保留 `theme`、`look`、`fontFamily`、`fontSize`、`flowchart` 的布局参数；删掉 `themeVariables` 里的颜色键，让宿主提供底色和文字色。
 - 如果宿主已经注入 `classDef`，优先用宿主的类名，不要重复定义。例如本仓库的 `Mermaid.vue` 注入 `frontend` / `backend` / `database` / `cloud` / `security` / `messagebus` / `external`，并支持 `%% title:`；此时写 `api["订单服务"]:::backend`，把 `%% title:` 放在 `init` 之后。
 - 宿主若会自动横竖换向，标签里不要写“左边/右边”“上方/下方”，用“上游/下游”代替。
+- **本仓库的落地规范**见 [references/k8s-handbook-layout.md](references/k8s-handbook-layout.md)：688px 正文栏、5–7 步用两行 3+2/3+3、禁止全出血与暗色分组面板。提交前运行 `npm run lint:mermaid`。
 
 ### 9.3 GitHub 与导出
 

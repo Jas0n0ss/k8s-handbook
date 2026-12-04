@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "changelog": "node scripts/gen-changelog.mjs",
+    "lint:mermaid": "node mermaid-design/scripts/check-mermaid.mjs",
     "dev": "npm run changelog && vitepress dev docs",
     "build": "npm run changelog && vitepress build docs",
     "preview": "vitepress preview docs"

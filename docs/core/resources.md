@@ -30,7 +30,7 @@ Kubernetes 的 API 是一棵可发现的树：核心组在 `/api/v1`，其他组
 
 ```mermaid
 %% title: API 分组与资源
-flowchart LR
+flowchart TD
   api("kube-apiserver"):::security
   api --> c("/api/v1<br/>pods · services · nodes"):::backend
   api --> a("/apis/apps/v1<br/>deployments · statefulsets"):::backend
