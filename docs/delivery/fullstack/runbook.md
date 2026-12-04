@@ -431,6 +431,8 @@ cd labs/delivery/fullstack
 NetworkPolicy 实测通过
 ```
 
+> 2026-12-04 在 kind v1.37 + Calico v3.30.3 上实际执行过，四项全部通过；kubelet 探针没有被 Calico 的默认拒绝挡住。
+
 如果第一项失败，说明 CNI 把节点到 Pod 的探针也纳入策略。在该 CNI 上需要为节点 CIDR 放行健康检查端口，例如：
 
 ```yaml
