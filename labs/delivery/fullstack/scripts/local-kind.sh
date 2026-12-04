@@ -63,7 +63,7 @@ test_stack() {
   need kubectl
   kubectl -n shop-local port-forward svc/web 18080:8080 >/tmp/shop-portforward.log 2>&1 &
   local pf=$!
-  trap 'kill $pf 2>/dev/null || true' EXIT
+  trap 'kill "${pf:-}" 2>/dev/null || true' EXIT
   for _ in $(seq 1 30); do
     curl -fsS localhost:18080/healthz >/dev/null 2>&1 && break
     sleep 1
