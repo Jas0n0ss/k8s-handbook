@@ -62,7 +62,7 @@ worker-2    Ready    <none>          2d    v1.37.3
 
 ```mermaid
 %% title: 第一个应用：从客户端到 Pod
-flowchart LR
+flowchart TD
   u("客户端"):::external --> ing("Ingress<br/>demo.home.arpa"):::frontend --> svc("Service<br/>demoapp"):::messagebus
   svc --> p1("Pod v1"):::backend
   svc --> p2("Pod v1"):::backend
