@@ -31,13 +31,17 @@ prereq: "Linux 基础、网络基础"
 
 ## 五个阶段
 
-```mermaid
-%% title: 学习路线：五个阶段
-flowchart TB
-  a["01 环境<br/>3–5 天"]:::external --> b["02 核心对象<br/>2 周"]:::backend --> c["03 平台能力<br/>3 周"]:::cloud
-  c --> d
-  d["04 交付实战<br/>2 周"]:::messagebus --> e["05 生产化<br/>持续"]:::security
-```
+<StepRows
+  title="学习路线：五个阶段"
+  :steps="[
+    '01 环境<br/>3–5 天|external',
+    '02 核心对象<br/>2 周|backend',
+    '03 平台能力<br/>3 周|cloud',
+    '04 交付实战<br/>2 周|messagebus',
+    '05 生产化<br/>持续|security',
+  ]"
+  :per-row="3"
+/>
 
 > 图：建议顺序。02 和 03 的部分章节可以穿插，但不要跳过 02 直接学平台组件。
 

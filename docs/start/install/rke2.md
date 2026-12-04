@@ -11,13 +11,17 @@ RKE2（又称 RKE Government）是 SUSE Rancher 的 Kubernetes 发行版：单�
 | `config-server.yaml` | 控制面配置：token、TLS SAN、Cilium、关闭自带 ingress、etcd 自动快照 |
 | `config-agent.yaml` | 工作节点配置 |
 
-```mermaid
-%% title: RKE2 高可用部署流程
-flowchart TB
-  vip["固定注册地址<br/>VIP :9345 / :6443"]:::messagebus --> s1["1 首台 server<br/>token 与 tls-san"]:::security --> s2["2 其余 server<br/>server: VIP"]:::security
-  s2 --> ag
-  ag["3 rke2-agent<br/>token + server"]:::backend --> v["4 验收<br/>Ready + CoreDNS"]:::cloud
-```
+<StepRows
+  title="RKE2 高可用部署流程"
+  :steps="[
+    '固定注册地址<br/>VIP :9345 / :6443|messagebus',
+    '1 首台 server<br/>token 与 tls-san|security',
+    '2 其余 server<br/>server: VIP|security',
+    '3 rke2-agent<br/>token + server|backend',
+    '4 验收<br/>Ready + CoreDNS|cloud',
+  ]"
+  :per-row="3"
+/>
 
 ## 前置条件
 

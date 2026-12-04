@@ -18,13 +18,18 @@ flowchart TB
 | --- | --- |
 | `kind-capd.yaml` | 本地管理集群（kind），挂载 Docker socket |
 
-```mermaid
-%% title: Cluster API 本地实验流程
-flowchart TB
-  k["1 kind 建管理集群<br/>capi-mgmt"]:::external --> i["2 clusterctl init<br/>Docker provider"]:::backend --> g["3 generate cluster<br/>capi-demo.yaml"]:::backend
-  g --> a
-  a["4 kubectl apply<br/>创建机器"]:::cloud --> kc["5 取 kubeconfig<br/>装 Cilium"]:::messagebus --> v["6 验收<br/>clusterctl describe"]:::security
-```
+<StepRows
+  title="Cluster API 本地实验流程"
+  :steps="[
+    '1 kind 建管理集群<br/>capi-mgmt|external',
+    '2 clusterctl init<br/>Docker provider|backend',
+    '3 generate cluster<br/>capi-demo.yaml|backend',
+    '4 kubectl apply<br/>创建机器|cloud',
+    '5 取 kubeconfig<br/>装 Cilium|messagebus',
+    '6 验收<br/>clusterctl describe|security',
+  ]"
+  :per-row="3"
+/>
 
 ## 前置条件
 

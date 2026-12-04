@@ -84,7 +84,7 @@ pod/speaker-xxxxx condition met
 | 带文件名的代码块 | ` ```yaml [metallb.yml] ` |
 | 提示 / 注意 / 警告 | `::: tip`、`::: warning`、`::: danger`，以 `:::` 结束 |
 | 可折叠的长文件 | `::: details 文件名` |
-| 图表 | 写 ` ```mermaid ` 代码块：第一行 `%% title: 标题`，节点加 `:::frontend` / `:::backend` / `:::database` / `:::cloud` / `:::security` / `:::messagebus` / `:::external` 着色；1–4 步用 `LR`，5–7 步优先纵向（见 [布局规范](mermaid-design/references/k8s-handbook-layout.md)；两行只作行交接），分支/闭环用 `TB`。并行节点必须同宽同高、标签行数一致；提交前跑 `npm run lint:mermaid` |
+| 图表 | 1–4 步或分支/闭环：Mermaid，首行 `%% title:`，节点加 `:::frontend` / `:::backend` / `:::database` / `:::cloud` / `:::security` / `:::messagebus` / `:::external`，1–4 步用 `LR`，分支用 `TB`；5 步以上单线：`<StepRows>` 两行 U 型。完整规范见 [布局规范](mermaid-design/references/k8s-handbook-layout.md)；提交前跑 `npm run lint:mermaid` |
 | 站内链接 | 相对路径不带扩展名，如 `../core/pod`；或从站点根开始，如 `/core/pod` |
 | 仓库文件链接 | 指向 GitHub：`https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/...` |
 
@@ -103,7 +103,7 @@ pod/speaker-xxxxx condition met
 | 表格里的路径/代码 | 允许在单元格内换行，不允许用 `nowrap` 把表撑宽 |
 | 代码块 | 在自身容器内横向滚动，不撑宽页面 |
 | 图片 / iframe | `max-width: 100%` |
-| Mermaid | 按 [mermaid-design 落地规范](mermaid-design/references/k8s-handbook-layout.md)，688px 内纵向优先；两行只作行交接 |
+| 图表 | 按 [mermaid-design 落地规范](mermaid-design/references/k8s-handbook-layout.md)：1–4 步 Mermaid 横排；5 步以上单线用 `<StepRows>`；分支/闭环用 Mermaid 纵向 |
 
 验收方式：在 1440px 视口打开页面，确认
 
@@ -112,6 +112,14 @@ document.documentElement.scrollWidth === document.documentElement.clientWidth
 ```
 
 并且表格的 `scrollWidth === clientWidth`。CSS 统一在 `docs/.vitepress/theme/style.css` 维护，不要在单篇文章里写行内宽度。
+
+## 图形对称
+
+- fork 的直接子节点同 rank、顶边对齐；merge 的输入左右对称汇入。
+- 旁挂资源（PVC、Secret、Runner、监控）与主节点同 rank；左右各一时成对，只有一个时固定右侧。
+- 分支深度不等时主路径居中，短分支放外侧；不要一侧堆满。
+- 回边只走单侧。
+- 验收：截图看中轴，左右到中轴距离差 ≤ 一个卡片宽。
 
 ## 构建检查
 
