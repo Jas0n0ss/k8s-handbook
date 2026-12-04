@@ -57,7 +57,7 @@ function themeVariables(dark: boolean) {
   return dark
     ? {
         background: 'transparent', primaryColor: '#0b1220', primaryTextColor: '#e2e8f0', primaryBorderColor: '#334155',
-        lineColor: '#64748b', textColor: '#cbd5e1', clusterBkg: '#0a1222', clusterBorder: '#1e293b',
+        lineColor: '#64748b', textColor: '#cbd5e1', clusterBkg: 'transparent', clusterBorder: 'transparent',
         edgeLabelBackground: '#020617', titleColor: '#94a3b8',
         actorBkg: '#0b1220', actorBorder: '#22d3ee', actorTextColor: '#e2e8f0', actorLineColor: '#334155',
         signalColor: '#94a3b8', signalTextColor: '#e2e8f0', noteBkgColor: '#172033', noteBorderColor: '#334155',
@@ -65,7 +65,7 @@ function themeVariables(dark: boolean) {
       }
     : {
         background: 'transparent', primaryColor: '#ffffff', primaryTextColor: '#0f172a', primaryBorderColor: '#cbd5e1',
-        lineColor: '#94a3b8', textColor: '#334155', clusterBkg: '#f8fafc', clusterBorder: '#e2e8f0',
+        lineColor: '#94a3b8', textColor: '#334155', clusterBkg: 'transparent', clusterBorder: 'transparent',
         edgeLabelBackground: '#ffffff', titleColor: '#64748b',
         actorBkg: '#ffffff', actorBorder: '#0891b2', actorTextColor: '#0f172a', actorLineColor: '#cbd5e1',
         signalColor: '#64748b', signalTextColor: '#0f172a', noteBkgColor: '#f1f5f9', noteBorderColor: '#cbd5e1',
