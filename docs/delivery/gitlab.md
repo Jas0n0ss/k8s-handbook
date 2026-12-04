@@ -57,13 +57,19 @@ Omnibus 有三个目录：
 ```mermaid
 %% title: GitLab Omnibus on Kubernetes
 flowchart TB
-  u("浏览器 / git"):::external
-  u -- HTTP --> ing("Traefik Ingress<br/>gitlab.home.arpa"):::frontend
-  u -- SSH --> ssh("MetalLB<br/>192.168.2.211:22"):::messagebus
-  ing --> g("gitlab-0<br/>Omnibus"):::backend
+  u["浏览器 / git"]:::external
+  ing["Traefik Ingress<br/>gitlab.home.arpa"]:::frontend
+  ssh["MetalLB<br/>192.168.2.211:22"]:::messagebus
+  g["gitlab-0<br/>Omnibus"]:::backend
+  pvc[("PVC<br/>config + data")]:::database
+  r["gitlab-runner<br/>每个 Job 一个 Pod"]:::cloud
+
+  u -->|"HTTP"| ing
+  u -->|"SSH"| ssh
+  ing --> g
   ssh --> g
-  g --- pvc[("PVC<br/>config + data")]:::database
-  g -. 派发 Job .-> r("gitlab-runner<br/>每个 Job 一个 Pod"):::cloud
+  g -->|"持久化"| pvc
+  g -.->|"派发 Job"| r
 ```
 
 > 图：Web 请求经 Traefik 进入 gitlab Pod，SSH 走 MetalLB 单独分配的地址；状态全部落在两个 PVC 上。
