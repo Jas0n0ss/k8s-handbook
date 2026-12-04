@@ -18,7 +18,7 @@ flowchart TD
   layer{"变更属于哪一层？"}:::security
   tf["Terraform<br/>VPC · IAM · 节点池"]:::backend
   capi["Cluster API<br/>Machine 控制器"]:::cloud
-  argo["Argo CD 同步"]:::cloud
+  argo["Argo CD 同步<br/>GitOps"]:::cloud
   state[("远程 state<br/>S3 + 锁")]:::database
   cloud["云资源<br/>VPC · 数据库"]:::cloud
   k8s["工作负载集群"]:::cloud

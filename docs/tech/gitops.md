@@ -18,7 +18,7 @@ flowchart TD
   git[("Git 仓库<br/>唯一事实源")]:::database
   repo["repo-server<br/>渲染清单"]:::backend
   ctrl["Argo CD<br/>selfHeal · prune"]:::backend
-  k8s["集群 API Server"]:::cloud
+  k8s["集群 API Server<br/>实际状态"]:::cloud
   rollout["Argo Rollouts<br/>按权重放量"]:::messagebus
   prom["Prometheus<br/>错误率 · 延迟"]:::backend
   abort["abort<br/>回滚并改 Git"]:::security

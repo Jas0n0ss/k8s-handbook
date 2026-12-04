@@ -84,7 +84,7 @@ pod/speaker-xxxxx condition met
 | 带文件名的代码块 | ` ```yaml [metallb.yml] ` |
 | 提示 / 注意 / 警告 | `::: tip`、`::: warning`、`::: danger`，以 `:::` 结束 |
 | 可折叠的长文件 | `::: details 文件名` |
-| 图表 | 写 ` ```mermaid ` 代码块：第一行 `%% title: 标题`，节点加 `:::frontend` / `:::backend` / `:::database` / `:::cloud` / `:::security` / `:::messagebus` / `:::external` 着色；1–4 步用 `LR`，5–7 步优先纵向（见 [布局规范](mermaid-design/references/k8s-handbook-layout.md)；两行只作行交接），分支/闭环用 `TB`。提交前跑 `npm run lint:mermaid` |
+| 图表 | 写 ` ```mermaid ` 代码块：第一行 `%% title: 标题`，节点加 `:::frontend` / `:::backend` / `:::database` / `:::cloud` / `:::security` / `:::messagebus` / `:::external` 着色；1–4 步用 `LR`，5–7 步优先纵向（见 [布局规范](mermaid-design/references/k8s-handbook-layout.md)；两行只作行交接），分支/闭环用 `TB`。并行节点必须同宽同高、标签行数一致；提交前跑 `npm run lint:mermaid` |
 | 站内链接 | 相对路径不带扩展名，如 `../core/pod`；或从站点根开始，如 `/core/pod` |
 | 仓库文件链接 | 指向 GitHub：`https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/...` |
 

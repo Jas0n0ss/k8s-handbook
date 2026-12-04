@@ -23,7 +23,7 @@ flowchart TD
   pod["业务 Pod<br/>非 root · 只读根"]:::backend
   vault[("Vault<br/>密钥存储")]:::database
   eso["External Secrets<br/>Operator"]:::backend
-  secret[("Kubernetes Secret")]:::database
+  secret[("Kubernetes Secret<br/>挂载")]:::database
   falco["Falco<br/>运行时检测"]:::security
 
   ci -->|"扫描"| scan

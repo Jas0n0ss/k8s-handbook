@@ -15,7 +15,7 @@ prereq: "HPA、requests/limits、调度基础"
 %% title: 三层伸缩的触发链路
 flowchart TD
   keda["KEDA<br/>读 Kafka 积压"]:::messagebus
-  metrics["metrics-server"]:::cloud
+  metrics["metrics-server<br/>资源指标"]:::cloud
   hpa["HPA<br/>副本数"]:::backend
   vpa["VPA<br/>requests 建议"]:::security
   deploy["Deployment<br/>副本"]:::backend

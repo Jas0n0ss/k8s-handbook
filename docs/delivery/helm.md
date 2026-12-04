@@ -82,7 +82,7 @@ helm upgrade app ./demo --set-string image.tag="1.10"         # 否则 1.10 会�
 ```mermaid
 %% title: Helm 的渲染、发布与回滚
 flowchart TD
-  c["Chart 模板"]:::frontend
+  c["Chart 模板<br/>templates/"]:::frontend
   v["values<br/>-f / --set"]:::frontend
   r["helm 渲染"]:::backend
   k["kube-apiserver"]:::security

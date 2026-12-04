@@ -17,7 +17,7 @@ flowchart TD
   commit["commit / PR"]:::external
   build["CI 构建镜像<br/>唯一 digest"]:::backend
   test["测试分层<br/>单测 · 集成"]:::backend
-  scan["Trivy 扫描"]:::security
+  scan["Trivy 扫描<br/>漏洞 · SBOM"]:::security
   sign["Cosign 签名"]:::security
   reg[("镜像仓库<br/>digest + SBOM")]:::database
   gos[("GitOps 仓库<br/>image digest")]:::database

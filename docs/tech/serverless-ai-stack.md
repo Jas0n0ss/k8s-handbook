@@ -15,7 +15,7 @@ prereq: "Deployment、HPA、GPU/存储基础"
 %% title: Serverless 与 AI 推理链路
 flowchart TD
   client["客户端"]:::external
-  ingress["Kourier 网关"]:::messagebus
+  ingress["Kourier 网关<br/>入口"]:::messagebus
   serving["Knative Serving<br/>缩到零"]:::frontend
   pod["业务 Pod<br/>按请求扩缩"]:::backend
   eventing[["Knative Eventing<br/>Broker / Trigger"]]:::messagebus

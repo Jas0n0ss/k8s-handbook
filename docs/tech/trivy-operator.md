@@ -25,9 +25,9 @@ flowchart TD
   trivy["Trivy scanner<br/>HIGH / CRITICAL"]:::security
   crd[("报告 CRD<br/>漏洞 / 配置 / 密钥")]:::database
   dev["kubectl / jq<br/>查看明细"]:::external
-  prom["Prometheus"]:::backend
+  prom["Prometheus<br/>抓取指标"]:::backend
   sm[("ServiceMonitor<br/>release: prometheus")]:::database
-  graf["Grafana 看板"]:::frontend
+  graf["Grafana 看板<br/>可视化"]:::frontend
 
   wl -->|"监听"| op
   op -->|"创建"| job
