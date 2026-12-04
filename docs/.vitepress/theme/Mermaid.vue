@@ -97,19 +97,16 @@ function fit(d: Dims, room: number) {
   return { scale, h: d.h * scale, fits: scale >= MIN_SCALE }
 }
 
-// 作者声明的方向优先：只有在「竖排成了细高塔」或「横排放不下」时才换方向
-function pickDirection(a: Dims, b: Dims, room: number): 'a' | 'b' {
+// 横向优先：横排放得下（字不小于 0.8 倍）就用横排；
+// 实在放不下再退回竖排，形成「横竖结合」的整体版式。
+const HORIZ_MIN_SCALE = 0.8
+function pickDirection(a: Dims, b: Dims, room: number, aHorizontal: boolean): 'a' | 'b' {
   const fa = fit(a, room)
   const fb = fit(b, room)
-  if (fa.fits) {
-    // 细高塔（高宽比 > 2.2）且横排也放得下、明显更矮，才转横排
-    const tower = a.h > a.w * 2.2
-    // 横排至少要有 0.85 倍的字号，避免为了「横着」把字缩太小
-    if (tower && fb.scale >= 0.85 && fb.h < fa.h * 0.75) return 'b'
-    return 'a'
-  }
-  // 原方向字太小：换方向只要更清楚就用
-  return fb.scale > fa.scale + 0.05 ? 'b' : 'a'
+  if (aHorizontal && fa.scale >= HORIZ_MIN_SCALE) return 'a'
+  if (!aHorizontal && fb.scale >= HORIZ_MIN_SCALE) return 'b'
+  if (fa.fits !== fb.fits) return fa.fits ? 'a' : 'b'
+  return fa.scale >= fb.scale ? 'a' : 'b'
 }
 
 function flipDir(dir: string) {
@@ -121,19 +118,19 @@ async function render() {
     const { default: mermaid } = await import('mermaid')
     // 手机等窄栏：标签换行更早、间距更紧，让图更窄
     const narrow = (canvas.value?.clientWidth ?? 680) < 480
-    // 竖排可以给宽一点的换行宽度（避免中文被拆成孤立单字），横排要窄一点免得整行过宽
+    // 竖排给更宽的换行宽度（避免中文拆成孤立单字）；横排更紧凑，别让整行过长
     const wrapWide = narrow ? 200 : 240
     const wrapNarrow = narrow ? 150 : 170
-    const initMermaid = (wrap: number) =>
+    const isHorizontal = (d: string) => d === 'LR' || d === 'RL'
+    const initMermaid = (horizontal: boolean) =>
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'base',
-        look: 'classic',
         themeVariables: { ...themeVariables(isDark.value), fontFamily: 'inherit', fontSize: '13px' },
         flowchart: narrow
-          ? { curve: 'basis', nodeSpacing: 12, rankSpacing: 26, padding: 8, diagramPadding: 4, htmlLabels: true, wrappingWidth: wrap }
-          : { curve: 'basis', nodeSpacing: 26, rankSpacing: 34, padding: 10, diagramPadding: 6, htmlLabels: true, wrappingWidth: wrap },
+          ? { curve: 'basis', nodeSpacing: horizontal ? 10 : 12, rankSpacing: 26, padding: horizontal ? 6 : 8, diagramPadding: 4, htmlLabels: true, wrappingWidth: horizontal ? wrapNarrow : wrapWide }
+          : { curve: 'basis', nodeSpacing: horizontal ? 14 : 26, rankSpacing: horizontal ? 30 : 34, padding: horizontal ? 7 : 10, diagramPadding: 6, htmlLabels: true, wrappingWidth: horizontal ? wrapNarrow : wrapWide },
         sequence: { mirrorActors: false, actorMargin: narrow ? 8 : 20, messageMargin: 30, boxMargin: 6, noteMargin: 6, wrap: true, width: narrow ? 64 : 96, height: 40 },
         state: { padding: 10 },
       })
@@ -142,9 +139,7 @@ async function render() {
     const code = withClassDefs(source.value, isDark.value)
     const id = () => `mermaid-${Math.random().toString(36).slice(2)}-${seq++}`
     const dir = code.match(/^(\s*flowchart\s+)(LR|TB|RL|BT)/m)
-    const wrapFor = (d: string) => (d === 'LR' || d === 'RL' ? wrapNarrow : wrapWide)
-
-    initMermaid(wrapFor(dir?.[2] ?? 'TB'))
+    initMermaid(isHorizontal(dir?.[2] ?? 'TB'))
     const result = await mermaid.render(id(), code)
     const baseDims = dims(result.svg)
     let chosen = { svg: result.svg, d: baseDims }
@@ -152,10 +147,11 @@ async function render() {
     // 横排 / 竖排各排一次，取更合理的方向
     if (dir && room > 0 && baseDims.w > 0) {
       const flipped = code.replace(dir[0], dir[1] + flipDir(dir[2]))
-      initMermaid(wrapFor(flipDir(dir[2])))
+      initMermaid(isHorizontal(flipDir(dir[2])))
       const alt = await mermaid.render(id(), flipped)
       const altDims = dims(alt.svg)
-      if (pickDirection(baseDims, altDims, room) === 'b') chosen = { svg: alt.svg, d: altDims }
+      const aHorizontal = isHorizontal(dir[2])
+      if (pickDirection(baseDims, altDims, room, aHorizontal) === 'b') chosen = { svg: alt.svg, d: altDims }
     }
 
     lastRoom = room
@@ -243,6 +239,16 @@ watch(isDark, render)
 .mermaid-diagram {
   margin: 28px auto;
   max-width: 100%;
+}
+/* 宽屏上让插图比正文栏更宽一点：横向流程更容易排成一条线，字号也不用缩 */
+@media (min-width: 1440px) {
+  .mermaid-diagram {
+    position: relative;
+    left: 50%;
+    width: min(900px, calc(100vw - 25rem));
+    max-width: none;
+    transform: translateX(-50%);
+  }
 }
 .mermaid-canvas {
   text-align: center;
