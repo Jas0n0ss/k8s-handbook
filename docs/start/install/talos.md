@@ -11,13 +11,18 @@ Talos 是只为运行 Kubernetes 设计的 Linux：没有 SSH、没有 shell、�
 | `cluster-patch.yaml` | 所有节点：网段、不装默认 CNI、关闭 kube-proxy（交给 Cilium） |
 | `vip-patch.yaml` | 控制面节点：内置 Layer 2 VIP `192.168.2.100` |
 
-```mermaid
-%% title: Talos 部署流程
-flowchart TB
-  iso["1 启动 ISO<br/>维护模式 · DHCP"]:::external --> gen["2 生成配置<br/>talosctl gen config"]:::backend --> ap["3 apply-config<br/>下发到每台节点"]:::messagebus
-  ap --> boot
-  boot["4 bootstrap etcd<br/>只执行一次"]:::security --> kc["5 kubeconfig<br/>+ Cilium"]:::cloud --> ver["6 验收<br/>talosctl health"]:::security
-```
+<StepRows
+  title="Talos 部署流程"
+  :steps="[
+    '1 启动 ISO<br/>维护模式 · DHCP|external',
+    '2 生成配置<br/>talosctl gen config|backend',
+    '3 apply-config<br/>下发到每台节点|messagebus',
+    '4 bootstrap etcd<br/>只执行一次|security',
+    '5 kubeconfig<br/>+ Cilium|cloud',
+    '6 验收<br/>talosctl health|security',
+  ]"
+  :per-row="3"
+/>
 
 ## 前置条件
 
