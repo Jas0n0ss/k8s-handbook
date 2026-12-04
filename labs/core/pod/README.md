@@ -1,3 +1,3 @@
 # pod
 
-文章：https://k8s-handbook.pages.dev/core/pod
+文章：https://k8s.404x.io/core/pod

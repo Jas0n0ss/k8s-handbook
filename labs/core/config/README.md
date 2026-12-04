@@ -1,3 +1,3 @@
 # config
 
-文章：https://k8s-handbook.pages.dev/core/config
+文章：https://k8s.404x.io/core/config

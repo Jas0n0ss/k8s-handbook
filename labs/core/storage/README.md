@@ -1,3 +1,3 @@
 # storage
 
-文章：https://k8s-handbook.pages.dev/core/storage
+文章：https://k8s.404x.io/core/storage

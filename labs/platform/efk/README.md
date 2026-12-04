@@ -1,3 +1,3 @@
 # efk
 
-文章：https://k8s-handbook.pages.dev/platform/efk
+文章：https://k8s.404x.io/platform/efk

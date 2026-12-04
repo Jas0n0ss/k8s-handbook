@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 节点准备脚本（Ubuntu 22.04 / 24.04）：在每台节点上以 root 执行。
-# 文章：https://k8s-handbook.pages.dev/start/environment
+# 文章：https://k8s.404x.io/start/environment
 # 用法：sudo ./prepare-node-ubuntu.sh [kubernetes 小版本，默认 v1.37] [是否配置国内镜像 mirror=yes|no，默认 no]
 set -euo pipefail
 
