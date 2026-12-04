@@ -116,7 +116,7 @@ test_stack() {
   published=0
   for _ in $(seq 1 30); do
     published=$(kubectl -n shop-local exec deploy/mysql -- sh -c \
-      'mysql -N -B -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT COUNT(*) FROM outbox_events WHERE published_at IS NOT NULL"' \
+      'mysql -h 127.0.0.1 -N -B -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT COUNT(*) FROM outbox_events WHERE published_at IS NOT NULL"' \
       2>/dev/null | tail -1 || true)
     [ "${published:-0}" -ge 1 ] && break
     sleep 2
@@ -124,7 +124,7 @@ test_stack() {
   [ "${published:-0}" -ge 1 ] || {
     echo "outbox 没有已发布事件，当前行："
     kubectl -n shop-local exec deploy/mysql -- sh -c \
-      'mysql -t -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT id,attempts,published_at,next_attempt_at,last_error,NOW(6) AS db_now FROM outbox_events ORDER BY created_at DESC LIMIT 5"' \
+      'mysql -h 127.0.0.1 -t -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT id,attempts,published_at,next_attempt_at,last_error,NOW(6) AS db_now FROM outbox_events ORDER BY created_at DESC LIMIT 5"' \
       || true
     exit 1
   }
