@@ -99,7 +99,7 @@ function fit(d: Dims, room: number) {
 
 // 横向优先：横排放得下（字不小于 0.8 倍）就用横排；
 // 实在放不下再退回竖排，形成「横竖结合」的整体版式。
-const HORIZ_MIN_SCALE = 0.85
+const HORIZ_MIN_SCALE = 0.8
 function pickDirection(a: Dims, b: Dims, room: number, aHorizontal: boolean): 'a' | 'b' {
   const fa = fit(a, room)
   const fb = fit(b, room)
@@ -241,6 +241,17 @@ watch(isDark, render)
 .mermaid-diagram {
   margin: 28px auto;
   max-width: 100%;
+}
+/* 宽屏上插图可比正文栏略宽（两侧仍留 ~46px，不进入侧栏和目录区），
+   让 5–6 步的横向流程不用缩字就能排成一条线 */
+@media (min-width: 1440px) {
+  .mermaid-diagram {
+    position: relative;
+    left: 50%;
+    width: min(820px, calc(100vw - 28rem));
+    max-width: none;
+    transform: translateX(-50%);
+  }
 }
 .mermaid-canvas {
   text-align: center;
