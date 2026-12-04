@@ -1,0 +1,45 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      environment: prod
+    includeSelectors: false
+
+replicas:
+  - name: web
+    count: 3
+  - name: payment-service
+    count: 3
+  - name: inventory-service
+    count: 3
+
+images:
+  - name: harbor.home.arpa/shop/web
+    newTag: bootstrap
+  - name: harbor.home.arpa/shop/order-service
+    newTag: bootstrap
+  - name: harbor.home.arpa/shop/payment-service
+    newTag: bootstrap
+  - name: harbor.home.arpa/shop/inventory-service
+    newTag: bootstrap
+
+patches:
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Rollout
+      name: order-service
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+  - target:
+      kind: ConfigMap
+      name: shop-env
+    patch: |-
+      - op: replace
+        path: /data/OTEL_RESOURCE_ATTRIBUTES
+        value: deployment.environment=prod,k8s.namespace.name=shop

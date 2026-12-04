@@ -1,0 +1,109 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: maven-verify
+  namespace: tekton-pipelines
+spec:
+  description: 运行 Maven 测试并产出可执行 jar。
+  params:
+    - name: subdir
+      type: string
+      default: "."
+    - name: goals
+      type: string
+      default: "-B verify"
+  workspaces:
+    - name: source
+  steps:
+    - name: mvn
+      image: maven:3.9-eclipse-temurin-21
+      workingDir: $(workspaces.source.path)/$(params.subdir)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      env:
+        - name: HOME
+          value: /tmp
+        - name: MAVEN_OPTS
+          value: "-Dmaven.repo.local=/tmp/m2"
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        mvn $(params.goals)
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: go-test-build
+  namespace: tekton-pipelines
+spec:
+  description: 运行 go test 并做一次静态编译。
+  params:
+    - name: subdir
+      type: string
+      default: "."
+  workspaces:
+    - name: source
+  steps:
+    - name: test
+      image: golang:1.26-alpine
+      workingDir: $(workspaces.source.path)/$(params.subdir)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      env:
+        - name: HOME
+          value: /tmp
+        - name: GOCACHE
+          value: /tmp/gocache
+        - name: GOMODCACHE
+          value: /tmp/gomod
+        - name: GOFLAGS
+          value: "-mod=mod"
+      script: |
+        #!/bin/sh
+        set -eu
+        go vet ./...
+        go test ./...
+        CGO_ENABLED=0 go build -trimpath -o /tmp/app .
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: cargo-test
+  namespace: tekton-pipelines
+spec:
+  description: 运行 cargo test；依赖与 target 使用 emptyDir 缓存。
+  params:
+    - name: subdir
+      type: string
+      default: "."
+  workspaces:
+    - name: source
+  steps:
+    - name: test
+      image: rust:1.97-slim
+      workingDir: $(workspaces.source.path)/$(params.subdir)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      env:
+        - name: HOME
+          value: /tmp
+        - name: CARGO_HOME
+          value: /tmp/cargo
+        - name: CARGO_TARGET_DIR
+          value: /tmp/target
+      script: |
+        #!/bin/sh
+        set -eu
+        cargo test --locked

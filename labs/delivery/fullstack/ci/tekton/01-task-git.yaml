@@ -1,0 +1,42 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: git-clone-shallow
+  namespace: tekton-pipelines
+spec:
+  description: 浅克隆单个 revision，避免把整个历史拉进流水线。
+  params:
+    - name: url
+      type: string
+    - name: revision
+      type: string
+      default: main
+    - name: depth
+      type: string
+      default: "1"
+  workspaces:
+    - name: source
+  results:
+    - name: commit
+      description: 实际检出的 commit SHA
+  steps:
+    - name: clone
+      image: alpine/git:2.47.2
+      workingDir: $(workspaces.source.path)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      env:
+        - name: HOME
+          value: /tmp
+      script: |
+        #!/bin/sh
+        set -eu
+        git init -q .
+        git remote add origin "$(params.url)"
+        git fetch -q --depth "$(params.depth)" origin "$(params.revision)"
+        git checkout -q FETCH_HEAD
+        git rev-parse HEAD | tee "$(results.commit.path)"

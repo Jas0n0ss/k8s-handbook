@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>home.shop · 全链路演示</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#2a2f3a; --text:#e6e9ef; --muted:#98a2b3; --accent:#5b8cff; --ok:#3ecf8e; --bad:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  main { max-width:880px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:28px; margin:0 0 6px; letter-spacing:-.02em; }
+  p.sub { color:var(--muted); margin:0 0 32px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:720px) { .grid { grid-template-columns:1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  h2 { font-size:15px; margin:0 0 16px; color:var(--muted); font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 6px; }
+  input, select { width:100%; padding:10px 12px; background:#0c0e12; border:1px solid var(--line); border-radius:8px; color:var(--text); font-size:14px; }
+  button { margin-top:18px; width:100%; padding:12px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  pre { background:#0c0e12; border:1px solid var(--line); border-radius:10px; padding:14px; overflow:auto; font-size:12.5px; line-height:1.5; min-height:120px; }
+  .status { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--muted); }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 4px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; }
+</style>
+</head>
+<body>
+<main>
+  <h1>home.shop</h1>
+  <p class="sub">下单会依次经过 Higress → Istio → order-service → inventory-service → payment-service；失败时自动补偿库存。</p>
+  <div class="grid">
+    <section>
+      <h2>下单</h2>
+      <form id="order-form">
+        <label for="sku">商品</label>
+        <select id="sku" name="sku">
+          <option value="SKU-001">SKU-001 · 机械键盘</option>
+          <option value="SKU-002">SKU-002 · 显示器</option>
+          <option value="SKU-003">SKU-003 · 人体工学椅</option>
+        </select>
+        <label for="qty">数量</label>
+        <input id="qty" name="qty" type="number" min="1" max="5" value="1">
+        <label for="amount">金额（CNY）</label>
+        <input id="amount" name="amount" type="number" min="0.01" step="0.01" value="299.00">
+        <button id="submit" type="submit">提交订单</button>
+      </form>
+      <p class="status" style="margin-top:14px"><span id="dot" class="dot"></span><span id="status-text">等待请求</span></p>
+    </section>
+    <section>
+      <h2>响应</h2>
+      <pre id="output">POST /api/orders 的结果会显示在这里。</pre>
+    </section>
+  </div>
+  <section style="margin-top:20px">
+    <h2>最近订单 <button id="refresh" style="width:auto;margin:0;padding:6px 10px;font-size:12px;background:#222736">刷新</button></h2>
+    <table>
+      <thead><tr><th>订单号</th><th>商品</th><th>数量</th><th>金额</th><th>状态</th></tr></thead>
+      <tbody id="orders"><tr><td colspan="5" style="color:var(--muted)">还没有数据</td></tr></tbody>
+    </table>
+  </section>
+</main>
+<script>
+const form = document.querySelector('#order-form');
+const out = document.querySelector('#output');
+const dot = document.querySelector('#dot');
+const statusText = document.querySelector('#status-text');
+
+function setStatus(kind, text) {
+  dot.className = 'dot ' + kind;
+  statusText.textContent = text;
+}
+
+async function submit(e) {
+  e.preventDefault();
+  const btn = document.querySelector('#submit');
+  btn.disabled = true;
+  setStatus('', '请求中…');
+  out.textContent = '';
+  const payload = {
+    sku: document.querySelector('#sku').value,
+    qty: Number(document.querySelector('#qty').value),
+    amount: Number(document.querySelector('#amount').value)
+  };
+  try {
+    const res = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const body = await res.json().catch(() => ({}));
+    out.textContent = JSON.stringify({ httpStatus: res.status, ...body }, null, 2);
+    setStatus(res.ok ? 'ok' : 'bad', res.ok ? '下单成功' : '下单失败');
+    if (res.ok) refresh();
+  } catch (err) {
+    out.textContent = String(err);
+    setStatus('bad', '网络错误');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function refresh() {
+  const tbody = document.querySelector('#orders');
+  try {
+    const res = await fetch('/api/orders?limit=10');
+    const data = await res.json();
+    const rows = data.items || data || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">还没有数据</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(o => `<tr>
+      <td><code>${o.id || o.orderId || '-'}</code></td>
+      <td>${o.sku || '-'}</td><td>${o.qty ?? '-'}</td>
+      <td>${o.amount != null ? o.amount + ' ' + (o.currency || 'CNY') : '-'}</td>
+      <td>${o.status || '-'}</td></tr>`).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--bad)">${err}</td></tr>`;
+  }
+}
+
+form.addEventListener('submit', submit);
+document.querySelector('#refresh').addEventListener('click', refresh);
+refresh();
+</script>
+</body>
+</html>

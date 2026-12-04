@@ -1,0 +1,42 @@
+apiVersion: install.istio.io/v1alpha1
+kind: IstioOperator
+metadata:
+  name: shop-istio
+  namespace: istio-system
+spec:
+  profile: minimal
+  meshConfig:
+    # 让 sidecar 合并应用指标到 15020，Prometheus 无需进入网格
+    enablePrometheusMerge: true
+    accessLogFile: /dev/stdout
+    accessLogEncoding: JSON
+    defaultConfig:
+      holdApplicationUntilProxyStarts: true
+      terminationDrainDuration: 20s
+      tracing: {}
+  components:
+    pilot:
+      k8s:
+        replicas: 1
+        resources:
+          requests:
+            cpu: 200m
+            memory: 256Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
+        hpaSpec:
+          minReplicas: 1
+          maxReplicas: 3
+  values:
+    global:
+      proxy:
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+    pilot:
+      autoscaleEnabled: false

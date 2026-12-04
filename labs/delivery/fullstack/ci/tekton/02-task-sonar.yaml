@@ -1,0 +1,46 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: sonarqube-scan
+  namespace: tekton-pipelines
+spec:
+  description: 提交 SonarQube 扫描；质量门禁在 Sonar 侧阻断合并。
+  params:
+    - name: subdir
+      type: string
+      default: "."
+    - name: project-key
+      type: string
+    - name: host-url
+      type: string
+      default: http://sonarqube.sonar.svc.cluster.local:9000
+  workspaces:
+    - name: source
+  steps:
+    - name: scan
+      image: sonarsource/sonar-scanner-cli:11.4
+      workingDir: $(workspaces.source.path)/$(params.subdir)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      env:
+        - name: SONAR_HOST_URL
+          value: $(params.host-url)
+        - name: SONAR_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: ci-secrets
+              key: sonar-token
+        - name: HOME
+          value: /tmp
+      script: |
+        #!/bin/sh
+        set -eu
+        sonar-scanner \
+          -Dsonar.projectKey="$(params.project-key)" \
+          -Dsonar.sources=. \
+          -Dsonar.qualitygate.wait=true \
+          -Dsonar.qualitygate.timeout=300

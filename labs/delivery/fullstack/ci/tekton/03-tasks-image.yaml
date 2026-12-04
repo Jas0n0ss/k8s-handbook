@@ -1,0 +1,145 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: buildah-build-push
+  namespace: tekton-pipelines
+spec:
+  description: 用 Buildah 构建 OCI 镜像并推送到 Harbor，输出 digest。
+  params:
+    - name: image
+      type: string
+    - name: tag
+      type: string
+    - name: dockerfile
+      type: string
+      default: Dockerfile
+    - name: context
+      type: string
+      default: "."
+    - name: tls-verify
+      type: string
+      default: "true"
+  workspaces:
+    - name: source
+    - name: dockerconfig
+      description: docker-registry Secret 挂载目录，内含 .dockerconfigjson
+  results:
+    - name: digest
+      description: 推送后的镜像 digest
+  steps:
+    - name: build-and-push
+      image: quay.io/buildah/stable:v1.41
+      workingDir: $(workspaces.source.path)
+      # Buildah 需要 mount 与 user namespace；这是整条链路里唯一需要特权的步骤。
+      # 生产建议把构建放到专用节点池或外部 runner，并用 NetworkPolicy 限制出网。
+      securityContext:
+        privileged: true
+        runAsUser: 0
+        allowPrivilegeEscalation: true
+      env:
+        - name: HOME
+          value: /tmp
+        - name: STORAGE_DRIVER
+          value: vfs
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        AUTHFILE="$(workspaces.dockerconfig.path)/.dockerconfigjson"
+        buildah bud \
+          --storage-driver vfs \
+          --isolation chroot \
+          --authfile "${AUTHFILE}" \
+          --build-arg APP_VERSION="$(params.tag)" \
+          -f "$(params.dockerfile)" \
+          -t "$(params.image):$(params.tag)" \
+          "$(params.context)"
+        buildah push \
+          --storage-driver vfs \
+          --authfile "${AUTHFILE}" \
+          --tls-verify="$(params.tls-verify)" \
+          --digestfile /tmp/digest \
+          "$(params.image):$(params.tag)" \
+          "docker://$(params.image):$(params.tag)"
+        cat /tmp/digest | tee "$(results.digest.path)"
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: trivy-image-scan
+  namespace: tekton-pipelines
+spec:
+  description: 扫描推送后的镜像；有可修复的 HIGH/CRITICAL 就失败。
+  params:
+    - name: image
+      type: string
+    - name: tag
+      type: string
+    - name: severity
+      type: string
+      default: "HIGH,CRITICAL"
+    - name: insecure
+      type: string
+      default: "true"
+  workspaces:
+    - name: source
+  steps:
+    - name: scan
+      image: aquasec/trivy:0.77.0
+      workingDir: $(workspaces.source.path)
+      securityContext:
+        runAsUser: 0
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      env:
+        - name: TRIVY_CACHE_DIR
+          value: /tmp/trivy
+        - name: TRIVY_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: ci-secrets
+              key: harbor-username
+        - name: TRIVY_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: ci-secrets
+              key: harbor-password
+      script: |
+        #!/bin/sh
+        set -eu
+        trivy image \
+          --insecure \
+          --scanners vuln \
+          --exit-code 1 \
+          --ignore-unfixed \
+          --severity "$(params.severity)" \
+          --format table \
+          "$(params.image):$(params.tag)"
+    - name: sbom
+      image: aquasec/trivy:0.77.0
+      workingDir: $(workspaces.source.path)
+      securityContext:
+        runAsUser: 0
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      env:
+        - name: TRIVY_CACHE_DIR
+          value: /tmp/trivy
+        - name: TRIVY_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: ci-secrets
+              key: harbor-username
+        - name: TRIVY_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: ci-secrets
+              key: harbor-password
+      script: |
+        #!/bin/sh
+        set -eu
+        trivy image --insecure --format cyclonedx \
+          -o "$(workspaces.source.path)/sbom-$(params.tag).cdx.json" \
+          "$(params.image):$(params.tag)"
+        ls -lh "$(workspaces.source.path)/sbom-$(params.tag).cdx.json"

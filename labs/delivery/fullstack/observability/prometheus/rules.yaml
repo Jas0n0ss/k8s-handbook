@@ -1,0 +1,81 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shop-slo
+  namespace: observability
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: shop.slo
+      interval: 30s
+      rules:
+        - alert: ShopOrderHighErrorRate
+          expr: |
+            (
+              sum(rate(http_server_requests_seconds_count{
+                namespace="shop", application="order-service", status=~"5.."
+              }[5m]))
+              /
+              clamp_min(sum(rate(http_server_requests_seconds_count{
+                namespace="shop", application="order-service"
+              }[5m])), 0.001)
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+            service: order-service
+          annotations:
+            summary: "order-service 5xx 比例超过 5%"
+            description: "过去 5 分钟错误率 {{ $value | humanizePercentage }}，检查支付/库存依赖与最近发布。"
+            runbook_url: "https://k8s.404x.io/delivery/fullstack/runbook"
+
+        - alert: ShopOrderLatencyHigh
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(http_server_requests_seconds_bucket{
+                namespace="shop", application="order-service"
+              }[5m])) by (le)
+            ) > 0.8
+          for: 5m
+          labels:
+            severity: warning
+            service: order-service
+          annotations:
+            summary: "order-service P95 延迟超过 800ms"
+            description: "当前 P95 为 {{ $value | humanizeDuration }}，检查 MySQL 连接池、Kafka 发送阻塞与下游超时。"
+
+        - alert: ShopNoTraffic
+          expr: |
+            sum(rate(http_server_requests_seconds_count{namespace="shop"}[10m])) == 0
+          for: 10m
+          labels:
+            severity: warning
+            service: shop
+          annotations:
+            summary: "shop 命名空间 10 分钟没有请求"
+            description: "确认 Higress 入口、web 代理与订单服务是否可用。"
+
+        - alert: ShopPodRestarting
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="shop"}[15m]) > 3
+          for: 5m
+          labels:
+            severity: warning
+            service: shop
+          annotations:
+            summary: "Pod {{ $labels.pod }} 15 分钟内重启超过 3 次"
+            description: "查看 kubectl -n shop describe pod {{ $labels.pod }} 与上一次容器日志。"
+
+        - alert: ShopDeploymentNotReady
+          expr: |
+            kube_deployment_status_replicas_available{namespace="shop"}
+            <
+            kube_deployment_spec_replicas{namespace="shop"}
+          for: 10m
+          labels:
+            severity: warning
+            service: shop
+          annotations:
+            summary: "Deployment {{ $labels.deployment }} 可用副本不足"
+            description: "期望 {{ $labels.deployment }} 达到期望副本；检查镜像拉取、探针与资源。"

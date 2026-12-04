@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop
+  namespace: shop
+  annotations:
+    higress.io/route-limit-rps: "50"
+    higress.io/route-limit-burst-multiplier: "2"
+    higress.io/force-ssl-redirect: "true"
+spec:
+  ingressClassName: higress
+  tls:
+    - hosts: ["shop.home.arpa"]
+      secretName: home-arpa-tls
+  rules:
+    - host: shop.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 8080

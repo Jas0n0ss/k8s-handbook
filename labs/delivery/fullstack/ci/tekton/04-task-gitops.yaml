@@ -1,0 +1,55 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: gitops-update-image
+  namespace: tekton-pipelines
+spec:
+  description: 把新 tag 写进部署仓库的 overlay，提交并推送，Argo CD 随后同步。
+  params:
+    - name: deploy-repo
+      type: string
+    - name: overlay
+      type: string
+      default: dev
+    - name: image
+      type: string
+    - name: tag
+      type: string
+    - name: branch
+      type: string
+      default: main
+  steps:
+    - name: commit
+      image: alpine:3.22
+      securityContext:
+        runAsUser: 0
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      env:
+        - name: HOME
+          value: /tmp
+        - name: GIT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: ci-secrets
+              key: git-token
+      script: |
+        #!/bin/sh
+        set -eu
+        apk add --no-cache yq >/dev/null
+        git config --global user.email "tekton-ci@shop.local"
+        git config --global user.name "tekton-ci"
+        AUTH_URL=$(printf '%s' "$(params.deploy-repo)" | sed "s#://#://oauth2:${GIT_TOKEN}@#")
+        git clone --depth 1 --branch "$(params.branch)" "$AUTH_URL" /tmp/deploy
+        cd /tmp/deploy
+        FILE="apps/shop/overlays/$(params.overlay)/kustomization.yaml"
+        yq -i '(.images[] | select(.name == "$(params.image)")).newTag = "$(params.tag)"' "$FILE"
+        if git diff --quiet; then
+          echo "image tag already up to date"
+          exit 0
+        fi
+        git add "$FILE"
+        git -c user.name=tekton-ci -c user.email=tekton-ci@shop.local \
+          commit -m "chore($(params.overlay)): bump $(params.image) to $(params.tag)"
+        git push origin "HEAD:$(params.branch)"

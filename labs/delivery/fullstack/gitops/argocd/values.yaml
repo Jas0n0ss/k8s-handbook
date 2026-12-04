@@ -1,0 +1,59 @@
+# Argo CD 安装值。域名由 Higress 暴露，TLS 在网关上终止。
+server:
+  insecure: true
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  extraArgs:
+    - --application-namespaces=argocd
+
+controller:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+repoServer:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+redis:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+configs:
+  params:
+    server.insecure: true
+  cm:
+    application.instanceLabelKey: argocd.argoproj.io/instance
+    timeout.reconciliation: 60s
+    resource.customizations.health.argoproj.io_Rollout: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = "waiting for rollout"
+      if obj.status ~= nil and obj.status.phase == "Healthy" then
+        hs.status = "Healthy"
+      elseif obj.status ~= nil and obj.status.phase == "Degraded" then
+        hs.status = "Degraded"
+      end
+      return hs

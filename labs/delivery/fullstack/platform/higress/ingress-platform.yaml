@@ -1,0 +1,111 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    higress.io/backend-protocol: "HTTPS"
+spec:
+  ingressClassName: higress
+  tls:
+    - hosts: ["argocd.home.arpa"]
+      secretName: home-arpa-tls
+  rules:
+    - host: argocd.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argocd-server
+                port:
+                  number: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: observability
+spec:
+  ingressClassName: higress
+  tls:
+    - hosts: ["grafana.home.arpa"]
+      secretName: home-arpa-tls
+  rules:
+    - host: grafana.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prometheus-grafana
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nacos
+  namespace: nacos
+spec:
+  ingressClassName: higress
+  tls:
+    - hosts: ["nacos.home.arpa"]
+      secretName: home-arpa-tls
+  rules:
+    - host: nacos.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nacos
+                port:
+                  number: 8848
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gitea
+  namespace: gitea
+spec:
+  ingressClassName: higress
+  tls:
+    - hosts: ["gitea.home.arpa"]
+      secretName: home-arpa-tls
+  rules:
+    - host: gitea.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gitea-http
+                port:
+                  number: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: harbor
+  namespace: harbor
+spec:
+  ingressClassName: higress
+  tls:
+    - hosts: ["harbor.home.arpa"]
+      secretName: home-arpa-tls
+  rules:
+    - host: harbor.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: harbor-core
+                port:
+                  number: 80

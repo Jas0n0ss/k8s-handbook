@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+
+resources:
+  - 00-namespace.yaml
+  - 01-services.yaml
+  - 10-web.yaml
+  - 11-payment.yaml
+  - 12-inventory.yaml
+  - 13-order-rollout.yaml
+  - 20-istio.yaml
+  - 21-networkpolicy.yaml
+  - 30-autoscaling-monitor.yaml
+  - 40-ingress.yaml
+  - 41-certificate.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: shop
+      app.kubernetes.io/managed-by: argocd
+    includeSelectors: false
+
+images:
+  - name: harbor.home.arpa/shop/web
+    newTag: bootstrap
+  - name: harbor.home.arpa/shop/order-service
+    newTag: bootstrap
+  - name: harbor.home.arpa/shop/payment-service
+    newTag: bootstrap
+  - name: harbor.home.arpa/shop/inventory-service
+    newTag: bootstrap

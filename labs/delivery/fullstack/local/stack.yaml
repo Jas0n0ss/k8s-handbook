@@ -1,0 +1,398 @@
+# 本地精简轨道：kind 单节点，只跑四个服务 + MySQL + Redis + Nacos（standalone）。
+# 不含 GitLab/Tekton/Argo CD/Istio/Higress/可观测性，用 `kubectl port-forward` 访问。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop-local
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: local-env
+  namespace: shop-local
+data:
+  NACOS_ADDR: http://nacos:8848
+  NACOS_NAMESPACE: public
+  MYSQL_HOST: mysql
+  MYSQL_DB: shop
+  MYSQL_USER: shop
+  REDIS_ADDR: redis:6379
+  KAFKA_BOOTSTRAP: kafka:9092
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: local-secrets
+  namespace: shop-local
+type: Opaque
+stringData:
+  MYSQL_PASSWORD: ChangeMe-Local
+  MYSQL_ROOT_PASSWORD: ChangeMe-LocalRoot
+  NACOS_PASSWORD: ""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: shop-local
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: mysql}
+  template:
+    metadata:
+      labels: {app: mysql}
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          env:
+            - name: MYSQL_DATABASE
+              value: shop
+            - name: MYSQL_USER
+              value: shop
+            - name: MYSQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: local-secrets, key: MYSQL_PASSWORD}}
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: local-secrets, key: MYSQL_ROOT_PASSWORD}}
+          ports:
+            - containerPort: 3306
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/mysql}
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: shop-local
+spec:
+  selector: {app: mysql}
+  ports: [{port: 3306, targetPort: 3306}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: shop-local
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          args: ["--save", "", "--appendonly", "no"]
+          ports: [{containerPort: 6379}]
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: shop-local
+spec:
+  selector: {app: redis}
+  ports: [{port: 6379, targetPort: 6379}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nacos
+  namespace: shop-local
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: nacos}
+  template:
+    metadata:
+      labels: {app: nacos}
+    spec:
+      containers:
+        - name: nacos
+          image: nacos/nacos-server:v2.5.5
+          env:
+            - {name: MODE, value: standalone}
+            - {name: NACOS_AUTH_ENABLE, value: "false"}
+            - {name: JVM_XMS, value: 256m}
+            - {name: JVM_XMX, value: 512m}
+          ports:
+            - {name: http, containerPort: 8848}
+            - {name: grpc, containerPort: 9848}
+          readinessProbe:
+            httpGet: {path: /nacos/v1/console/health/readiness, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            failureThreshold: 24
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nacos
+  namespace: shop-local
+spec:
+  selector: {app: nacos}
+  ports:
+    - {name: http, port: 8848, targetPort: 8848}
+    - {name: grpc, port: 9848, targetPort: 9848}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nacos-configs
+  namespace: shop-local
+data:
+  order-service.yaml: |
+    shop:
+      max-amount: 100000
+      max-item-amount: 50000
+      max-qty: 5
+      currency: CNY
+  payment-service.properties: |
+    payment.max_amount=100000
+    payment.currency=CNY
+    payment.chaos_fail_rate=0
+  inventory-service.properties: |
+    inventory.low_stock_threshold=10
+    inventory.chaos_fail_rate=0
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nacos-config
+  namespace: shop-local
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: publish
+          image: curlimages/curl:8.12.1
+          command: ["sh", "-ec"]
+          args:
+            - |
+              BASE=http://nacos:8848
+              until curl -fsS "$BASE/nacos/v1/console/health/readiness" >/dev/null; do sleep 3; done
+              for f in /configs/*; do
+                name=$(basename "$f")
+                case "$name" in *.yaml) type=yaml ;; *) type=properties ;; esac
+                curl -fsS -X POST "$BASE/nacos/v1/cs/configs" \
+                  --data-urlencode "dataId=$name" \
+                  --data-urlencode "group=DEFAULT_GROUP" \
+                  --data-urlencode "tenant=public" \
+                  --data-urlencode "type=$type" \
+                  --data-urlencode "content@$f" >/dev/null
+                echo "published $name"
+              done
+          volumeMounts:
+            - {name: configs, mountPath: /configs}
+      volumes:
+        - name: configs
+          configMap: {name: nacos-configs}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  namespace: shop-local
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: payment-service}
+  template:
+    metadata:
+      labels: {app: payment-service}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: payment
+          image: shop-local/payment-service:dev
+          imagePullPolicy: Never
+          ports: [{name: http, containerPort: 8080}]
+          envFrom:
+            - configMapRef: {name: local-env}
+            - secretRef: {name: local-secrets}
+          env:
+            - {name: POD_IP, valueFrom: {fieldRef: {fieldPath: status.podIP}}}
+          readinessProbe: {httpGet: {path: /readyz, port: http}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 10}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  namespace: shop-local
+spec:
+  selector: {app: payment-service}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-service
+  namespace: shop-local
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: inventory-service}
+  template:
+    metadata:
+      labels: {app: inventory-service}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: inventory
+          image: shop-local/inventory-service:dev
+          imagePullPolicy: Never
+          ports: [{name: http, containerPort: 8080}]
+          envFrom:
+            - configMapRef: {name: local-env}
+            - secretRef: {name: local-secrets}
+          env:
+            - {name: POD_IP, valueFrom: {fieldRef: {fieldPath: status.podIP}}}
+          readinessProbe: {httpGet: {path: /readyz, port: http}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 10}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-service
+  namespace: shop-local
+spec:
+  selector: {app: inventory-service}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  namespace: shop-local
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: order-service}
+  template:
+    metadata:
+      labels: {app: order-service}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: order
+          image: shop-local/order-service:dev
+          imagePullPolicy: Never
+          ports: [{name: http, containerPort: 8080}]
+          envFrom:
+            - configMapRef: {name: local-env}
+            - secretRef: {name: local-secrets}
+          env:
+            - {name: POD_IP, valueFrom: {fieldRef: {fieldPath: status.podIP}}}
+          readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 10}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            failureThreshold: 40
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 200m, memory: 384Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts: [{name: tmp, mountPath: "/tmp"}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+  namespace: shop-local
+spec:
+  selector: {app: order-service}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop-local
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: web
+          image: shop-local/web:dev
+          imagePullPolicy: Never
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: ORDER_SERVICE_URL, value: http://order-service:8080}
+          readinessProbe: {httpGet: {path: /readyz, port: http}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 10}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: shop-local
+spec:
+  selector: {app: web}
+  ports: [{name: http, port: 8080, targetPort: http}]

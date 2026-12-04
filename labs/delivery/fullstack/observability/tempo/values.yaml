@@ -1,0 +1,30 @@
+# helm upgrade --install tempo grafana/tempo -n observability -f values.yaml
+tempo:
+  retention: 24h
+  reportingEnabled: false
+  storage:
+    trace:
+      backend: local
+      local:
+        path: /var/tempo/traces
+      wal:
+        path: /var/tempo/wal
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+persistence:
+  enabled: true
+  storageClassName: longhorn
+  size: 20Gi

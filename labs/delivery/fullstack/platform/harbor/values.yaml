@@ -1,0 +1,44 @@
+# helm upgrade --install harbor harbor/harbor -n harbor --create-namespace -f values.yaml
+expose:
+  type: clusterIP
+  tls:
+    enabled: false
+
+externalURL: https://harbor.home.arpa
+harborAdminPassword: ChangeMe-Harbor
+
+persistence:
+  enabled: true
+  resourcePolicy: keep
+  persistentVolumeClaim:
+    registry:
+      storageClass: longhorn
+      size: 50Gi
+    jobservice:
+      storageClass: longhorn
+      size: 5Gi
+    database:
+      storageClass: longhorn
+      size: 10Gi
+    redis:
+      storageClass: longhorn
+      size: 5Gi
+
+trivy:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+portal:
+  replicas: 1
+core:
+  replicas: 1
+jobservice:
+  replicas: 1
+registry:
+  replicas: 1

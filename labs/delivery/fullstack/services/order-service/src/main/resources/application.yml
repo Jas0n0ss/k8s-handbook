@@ -1,0 +1,84 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: order-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  config:
+    # optional: Nacos 不可用时先用本地默认值启动，便于本地调试
+    import: optional:nacos:order-service.yaml?group=DEFAULT_GROUP&refreshEnabled=true
+  cloud:
+    nacos:
+      server-addr: ${NACOS_ADDR:nacos.nacos.svc.cluster.local:8848}
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      discovery:
+        namespace: ${NACOS_NAMESPACE:shop}
+        group: DEFAULT_GROUP
+        metadata:
+          version: ${APP_VERSION:dev}
+          language: java
+      config:
+        namespace: ${NACOS_NAMESPACE:shop}
+        group: DEFAULT_GROUP
+        file-extension: yaml
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:shop-mysql-primary.data.svc}:3306/${MYSQL_DB:shop}?connectTimeout=3000&socketTimeout=5000&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:shop}
+    password: ${MYSQL_PASSWORD:ChangeMe-MySQL}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:shop-kafka-kafka-bootstrap.data.svc:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        max.block.ms: 2000
+        delivery.timeout.ms: 5000
+        request.timeout.ms: 3000
+
+shop:
+  inventory-url: ${INVENTORY_URL:http://inventory-service:8080}
+  payment-url: ${PAYMENT_URL:http://payment-service:8080}
+  currency: ${SHOP_CURRENCY:CNY}
+  max-amount: 100000
+  max-item-amount: 50000
+  max-qty: 5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: 1.0
+
+logging:
+  level:
+    io.home.shop: INFO
+    com.alibaba.nacos: WARN

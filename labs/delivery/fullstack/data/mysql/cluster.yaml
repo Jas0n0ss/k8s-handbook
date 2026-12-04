@@ -1,0 +1,134 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: data
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: shop-mysql-root
+  namespace: data
+type: Opaque
+stringData:
+  rootUser: root
+  rootHost: "%"
+  rootPassword: ChangeMe-MySQL-Root
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: shop-mysql-init
+  namespace: data
+type: Opaque
+stringData:
+  rootPassword: ChangeMe-MySQL-Root
+  nacosPassword: ChangeMe-MySQL
+  shopPassword: ChangeMe-MySQL
+---
+# 需要先安装 MySQL Operator：
+#   helm repo add mysql-operator https://mysql.github.io/mysql-operator/
+#   helm upgrade --install mysql-operator mysql-operator/mysql-operator -n mysql-operator --create-namespace
+apiVersion: mysql.oracle.com/v2
+kind: InnoDBCluster
+metadata:
+  name: shop-mysql
+  namespace: data
+spec:
+  secretName: shop-mysql-root
+  instances: 3
+  router:
+    instances: 1
+  datadirVolumeClaimTemplate:
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: longhorn
+    resources:
+      requests:
+        storage: 20Gi
+  mycnf: |
+    [mysqld]
+    max_connections=500
+    character-set-server=utf8mb4
+    collation-server=utf8mb4_0900_ai_ci
+    binlog_expire_logs_seconds=604800
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mysql-bootstrap
+  namespace: data
+spec:
+  backoffLimit: 12
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: fetch-schema
+          image: curlimages/curl:8.12.1
+          command:
+            - sh
+            - -c
+            - curl -fsSL https://raw.githubusercontent.com/alibaba/nacos/2.5.5/distribution/conf/mysql-schema.sql -o /schema/mysql-schema.sql
+          volumeMounts:
+            - name: schema
+              mountPath: /schema
+      containers:
+        - name: init
+          image: mysql:8.4
+          env:
+            - name: ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: shop-mysql-init
+                  key: rootPassword
+            - name: NACOS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: shop-mysql-init
+                  key: nacosPassword
+            - name: SHOP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: shop-mysql-init
+                  key: shopPassword
+            - name: MYSQL_PWD
+              valueFrom:
+                secretKeyRef:
+                  name: shop-mysql-init
+                  key: rootPassword
+          command: ["sh", "-ec"]
+          args:
+            - |
+              until mysql -h shop-mysql.data.svc.cluster.local -uroot -e "SELECT 1" >/dev/null 2>&1; do
+                echo "waiting for mysql"; sleep 5
+              done
+              mysql -h shop-mysql.data.svc.cluster.local -uroot -e "
+                CREATE DATABASE IF NOT EXISTS nacos CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+                CREATE DATABASE IF NOT EXISTS shop  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+                CREATE USER IF NOT EXISTS 'nacos'@'%' IDENTIFIED BY '${NACOS_PASSWORD}';
+                CREATE USER IF NOT EXISTS 'shop'@'%'  IDENTIFIED BY '${SHOP_PASSWORD}';
+                GRANT ALL PRIVILEGES ON nacos.* TO 'nacos'@'%';
+                GRANT ALL PRIVILEGES ON shop.*  TO 'shop'@'%';
+                FLUSH PRIVILEGES;
+              "
+              TABLES=$(mysql -N -B -h shop-mysql.data.svc.cluster.local -uroot \
+                -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='nacos'")
+              if [ "$TABLES" -eq 0 ]; then
+                mysql -h shop-mysql.data.svc.cluster.local -uroot nacos < /schema/mysql-schema.sql
+                echo "nacos schema imported"
+              else
+                echo "nacos schema already present ($TABLES tables)"
+              fi
+          volumeMounts:
+            - name: schema
+              mountPath: /schema
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: schema
+          emptyDir: {}
