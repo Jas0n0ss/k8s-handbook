@@ -11,7 +11,7 @@ kubeasz 是国内维护的 Ansible 部署工具：用二进制方式安装 Kuber
 ```mermaid
 %% title: kubeasz 部署流程
 flowchart TB
-  prep("1 准备节点<br/>Python · SSH 免密 · 时间同步"):::external --> down("2 ezdown -D<br/>代码 · 二进制 · 镜像"):::backend --> ctr("3 ezdown -S · ezctl new<br/>启动容器、生成配置"):::backend --> edit("4–5 改 hosts 与 config<br/>IP · 网段 · CNI"):::messagebus --> setup("6 ezctl setup all<br/>Ansible 分 7 步安装"):::cloud --> ver("7 验收<br/>Ready + 插件"):::security
+  prep("1 准备节点<br/>Python · SSH 免密 · NTP"):::external --> down("2 ezdown -D<br/>代码 · 二进制 · 镜像"):::backend --> ctr("3 ezdown -S · ezctl new<br/>启动容器、生成配置"):::backend --> edit("4–5 改 hosts 与 config<br/>IP · 网段 · CNI"):::messagebus --> setup("6 ezctl setup all<br/>Ansible 分 7 步安装"):::cloud --> ver("7 验收<br/>Ready + 插件"):::security
 ```
 
 | 文件 | 说明 |
