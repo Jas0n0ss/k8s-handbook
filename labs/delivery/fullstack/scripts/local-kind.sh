@@ -119,7 +119,7 @@ test_stack() {
   echo "outbox published rows: $published"
 
   msg=$(timeout 30 kubectl -n shop-local exec deploy/kafka -- \
-    /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+    /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9094 \
     --topic order-events --from-beginning --timeout-ms 12000 2>/dev/null || true)
   echo "$msg" | grep -q "$id" || { echo "Kafka 没有收到订单 $id 的事件"; echo "$msg" | tail -5; exit 1; }
   echo "kafka 收到订单 $id 的事件"
