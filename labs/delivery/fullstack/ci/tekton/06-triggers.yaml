@@ -24,6 +24,8 @@ spec:
     - name: deploy-repo
     - name: overlay
       default: dev
+    - name: sign-image
+      default: "true"
   resourcetemplates:
     - apiVersion: tekton.dev/v1
       kind: PipelineRun
@@ -59,6 +61,8 @@ spec:
             value: $(tt.params.deploy-repo)
           - name: overlay
             value: $(tt.params.overlay)
+          - name: sign-image
+            value: $(tt.params.sign-image)
         workspaces:
           - name: source
             volumeClaimTemplate:
@@ -70,3 +74,6 @@ spec:
           - name: dockerconfig
             secret:
               secretName: harbor-push
+          - name: cosign
+            secret:
+              secretName: cosign-key

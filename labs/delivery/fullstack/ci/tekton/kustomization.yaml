@@ -7,6 +7,7 @@ resources:
   - 02-tasks-build.yaml
   - 02-task-sonar.yaml
   - 03-tasks-image.yaml
+  - 03-task-cosign.yaml
   - 04-task-gitops.yaml
   - 05-pipeline.yaml
   - 06-triggers.yaml

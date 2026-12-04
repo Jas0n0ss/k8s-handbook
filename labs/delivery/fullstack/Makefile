@@ -43,6 +43,25 @@ smoke: ## 入口冒烟（含限流、幂等）
 np-test: ## NetworkPolicy 实测（kind + Calico）
 	./scripts/networkpolicy-test.sh
 
+hardening-secrets: ## ESO + Vault + ExternalSecret
+	helm repo add external-secrets https://charts.external-secrets.io
+	helm upgrade --install external-secrets external-secrets/external-secrets -n external-secrets --create-namespace -f hardening/secrets/eso-values.yaml
+	kubectl apply -f hardening/secrets/vault-dev.yaml
+	kubectl apply -f hardening/secrets/cluster-secret-store.yaml
+
+hardening-oidc: ## Dex + Higress OIDC 配置
+	kubectl apply -f hardening/oidc/dex.yaml
+	@echo "按 hardening/oidc/README.md 在 Higress 控制台启用 OIDC"
+
+hardening-supply-chain: ## Kyverno + Cosign 签名与准入
+	helm repo add kyverno https://kyverno.github.io/kyverno/
+	helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace
+	bash hardening/supply-chain/install.sh
+
+hardening-resilience: ## Chaos Mesh + 实验
+	helm repo add chaos-mesh https://charts.chaos-mesh.org
+	helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh -n chaos-mesh --create-namespace -f hardening/resilience/chaos-mesh-values.yaml
+
 e2e-kind: ## 本地完整数据流（kind：MySQL/Redis/Nacos/Kafka + 四服务）
 	CLUSTER=shop-e2e ./scripts/local-kind.sh up
 	./scripts/local-kind.sh test
@@ -53,4 +72,4 @@ down: ## 删除演示命名空间（平台组件保留）
 	./scripts/bootstrap.sh --delete observability
 	./scripts/bootstrap.sh --delete data
 
-.PHONY: help up platform data nacos observability shop gitops local local-test test e2e smoke np-test e2e-kind down
+.PHONY: help up platform data nacos observability shop gitops local local-test test e2e smoke np-test e2e-kind hardening-secrets hardening-oidc hardening-supply-chain hardening-resilience down

@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+resources:
+  - k6-job.yaml
+configMapGenerator:
+  - name: k6-load
+    files:
+      - load.js
+generatorOptions:
+  disableNameSuffixHash: true

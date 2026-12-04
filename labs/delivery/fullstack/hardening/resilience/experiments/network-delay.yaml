@@ -1,0 +1,17 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: payment-delay
+  namespace: shop
+spec:
+  action: delay
+  mode: one
+  selector:
+    namespaces: ["shop"]
+    labelSelectors:
+      app: payment-service
+  delay:
+    latency: "500ms"
+    jitter: "100ms"
+    correlation: "50"
+  duration: "2m"

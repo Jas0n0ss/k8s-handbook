@@ -35,3 +35,6 @@ prereq: "RBAC、Pod Security、镜像基础"
 - [认证与安全](../core/security)：RBAC、SecurityContext、PSA、准入。
 - [cert-manager](../platform/cert-manager)：证书自动签发与轮换。
 - [Secret 与静态加密](../core/config)：Secret 管理与加密。
+- [密钥与身份](../delivery/fullstack/secrets-oidc)：External Secrets、Vault、Sealed Secrets 与 OIDC。
+- [供应链签名与准入](../delivery/fullstack/supply-chain)：Cosign、SBOM、Kyverno `verifyImages`。
+- [韧性验证](../delivery/fullstack/resilience)：Chaos Mesh、k6 与备份恢复。

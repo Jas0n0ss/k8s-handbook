@@ -1,0 +1,22 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-shop-images
+spec:
+  validationFailureAction: Audit
+  background: false
+  rules:
+    - name: verify-cosign-key
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      verifyImages:
+        - imageReferences:
+            - "harbor.home.arpa/shop/*"
+          attestors:
+            - count: 1
+              entries:
+                - keys:
+                    publicKeys: |-
+                      __PUBLIC_KEY__

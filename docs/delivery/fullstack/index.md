@@ -260,6 +260,9 @@ echo "192.168.2.220 shop.home.arpa argocd.home.arpa grafana.home.arpa nacos.home
 | [数据与存储](data) | 有状态组件如何部署与验证 | MySQL/Redis/Kafka 可读写，Pod 重建不丢数据 |
 | [可观测与告警](observability) | 指标、日志、链路如何闭环 | Grafana 有曲线，飞书收到告警卡片 |
 | [部署与故障演练](runbook) | 从零到验收、五类故障怎么复现 | 五条演练全部通过 |
+| [密钥与身份](secrets-oidc) | Secret 不进 Git，入口从共享 Key 升级到 OIDC | Vault 同步 Secret，OIDC 登录成功 |
+| [供应链签名与准入](supply-chain) | 镜像签名、SBOM 与 Kyverno 验签 | 未签名镜像被准入拒绝 |
+| [韧性验证](resilience) | Chaos Mesh、k6 与备份恢复 | 故障中不雪崩，恢复行数一致 |
 
 ## 与现有章节的关系
 
@@ -269,12 +272,15 @@ echo "192.168.2.220 shop.home.arpa argocd.home.arpa grafana.home.arpa nacos.home
 
 ## 小结
 
-这套实战的产出一共有五样，缺一不可：
+这套实战的产出一共有八样，缺一不可：
 
-1. 一条从 `git push` 触发、带测试和扫描的流水线；
+1. 一条从 `git push` 触发、带测试、扫描、签名与准入的流水线；
 2. 一个只记录期望状态、能被 Argo CD 收敛的部署仓库；
 3. 一条从 MetalLB 到 Higress 再到 sidecar 的、可加密可灰度的流量路径；
 4. 一套 MySQL/Redis/Kafka 与 Nacos 的可验证运行态；
-5. 一个从指标到飞书的告警闭环。
+5. 一个从指标到飞书的告警闭环；
+6. 一套不进 Git 的密钥与可追溯的 OIDC 身份；
+7. 一条「构建 → 签名 → 验签准入」的供应链；
+8. 一组可重复的混沌、压测与恢复演练。
 
 下一章从代码仓库开始。先把「提交发生在哪里、谁触发流水线」定下来，后面的自动化才有起点。

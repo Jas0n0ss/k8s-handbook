@@ -1,0 +1,27 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: cosign-sign
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: image
+      type: string
+    - name: digest
+      type: string
+  workspaces:
+    - name: cosign
+      description: 包含 cosign.key / cosign.pub / password
+  steps:
+    - name: sign
+      image: ghcr.io/sigstore/cosign/cosign:v3.1.6
+      workingDir: $(workspaces.cosign.path)
+      env:
+        - name: HOME
+          value: /tmp
+      script: |
+        #!/usr/bin/env sh
+        set -eu
+        export COSIGN_PASSWORD="$(cat password)"
+        cosign sign --yes --tlog-upload=false --key cosign.key \
+          "$(params.image)@$(params.digest)"

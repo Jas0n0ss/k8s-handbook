@@ -140,6 +140,16 @@ DevOps 不是某个工具链的名字，而是把 Plan → Code → Build → Te
 
 AI 工作负载的关键约束是 GPU 调度、模型缓存、冷启动与成本；不要直接套用无状态 Web 服务的 HPA 策略。
 
+## 云平台与 IaC
+
+→ 选型与上手：[Azure 与 Terraform](azure)
+
+- **托管 Kubernetes**：AKS、EKS、GKE，控制面 SLA 与网络/身份模型是主要差异。
+- **基础设施即代码**：Terraform / OpenTofu 管资源生命周期，Bicep 管 Azure 原生资源。
+- **流水线**：Azure DevOps、GitHub Actions、Tekton、GitLab CI 的边界在审批、身份联合与状态管理，而不在 YAML 语法。
+
+云上落地的顺序应是「网络与身份 → 集群 → 入口/密钥/观测 → 应用交付」，不要先点一个集群再补 Day-0 决策。
+
 ## 三套常见组合
 
 **本地学习**
@@ -175,4 +185,5 @@ AI 工作负载的关键约束是 GPU 调度、模型缓存、冷启动与成本
 - [安全与策略](security)
 - [伸缩与平台工程](scaling-platform)
 - [Serverless 与 AI](serverless-ai)
+- [Azure 与 Terraform](azure)
 - [CNCF Landscape](https://landscape.cncf.io/)

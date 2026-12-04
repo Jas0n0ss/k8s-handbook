@@ -34,9 +34,13 @@ spec:
     - name: sonar-project-key
       type: string
       default: ""
+    - name: sign-image
+      type: string
+      default: "true"
   workspaces:
     - name: source
     - name: dockerconfig
+    - name: cosign
   tasks:
     - name: clone
       taskRef:
@@ -134,8 +138,25 @@ spec:
         - name: dockerconfig
           workspace: dockerconfig
 
-    - name: scan
+    - name: sign-image
       runAfter: ["build-image"]
+      when:
+        - input: $(params.sign-image)
+          operator: in
+          values: ["true"]
+      taskRef:
+        name: cosign-sign
+      params:
+        - name: image
+          value: $(params.image)
+        - name: digest
+          value: $(tasks.build-image.results.digest)
+      workspaces:
+        - name: cosign
+          workspace: cosign
+
+    - name: scan
+      runAfter: ["sign-image"]
       taskRef:
         name: trivy-image-scan
       params:

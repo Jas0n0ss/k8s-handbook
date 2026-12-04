@@ -1,0 +1,362 @@
+# Azure DevOps 多阶段流水线：Terraform → ACR → AKS
+# 说明见同目录 README.md。所有环境相关值都来自变量组，不在 YAML 里写死。
+
+name: $(Date:yyyyMMdd).$(Rev:r)
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - labs/azure/terraform/*
+      - labs/azure/devops/*
+      - labs/delivery/fullstack/services/web/*
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - labs/azure/terraform/*
+      - labs/azure/devops/*
+
+# 自托管池名称由变量组提供；托管池则改成 vmImage: ubuntu-latest。
+pool:
+  name: $(selfHostedPool)
+
+variables:
+  # 普通配置放这个组：订阅、资源组、集群名、ACR、state 存储账户等。
+  - group: shop-aks-common
+  # 需要保密的值放 Key Vault 链接的组；本流水线不直接引用具体 secret。
+  - group: shop-aks-secrets
+
+  - name: tfDir
+    value: labs/azure/terraform
+  - name: appDir
+    value: labs/delivery/fullstack/services/web
+  - name: imageRepository
+    value: shop/web
+  - name: namespace
+    value: shop
+  - name: releaseName
+    value: shop-web
+  - name: tfStateKey
+    value: azure/aks.tfstate
+
+stages:
+  # ---------------------------------------------------------------------------
+  # 1. Validate：不连 Azure、不碰 state，先证明代码格式和语法正确。
+  # ---------------------------------------------------------------------------
+  - stage: Validate
+    displayName: Validate (fmt + validate)
+    jobs:
+      - job: terraform_validate
+        displayName: Terraform fmt / init / validate
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: TerraformInstaller@1
+            displayName: Install Terraform $(terraformVersion)
+            inputs:
+              terraformVersion: $(terraformVersion)
+
+          - script: terraform fmt -check -recursive -diff
+            displayName: terraform fmt -check
+            workingDirectory: $(tfDir)
+
+          - script: terraform init -backend=false -input=false
+            displayName: terraform init (no backend)
+            workingDirectory: $(tfDir)
+
+          - script: terraform validate -no-color
+            displayName: terraform validate
+            workingDirectory: $(tfDir)
+
+  # ---------------------------------------------------------------------------
+  # 2. Plan：用服务连接换取短期凭据，生成可下载的 plan 文件。
+  #    计划产物是后续 apply 的唯一输入，避免“审批的”和“执行的”不是同一份变更。
+  # ---------------------------------------------------------------------------
+  - stage: Plan
+    displayName: Plan
+    dependsOn: Validate
+    jobs:
+      - job: terraform_plan
+        displayName: Terraform plan
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: TerraformInstaller@1
+            displayName: Install Terraform $(terraformVersion)
+            inputs:
+              terraformVersion: $(terraformVersion)
+
+          - task: AzureCLI@2
+            displayName: terraform init + plan
+            inputs:
+              azureSubscription: $(azureServiceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              addSpnToEnvironment: true
+              inlineScript: |
+                set -euo pipefail
+                export ARM_CLIENT_ID="$servicePrincipalId"
+                export ARM_TENANT_ID="$tenantId"
+                export ARM_SUBSCRIPTION_ID="$(subscriptionId)"
+                # 服务连接用工作负载身份联合（WIF）时没有 client secret，
+                # 改用 AzureCLI@2 注入的 $idToken；密钥式连接仍走 secret 分支。
+                if [ -n "${servicePrincipalKey:-}" ]; then
+                  export ARM_CLIENT_SECRET="$servicePrincipalKey"
+                else
+                  export ARM_USE_OIDC=true
+                  export ARM_OIDC_TOKEN="$idToken"
+                fi
+
+                terraform -chdir="$(tfDir)" init -input=false \
+                  -backend-config="resource_group_name=$(tfStateResourceGroup)" \
+                  -backend-config="storage_account_name=$(tfStateStorageAccount)" \
+                  -backend-config="container_name=$(tfStateContainer)" \
+                  -backend-config="key=$(tfStateKey)" \
+                  -backend-config="use_azuread_auth=true"
+
+                terraform -chdir="$(tfDir)" plan -input=false -no-color \
+                  -var="subscription_id=$(subscriptionId)" \
+                  -out=tfplan | tee "$(tfDir)/plan.txt"
+
+                # 把 plan 贴到这次运行的 Summary，评审时不用翻日志。
+                echo "##vso[task.uploadsummary]$(tfDir)/plan.txt"
+
+          - publish: $(tfDir)/tfplan
+            artifact: tfplan
+            displayName: Publish plan artifact
+
+  # ---------------------------------------------------------------------------
+  # 3. Apply：deployment job 绑定 environment，审批通过后才执行。
+  #    只 apply 上一步发布的 plan，不重新 plan，避免审批内容被替换。
+  # ---------------------------------------------------------------------------
+  - stage: Apply
+    displayName: Apply (approval required)
+    dependsOn: Plan
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - deployment: terraform_apply
+        displayName: Terraform apply
+        environment: aks-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  clean: true
+
+                - download: current
+                  artifact: tfplan
+
+                - task: TerraformInstaller@1
+                  displayName: Install Terraform $(terraformVersion)
+                  inputs:
+                    terraformVersion: $(terraformVersion)
+
+                - task: AzureCLI@2
+                  displayName: terraform init + apply saved plan
+                  inputs:
+                    azureSubscription: $(azureServiceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    addSpnToEnvironment: true
+                    inlineScript: |
+                      set -euo pipefail
+                      export ARM_CLIENT_ID="$servicePrincipalId"
+                      export ARM_TENANT_ID="$tenantId"
+                      export ARM_SUBSCRIPTION_ID="$(subscriptionId)"
+                      # 服务连接用工作负载身份联合（WIF）时没有 client secret，
+                      # 改用 AzureCLI@2 注入的 $idToken；密钥式连接仍走 secret 分支。
+                      if [ -n "${servicePrincipalKey:-}" ]; then
+                        export ARM_CLIENT_SECRET="$servicePrincipalKey"
+                      else
+                        export ARM_USE_OIDC=true
+                        export ARM_OIDC_TOKEN="$idToken"
+                      fi
+
+                      terraform -chdir="$(tfDir)" init -input=false \
+                        -backend-config="resource_group_name=$(tfStateResourceGroup)" \
+                        -backend-config="storage_account_name=$(tfStateStorageAccount)" \
+                        -backend-config="container_name=$(tfStateContainer)" \
+                        -backend-config="key=$(tfStateKey)" \
+                        -backend-config="use_azuread_auth=true"
+
+                      terraform -chdir="$(tfDir)" apply -input=false -no-color \
+                        "$(Pipeline.Workspace)/tfplan/tfplan"
+
+  # ---------------------------------------------------------------------------
+  # 4. Build：构建镜像并推送到 ACR。ACR 关闭了 admin 用户，
+  #    这里依赖 Docker Registry 类型的服务连接（用户名/密码由 ADO 保管）。
+  # ---------------------------------------------------------------------------
+  - stage: Build
+    displayName: Build and push image
+    dependsOn: Apply
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - job: docker_build
+        displayName: Docker build / push
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: Docker@2
+            displayName: Build and push $(imageRepository):$(Build.BuildId)
+            inputs:
+              command: buildAndPush
+              containerRegistry: $(acrServiceConnection)
+              repository: $(imageRepository)
+              dockerfile: $(appDir)/Dockerfile
+              buildContext: $(appDir)
+              tags: |
+                $(Build.BuildId)
+
+  # ---------------------------------------------------------------------------
+  # 5. Deploy：KubernetesManifest 直接用 ARM 服务连接访问 AKS，
+  #    不需要在 agent 上保存 kubeconfig。镜像 tag 用 BuildId 保证可追溯。
+  #    换成 Helm 时，把这一步替换为 HelmDeploy@0（见 README）。
+  # ---------------------------------------------------------------------------
+  - stage: Deploy
+    displayName: Deploy to AKS
+    dependsOn: Build
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - job: deploy_manifests
+        displayName: kubectl apply
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: AzureCLI@2
+            displayName: Ensure namespace $(namespace)
+            inputs:
+              azureSubscription: $(azureServiceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                az aks get-credentials \
+                  --resource-group "$(aksResourceGroup)" \
+                  --name "$(aksClusterName)" \
+                  --overwrite-existing
+                kubectl create namespace "$(namespace)" \
+                  --dry-run=client -o yaml | kubectl apply -f -
+
+          - task: KubernetesManifest@1
+            displayName: Deploy $(releaseName)
+            inputs:
+              action: deploy
+              connectionType: azureResourceManager
+              azureSubscriptionConnection: $(azureServiceConnection)
+              azureResourceGroup: $(aksResourceGroup)
+              kubernetesCluster: $(aksClusterName)
+              namespace: $(namespace)
+              containers: |
+                $(acrLoginServer)/$(imageRepository):$(Build.BuildId)
+              manifests: |
+                apiVersion: apps/v1
+                kind: Deployment
+                metadata:
+                  name: $(releaseName)
+                  labels:
+                    app: $(releaseName)
+                spec:
+                  replicas: 2
+                  selector:
+                    matchLabels:
+                      app: $(releaseName)
+                  template:
+                    metadata:
+                      labels:
+                        app: $(releaseName)
+                    spec:
+                      topologySpreadConstraints:
+                        - maxSkew: 1
+                          topologyKey: topology.kubernetes.io/zone
+                          whenUnsatisfiable: ScheduleAnyway
+                          labelSelector:
+                            matchLabels:
+                              app: $(releaseName)
+                      containers:
+                        - name: web
+                          image: $(acrLoginServer)/$(imageRepository):$(Build.BuildId)
+                          ports:
+                            - containerPort: 8080
+                          readinessProbe:
+                            httpGet:
+                              path: /readyz
+                              port: 8080
+                            initialDelaySeconds: 5
+                            periodSeconds: 10
+                          livenessProbe:
+                            httpGet:
+                              path: /healthz
+                              port: 8080
+                            initialDelaySeconds: 10
+                            periodSeconds: 20
+                          resources:
+                            requests:
+                              cpu: 100m
+                              memory: 128Mi
+                            limits:
+                              cpu: 500m
+                              memory: 256Mi
+                ---
+                apiVersion: v1
+                kind: Service
+                metadata:
+                  name: $(releaseName)
+                spec:
+                  type: ClusterIP
+                  selector:
+                    app: $(releaseName)
+                  ports:
+                    - port: 80
+                      targetPort: 8080
+
+  # ---------------------------------------------------------------------------
+  # 6. Smoke：拿临时 kubeconfig 做 rollout 与端口转发探活。
+  #    任何一步失败都会让流水线变红，不依赖“看起来起来了”。
+  # ---------------------------------------------------------------------------
+  - stage: Smoke
+    displayName: Smoke test
+    dependsOn: Deploy
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - job: smoke
+        displayName: rollout + curl
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: AzureCLI@2
+            displayName: Rollout status and HTTP check
+            inputs:
+              azureSubscription: $(azureServiceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                az aks get-credentials \
+                  --resource-group "$(aksResourceGroup)" \
+                  --name "$(aksClusterName)" \
+                  --overwrite-existing
+
+                kubectl -n "$(namespace)" rollout status \
+                  "deployment/$(releaseName)" --timeout=180s
+                kubectl -n "$(namespace)" get pods -l "app=$(releaseName)" -o wide
+
+                kubectl -n "$(namespace)" port-forward "svc/$(releaseName)" 18080:80 &
+                PF_PID=$!
+                trap 'kill $PF_PID 2>/dev/null || true' EXIT
+                sleep 5
+                curl -fsS "http://127.0.0.1:18080/healthz"
+                echo
+                curl -fsS "http://127.0.0.1:18080/readyz"
+                echo

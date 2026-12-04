@@ -1,0 +1,27 @@
+# 复制为 terraform.tfvars 后按需修改；不要提交真实的 subscription_id。
+prefix           = "shop"
+location         = "swedencentral"
+subscription_id  = "00000000-0000-0000-0000-000000000000"
+
+kubernetes_version  = "1.32"
+system_node_vm_size = "Standard_D4s_v5"
+system_node_count   = 3
+system_node_min     = 3
+system_node_max     = 6
+
+vnet_cidr      = "10.20.0.0/16"
+subnet_cidr    = "10.20.0.0/20"
+pod_cidr       = "10.244.0.0/16"
+service_cidr   = "10.30.0.0/16"
+dns_service_ip = "10.30.0.10"
+
+app_namespace      = "shop"
+app_service_account = "shop-api"
+
+enable_diagnostic_setting = true
+
+tags = {
+  project     = "k8s-handbook"
+  environment = "lab"
+  owner       = "platform-team"
+}

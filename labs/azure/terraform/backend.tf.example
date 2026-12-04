@@ -1,0 +1,12 @@
+# 复制为 backend.tf 并把 xxx 换成自己的值。
+# 存储账户需已存在，且当前身份有 Storage Blob Data Contributor；
+# use_azuread_auth = true 表示用 Entra ID 而非存储账户密钥访问 state。
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "shop-tfstate-rg"
+    storage_account_name = "shoptfstatexxxxx"
+    container_name       = "tfstate"
+    key                  = "azure/aks.tfstate"
+    use_azuread_auth     = true
+  }
+}
