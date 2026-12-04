@@ -51,16 +51,16 @@ prereq: "链路追踪原理、cert-manager、准入控制"
 %% title: Operator 自动注入的过程
 sequenceDiagram
   autonumber
-  participant D as Deployment 控制器
+  participant D as 控制器
   participant A as API Server
-  participant W as Operator webhook
+  participant W as Webhook
   participant K as kubelet
-  D->>A: 创建 Pod（带 inject-python 注解）
-  A->>W: AdmissionReview（mutating）
-  Note over A,W: 查找同命名空间的 Instrumentation
-  W-->>A: JSONPatch：init 容器 + 共享卷 + OTEL_* 变量
+  D->>A: 创建 Pod（带注解）
+  A->>W: AdmissionReview
+  Note over A,W: 查找 Instrumentation
+  W-->>A: JSONPatch 注入
   A->>K: 调度修改后的 Pod
-  Note over A,K: init 容器拷贝埋点库，应用通过 PYTHONPATH 加载
+  Note over A,K: init 容器加载埋点库
 ```
 
 对 Python 来说，注入后 Pod 多了这些东西：

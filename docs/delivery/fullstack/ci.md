@@ -22,14 +22,23 @@ prereq: "Tekton 基础、Dockerfile、Harbor、Gitea"
 
 ```mermaid
 %% title: 一条 PipelineRun 的八个阶段
-flowchart LR
-  clone("clone<br/>浅克隆"):::backend --> test("test<br/>maven/go/cargo"):::security
-  test --> sonar("sonar<br/>质量门禁"):::security
-  sonar --> build("buildah<br/>构建 + 推送"):::cloud
-  build --> scan("trivy<br/>漏洞门禁"):::security
-  scan --> sbom("trivy<br/>SBOM"):::database
-  scan --> update("gitops<br/>更新 tag"):::frontend
-  update --> argo("Argo CD<br/>同步"):::cloud
+flowchart TD
+  clone["clone<br/>浅克隆"]:::backend
+  test["test<br/>maven/go/cargo"]:::security
+  sonar["sonar<br/>质量门禁"]:::security
+  build["buildah<br/>构建 + 推送"]:::cloud
+  scan["trivy<br/>漏洞门禁"]:::security
+  sbom["trivy<br/>SBOM"]:::cloud
+  update["gitops<br/>更新 tag"]:::backend
+  argo["Argo CD<br/>同步"]:::cloud
+
+  clone --> test
+  test --> sonar
+  sonar --> build
+  build --> scan
+  scan --> sbom
+  scan --> update
+  update --> argo
 ```
 
 > 图：测试失败不会进入构建；扫描失败不会更新部署仓库。SBOM 与更新并行，但都依赖扫描通过。

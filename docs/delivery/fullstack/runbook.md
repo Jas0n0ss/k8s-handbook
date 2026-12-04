@@ -54,7 +54,7 @@ flowchart TB
   plat --> mesh("2 Istio · Higress"):::security
   plat --> repo("3 Gitea · Harbor · ArgoCD · Tekton"):::cloud
   mesh --> obs("4 Prometheus · Loki · Tempo"):::backend
-  repo --> data("5 MySQL · Redis · Kafka"):::database
+  repo --> data[("5 MySQL · Redis · Kafka")]:::database
   data --> nacos("6 Nacos 集群 + 配置"):::cloud
   obs --> shop("7 应用 + Ingress"):::frontend
   nacos --> shop

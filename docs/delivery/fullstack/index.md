@@ -31,39 +31,106 @@ prereq: "Helm、Kustomize、Ingress、Prometheus、Git 基础"
 
 ## 目标架构
 
+一条请求要经过交付、请求、数据、观测四段。下面四张图分别看一段，最后再拼起来。
+
+### 交付链
+
 ```mermaid
-%% title: 全链路：代码 → 制品 → 部署 → 流量 → 数据 → 观测
-flowchart TB
-  dev("开发者<br/>git push"):::external --> gitea("Gitea / GitLab<br/>代码仓库"):::backend
-  gitea -- webhook --> tekton("Tekton<br/>测试 · Sonar · 构建"):::cloud
-  tekton --> trivy("Trivy<br/>漏洞 / SBOM"):::security
-  tekton --> harbor[("Harbor<br/>镜像 + digest")]:::database
-  tekton -- 更新 tag --> deploy[("shop-deploy<br/>Kustomize overlay")]:::database
-  deploy --> argo("Argo CD<br/>App of Apps"):::cloud
-  argo --> k8s("Kubernetes<br/>shop 命名空间"):::cloud
-  user("外部流量"):::external --> metallb("MetalLB<br/>192.168.2.220"):::frontend
-  metallb --> higress("Higress<br/>TLS · 鉴权 · 限流 · 边缘灰度"):::security
-  higress --> web("web · Go BFF"):::frontend
-  web -- mTLS --> order("order · Java"):::backend
-  order --> pay("payment · Go"):::backend
-  order --> inv("inventory · Rust"):::backend
-  order --> mysql[("MySQL")]:::database
-  order --> kafka[("Kafka")]:::messagebus
-  pay --> redis[("Redis")]:::database
-  inv --> redis
-  order -. 注册/配置 .-> nacos("Nacos 集群"):::cloud
-  pay -. 注册/配置 .-> nacos
-  inv -. 注册/配置 .-> nacos
-  web & order & pay & inv -. OTLP .-> otel("OTel Collector"):::messagebus
-  otel --> prom("Prometheus"):::backend
-  otel --> tempo("Tempo"):::backend
-  k8s -. 日志 .-> loki("Loki"):::backend
-  prom & loki & tempo --> grafana("Grafana"):::frontend
-  grafana --> am("Alertmanager"):::security
-  am --> feishu("飞书 / 钉钉 / 邮件"):::external
+%% title: 交付链：从 git push 到集群
+flowchart TD
+  dev(["开发者<br/>git push"]):::external
+  gitea["Gitea / GitLab<br/>代码仓库"]:::backend
+  tekton["Tekton<br/>测试 · Sonar · 构建"]:::cloud
+  trivy["Trivy<br/>漏洞 / SBOM"]:::security
+  harbor[("Harbor<br/>镜像 + digest")]:::database
+  deploy[("shop-deploy<br/>GitOps 仓库")]:::database
+  argo["Argo CD<br/>App of Apps"]:::cloud
+  k8s["Kubernetes<br/>shop 命名空间"]:::cloud
+
+  dev -->|"git push"| gitea
+  gitea -->|"webhook"| tekton
+  tekton --> trivy
+  tekton --> harbor
+  tekton -->|"更新 tag"| deploy
+  deploy --> argo
+  argo --> k8s
 ```
 
-> 图：上半部分是交付链路，下半部分是运行态。注意 Higress 与 Istio 的分工：Higress 在网格外负责北向，istiod 只管 `shop` 内的 sidecar。
+### 运行态：请求链
+
+```mermaid
+%% title: 运行态：外部请求到订单
+flowchart TD
+  user(["外部流量"]):::external
+  metallb["MetalLB<br/>192.168.2.220"]:::frontend
+  higress["Higress<br/>TLS · 鉴权 · 限流"]:::security
+  web["web · Go BFF"]:::frontend
+  order["order · Java"]:::backend
+  pay["payment · Go"]:::backend
+  inv["inventory · Rust"]:::backend
+
+  user --> metallb
+  metallb --> higress
+  higress --> web
+  web -->|"mTLS"| order
+  order --> pay
+  order --> inv
+```
+
+### 运行态：数据依赖
+
+```mermaid
+%% title: 运行态：订单的数据与注册依赖
+flowchart TD
+  order["order · Java"]:::backend
+  pay["payment · Go"]:::backend
+  inv["inventory · Rust"]:::backend
+  mysql[("MySQL")]:::database
+  kafka[("Kafka")]:::messagebus
+  redis[("Redis")]:::database
+  nacos["Nacos 集群"]:::cloud
+
+  order --> mysql
+  order -->|"事件"| kafka
+  pay --> redis
+  inv --> redis
+  order -.->|"注册 / 配置"| nacos
+  pay -.->|"注册 / 配置"| nacos
+  inv -.->|"注册 / 配置"| nacos
+```
+
+### 观测链
+
+```mermaid
+%% title: 观测链：三条数据流汇到 Grafana
+flowchart TD
+  app["四个服务<br/>OTLP + /metrics"]:::backend
+  pods["Pod 日志<br/>/var/log/pods"]:::cloud
+  col["OTel Collector<br/>4317/4318"]:::messagebus
+  ds["OTel Collector<br/>DaemonSet"]:::messagebus
+  prom["Prometheus"]:::backend
+  tempo["Tempo"]:::backend
+  loki["Loki"]:::backend
+  graf["Grafana"]:::frontend
+  am["Alertmanager"]:::security
+  bridge["feishu-bridge"]:::security
+  feishu(["飞书 / 钉钉 / 邮件"]):::external
+
+  app -->|"traces"| col
+  app -.->|"scrape"| prom
+  col -->|"traces"| tempo
+  col -->|"metrics"| prom
+  pods --> ds
+  ds --> loki
+  prom --> graf
+  tempo --> graf
+  loki --> graf
+  prom --> am
+  am --> bridge
+  bridge --> feishu
+```
+
+> 图：四张图拼起来就是全链路。注意 Higress 与 Istio 的分工：Higress 在网格外负责北向，istiod 只管 `shop` 内的 sidecar。
 
 ## 组件与版本
 

@@ -23,17 +23,30 @@ prereq: "Prometheus、Loki、OpenTelemetry 基础"
 
 ```mermaid
 %% title: 三条数据流汇到 Grafana
-flowchart LR
-  app("四个服务<br/>OTLP + /metrics"):::backend --> col("OTel Collector<br/>4317/4318"):::messagebus
-  app -. sidecar 15020 .-> prom("Prometheus"):::backend
-  col -- traces --> tempo("Tempo"):::backend
-  col -- metrics :8889 --> prom
-  pods("Pod 日志<br/>/var/log/pods"):::cloud --> ds("OTel Collector<br/>DaemonSet"):::messagebus
-  ds --> loki("Loki"):::backend
-  prom & loki & tempo --> graf("Grafana"):::frontend
-  prom --> am("Alertmanager"):::security
-  am --> bridge("feishu-bridge"):::security
-  bridge --> feishu("飞书群"):::external
+flowchart TD
+  app["四个服务<br/>OTLP + /metrics"]:::backend
+  pods["Pod 日志<br/>/var/log/pods"]:::cloud
+  col["OTel Collector<br/>4317/4318"]:::messagebus
+  ds["OTel Collector<br/>DaemonSet"]:::messagebus
+  prom["Prometheus"]:::backend
+  tempo["Tempo"]:::backend
+  loki["Loki"]:::backend
+  graf["Grafana"]:::frontend
+  am["Alertmanager"]:::security
+  bridge["feishu-bridge"]:::security
+  feishu(["飞书群"]):::external
+
+  app -->|"traces"| col
+  app -.->|"scrape 15020"| prom
+  col -->|"traces"| tempo
+  pods --> ds
+  ds --> loki
+  prom --> graf
+  tempo --> graf
+  loki --> graf
+  prom --> am
+  am --> bridge
+  bridge --> feishu
 ```
 
 > 图：应用只负责导出，Collector 负责加 `k8s.*` 资源属性并分发；Prometheus 通过 sidecar 的合并端点抓应用指标，避免 mTLS 冲突。

@@ -74,7 +74,7 @@ flowchart TB
   kl -- CRI --> cr -- OCI --> rc
   kp -- watch Service --> api
   cni("CNI 插件"):::cloud -. 分配 Pod IP .-> kl
-  csi("CSI 驱动"):::database -. 挂载卷 .-> kl
+  csi("CSI 驱动"):::backend -. 挂载卷 .-> kl
 ```
 
 > 图：组件只与 API Server 对话，kubelet 只认 CRI，运行时不认识 Kubernetes API。

@@ -42,16 +42,16 @@ sequenceDiagram
   autonumber
   participant U as 用户
   participant A as API Server
-  participant P as external-provisioner
+  participant P as provisioner
   participant S as 存储系统
   participant N as node plugin
   U->>A: 创建 PVC
-  A->>P: watch 到未绑定的 PVC
+  A->>P: watch 到未绑定 PVC
   P->>S: CreateVolume
   S-->>P: 返回 volumeId
   P->>A: 创建 PV 并绑定
-  U->>A: 创建使用该 PVC 的 Pod
-  A->>N: 调度到节点后触发挂载
+  U->>A: 创建 Pod
+  A->>N: 调度后触发挂载
   N->>S: NodeStage / NodePublish
 ```
 

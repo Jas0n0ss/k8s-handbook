@@ -22,13 +22,21 @@ prereq: "Ingress、TLS、MetalLB、Higress 基础"
 
 ```mermaid
 %% title: 南北向：从 VIP 到 Pod
-flowchart LR
-  c("客户端"):::external --> vip("MetalLB VIP<br/>192.168.2.220"):::frontend
-  vip --> hg("Higress Gateway<br/>Envoy ×2"):::security
-  hg -- TLS 终止 --> ing("Ingress<br/>shop.home.arpa"):::backend
-  ing --> web("web Service<br/>ClusterIP"):::backend
-  web --> side("order sidecar"):::security
-  side -- mTLS --> ord("order Pod"):::backend
+flowchart TD
+  c(["客户端"]):::external
+  vip["MetalLB VIP<br/>192.168.2.220"]:::frontend
+  hg["Higress Gateway<br/>Envoy ×2"]:::security
+  ing["Ingress<br/>shop.home.arpa"]:::backend
+  web["web Service<br/>ClusterIP"]:::backend
+  side["order sidecar"]:::security
+  ord["order Pod"]:::backend
+
+  c --> vip
+  vip --> hg
+  hg -->|"TLS 终止"| ing
+  ing --> web
+  web --> side
+  side -->|"mTLS"| ord
 ```
 
 > 图：MetalLB 只负责把 VIP 绑到某个节点；Higress 的 Envoy 才是真正的七层入口；进入 `shop` 之后由 Istio sidecar 接管。
