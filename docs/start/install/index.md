@@ -31,39 +31,26 @@
 ## 怎么选
 
 ```mermaid
-%% title: 选择部署工具
+%% title: 选择部署工具：从第一个「是」开始
 flowchart TB
-  subgraph g0[" "]
-    direction LR
-    q0{{"只是学原理？"}}:::security -- 是 --> ka("kubeadm"):::backend
-  end
-  subgraph g1[" "]
-    direction LR
-    q1{{"批量交付很多集群？"}}:::security -- 是 --> ca("Cluster API"):::cloud
-  end
-  subgraph g2[" "]
-    direction LR
-    q2{{"边缘 / 小主机？"}}:::security -- 是 --> k3("k3s"):::frontend
-  end
-  subgraph g3[" "]
-    direction LR
-    q3{{"国内网络、要中文文档？"}}:::security -- 是 --> kz("kubeasz"):::backend
-  end
-  subgraph g4[" "]
-    direction LR
-    q4{{"团队熟悉 Ansible？"}}:::security -- 是 --> ks("Kubespray"):::backend
-  end
-  subgraph g5[" "]
-    direction LR
-    q5{{"要开箱加固？"}}:::security -- 是 --> r2("RKE2"):::security
-  end
-  ta("Talos<br/>不可变 OS"):::external
-  g0 -- 否 --> g1
-  g1 -- 否 --> g2
-  g2 -- 否 --> g3
-  g3 -- 否 --> g4
-  g4 -- 否 --> g5
-  g5 -- 否 --> ta
+  q0{{"只是学原理？"}}:::security
+  q1{{"批量交付很多集群？"}}:::security
+  q2{{"边缘 / 小主机？"}}:::security
+  q3{{"国内网络、要中文文档？"}}:::security
+  q4{{"团队熟悉 Ansible？"}}:::security
+  q5{{"要开箱加固？"}}:::security
+  q0 -- 是 --> ka("kubeadm"):::backend
+  q0 -- 否 --> q1
+  q1 -- 是 --> ca("Cluster API"):::cloud
+  q1 -- 否 --> q2
+  q2 -- 是 --> k3("k3s"):::frontend
+  q2 -- 否 --> q3
+  q3 -- 是 --> kz("kubeasz"):::backend
+  q3 -- 否 --> q4
+  q4 -- 是 --> ks("Kubespray"):::backend
+  q4 -- 否 --> q5
+  q5 -- 是 --> r2("RKE2"):::security
+  q5 -- 否 --> ta("Talos<br/>不可变 OS"):::external
 ```
 
 只有 3 台机器：3 台都做控制面并兼跑业务。kubeasz 按其页面「最少节点」一行配置；k3s、RKE2 的控制面默认就能调度业务 Pod；kubeadm 需要去掉控制面的污点（`kubectl taint nodes --all node-role.kubernetes.io/control-plane-`）。

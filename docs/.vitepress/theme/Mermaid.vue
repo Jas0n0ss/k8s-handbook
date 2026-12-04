@@ -1,25 +1,33 @@
 <script setup lang="ts">
-// Mermaid 静态图：按类型着色的圆角卡片、点阵画布、标题栏，跟随站点深浅色。
+// Mermaid 图：干净的文档插图样式（无卡片外框、标题作为图注），自适应栏宽。
 // 写法：源码第一行 `%% title: 标题`，节点加 `:::frontend` / `:::backend` / `:::database` / `:::cloud`
 // / `:::security` / `:::messagebus` / `:::external`，classDef 在渲染时自动注入。
-// 尺寸：宽度 = min(栏宽, 原始宽度 × 1.2)，窄屏等比收缩、宽屏适度放大，SVG 等比缩放所以文字不会溢出卡片；
-// 栏宽明显不够时自动换成另一个方向（横排↔竖排），取更宽松的一种。
+// 排版：分别按横排 / 竖排各渲染一次，选择「文字够大且更紧凑」的方向；
+// 窄屏放不下时点图可全屏放大（可横向滚动、双指缩放）。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
 
 const props = defineProps<{ code: string }>()
 const { isDark } = useData()
 const svg = ref('')
+const rawSvg = ref('')
+const zoomW = ref(640)
+let naturalW = 0
+let naturalH = 0
 const error = ref('')
+const zoomed = ref(false)
 let seq = 0
 
 const source = computed(() => decodeURIComponent(props.code))
 const title = computed(() => source.value.match(/^%%\s*title:\s*(.+)$/m)?.[1]?.trim() ?? '')
 
-// 宽屏时最多放大到原始尺寸的 1.2 倍
-const MAX_SCALE = 1.2
+// 宽屏时最多放大到原始尺寸的 1.15 倍，再大文字会比正文还粗
+const MAX_SCALE = 1.0
+// 缩到这个比例以下文字就不好读了，优先换方向
+const MIN_SCALE = 0.75
+// 全屏放大时，图太小的话放到这个倍率
+const ZOOM_SCALE = 1.6
 
-// 调色板：[深色描边, 深色底, 浅色描边, 浅色底]
 const PALETTE: Record<string, [string, string, string, string]> = {
   frontend: ['#22d3ee', '#06222b', '#0891b2', '#ecfeff'],
   backend: ['#34d399', '#06231b', '#059669', '#ecfdf5'],
@@ -48,15 +56,15 @@ function withClassDefs(src: string, dark: boolean): string {
 function themeVariables(dark: boolean) {
   return dark
     ? {
-        background: '#020617', primaryColor: '#0b1220', primaryTextColor: '#e2e8f0', primaryBorderColor: '#334155',
+        background: 'transparent', primaryColor: '#0b1220', primaryTextColor: '#e2e8f0', primaryBorderColor: '#334155',
         lineColor: '#64748b', textColor: '#cbd5e1', clusterBkg: '#0a1222', clusterBorder: '#1e293b',
-        edgeLabelBackground: '#0b1220', titleColor: '#94a3b8',
+        edgeLabelBackground: '#020617', titleColor: '#94a3b8',
         actorBkg: '#0b1220', actorBorder: '#22d3ee', actorTextColor: '#e2e8f0', actorLineColor: '#334155',
         signalColor: '#94a3b8', signalTextColor: '#e2e8f0', noteBkgColor: '#172033', noteBorderColor: '#334155',
         noteTextColor: '#cbd5e1', sequenceNumberColor: '#020617', labelBoxBkgColor: '#0b1220',
       }
     : {
-        background: '#ffffff', primaryColor: '#ffffff', primaryTextColor: '#0f172a', primaryBorderColor: '#cbd5e1',
+        background: 'transparent', primaryColor: '#ffffff', primaryTextColor: '#0f172a', primaryBorderColor: '#cbd5e1',
         lineColor: '#94a3b8', textColor: '#334155', clusterBkg: '#f8fafc', clusterBorder: '#e2e8f0',
         edgeLabelBackground: '#ffffff', titleColor: '#64748b',
         actorBkg: '#ffffff', actorBorder: '#0891b2', actorTextColor: '#0f172a', actorLineColor: '#cbd5e1',
@@ -68,20 +76,43 @@ function themeVariables(dark: boolean) {
 const canvas = ref<HTMLElement | null>(null)
 let lastRoom = 0
 
-function naturalWidth(markup: string): number {
+type Dims = { w: number; h: number }
+
+function dims(markup: string): Dims {
+  const vb = markup.match(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/)
+  if (vb) return { w: parseFloat(vb[1]), h: parseFloat(vb[2]) }
   const m = markup.match(/max-width:\s*([\d.]+)px/)
-  return m ? parseFloat(m[1]) : 0
+  return { w: m ? parseFloat(m[1]) : 0, h: 0 }
 }
 
 // 把 Mermaid 写死的 max-width 换成自适应宽度
-function responsive(markup: string): string {
+function responsive(markup: string, natural: number): string {
   const m = markup.match(/max-width:\s*([\d.]+)px/)
   if (!m) return markup
-  const natural = parseFloat(m[1])
-  return markup.replace(
-    m[0],
-    `width: min(100%, ${Math.round(natural * MAX_SCALE)}px); max-width: 100%`,
-  )
+  return markup.replace(m[0], `width: min(100%, ${Math.round(natural * MAX_SCALE)}px); max-width: 100%`)
+}
+
+function fit(d: Dims, room: number) {
+  const scale = d.w > 0 ? Math.min(MAX_SCALE, room / d.w) : 1
+  return { scale, h: d.h * scale, fits: scale >= MIN_SCALE }
+}
+
+// 作者声明的方向优先：只有在「竖排成了细高塔」或「横排放不下」时才换方向
+function pickDirection(a: Dims, b: Dims, room: number): 'a' | 'b' {
+  const fa = fit(a, room)
+  const fb = fit(b, room)
+  if (fa.fits) {
+    // 细高塔（高宽比 > 2.2）且横排也放得下、明显更矮，才转横排
+    const tower = a.h > a.w * 2.2
+    if (tower && fb.fits && fb.h < fa.h * 0.75) return 'b'
+    return 'a'
+  }
+  // 原方向字太小：换方向只要更清楚就用
+  return fb.scale > fa.scale + 0.05 ? 'b' : 'a'
+}
+
+function flipDir(dir: string) {
+  return dir === 'LR' ? 'TB' : dir === 'TB' ? 'LR' : dir === 'RL' ? 'BT' : 'RL'
 }
 
 async function render() {
@@ -95,127 +126,158 @@ async function render() {
       theme: 'base',
       themeVariables: { ...themeVariables(isDark.value), fontFamily: 'inherit', fontSize: '13px' },
       flowchart: narrow
-        ? { curve: 'basis', nodeSpacing: 12, rankSpacing: 26, padding: 8, diagramPadding: 4, htmlLabels: true, wrappingWidth: 96 }
-        : { curve: 'basis', nodeSpacing: 24, rankSpacing: 38, padding: 12, diagramPadding: 8, htmlLabels: true, wrappingWidth: 170 },
+        ? { curve: 'basis', nodeSpacing: 12, rankSpacing: 26, padding: 8, diagramPadding: 4, htmlLabels: true, wrappingWidth: 110 }
+        : { curve: 'basis', nodeSpacing: 26, rankSpacing: 34, padding: 10, diagramPadding: 6, htmlLabels: true, wrappingWidth: 170 },
       sequence: { mirrorActors: false, actorMargin: narrow ? 8 : 20, messageMargin: 30, boxMargin: 6, noteMargin: 6, wrap: true, width: narrow ? 64 : 96, height: 40 },
       state: { padding: 10 },
     })
+
+    const room = (canvas.value?.clientWidth ?? 680) - 8
     const code = withClassDefs(source.value, isDark.value)
-    let result = await mermaid.render(`mermaid-${Math.random().toString(36).slice(2)}-${seq++}`, code)
-    // 栏宽不够（会缩到 85% 以下）时，按另一个方向再排一次，取缩放后更大的那个：
-    // 横排的长流程改竖排，竖排的宽分叉改横排。桌面宽度下保持原设计。
-    const room = (canvas.value?.clientWidth ?? 680) - 28
-    const width = naturalWidth(result.svg)
-    const dir = code.match(/^(\s*flowchart\s+)(LR|TB)/m)
-    if (dir && width * 0.85 > room) {
-      const flipped = code.replace(dir[0], dir[1] + (dir[2] === 'LR' ? 'TB' : 'LR'))
-      const alt = await mermaid.render(`mermaid-${Math.random().toString(36).slice(2)}-${seq++}`, flipped)
-      if (naturalWidth(alt.svg) < width) result = alt
+    const id = () => `mermaid-${Math.random().toString(36).slice(2)}-${seq++}`
+
+    const result = await mermaid.render(id(), code)
+    const baseDims = dims(result.svg)
+    let chosen = { svg: result.svg, d: baseDims }
+
+    // 横排 / 竖排各排一次，取更合理的方向
+    const dir = code.match(/^(\s*flowchart\s+)(LR|TB|RL|BT)/m)
+    if (dir && room > 0 && baseDims.w > 0) {
+      const flipped = code.replace(dir[0], dir[1] + flipDir(dir[2]))
+      const alt = await mermaid.render(id(), flipped)
+      const altDims = dims(alt.svg)
+      if (pickDirection(baseDims, altDims, room) === 'b') chosen = { svg: alt.svg, d: altDims }
     }
+
     lastRoom = room
-    svg.value = responsive(result.svg)
+    // 放大视图用原始 SVG，去掉 Mermaid 写死的 max-width，宽度交给外层容器
+    rawSvg.value = chosen.svg.replace(/max-width:\s*[\d.]+px;?/g, '')
+    naturalW = chosen.d.w
+    naturalH = chosen.d.h
+    svg.value = responsive(chosen.svg, chosen.d.w)
     error.value = ''
   } catch (e) {
     error.value = String(e)
   }
 }
 
-// 旋转屏幕、调整窗口后栏宽变化较大时重新选择方向
+// 旋转屏幕、调整窗口后栏宽变化较大时重新排版
 let timer: ReturnType<typeof setTimeout> | undefined
 function onResize() {
   clearTimeout(timer)
   timer = setTimeout(() => {
-    const room = (canvas.value?.clientWidth ?? 0) - 28
+    const room = (canvas.value?.clientWidth ?? 0) - 8
     if (room > 0 && Math.abs(room - lastRoom) > 80) render()
   }, 300)
+}
+
+// 打开放大视图时按屏幕大小定宽度：至少原始大小，最多 1.6 倍，再大就滚动
+function openZoom() {
+  if (!svg.value) return
+  const vw = window.innerWidth * 0.92
+  const vh = window.innerHeight * 0.78
+  const scale = Math.min(1.6, Math.max(1, Math.min(vw / (naturalW || 1), vh / (naturalH || 1))))
+  zoomW.value = Math.round((naturalW || 640) * scale)
+  zoomed.value = true
+}
+
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') zoomed.value = false
 }
 
 onMounted(() => {
   render()
   window.addEventListener('resize', onResize)
+  window.addEventListener('keydown', onKey)
 })
-onBeforeUnmount(() => window.removeEventListener('resize', onResize))
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onResize)
+  window.removeEventListener('keydown', onKey)
+})
 watch(isDark, render)
 </script>
 
 <template>
-  <figure class="mermaid-diagram" :class="{ dark: isDark }">
-    <header v-if="title" class="mermaid-title"><span class="dot" />{{ title }}</header>
-    <div ref="canvas" class="mermaid-canvas">
+  <figure class="mermaid-diagram">
+    <div
+      ref="canvas"
+      class="mermaid-canvas"
+      :class="{ clickable: !!svg }"
+      role="button"
+      tabindex="0"
+      :aria-label="title ? `放大查看：${title}` : '放大查看流程图'"
+      @click="openZoom"
+      @keydown.enter="openZoom"
+      @keydown.space.prevent="openZoom"
+    >
       <div v-if="svg" class="mermaid-svg" v-html="svg" />
       <pre v-else-if="error" class="mermaid-error">{{ error }}</pre>
       <div v-else class="mermaid-loading">图表加载中…</div>
     </div>
+    <figcaption v-if="title" class="mermaid-caption">{{ title }}</figcaption>
   </figure>
+
+  <Teleport to="body">
+    <div v-if="zoomed" class="mermaid-zoom" role="dialog" aria-modal="true" :aria-label="title || '流程图'" @click.self="zoomed = false">
+      <div class="mermaid-zoom-panel">
+        <button class="mermaid-zoom-close" type="button" aria-label="关闭" @click="zoomed = false">✕</button>
+        <div class="mermaid-zoom-canvas">
+          <div class="mermaid-zoom-inner" :style="{ width: zoomW + 'px' }" v-html="rawSvg" />
+        </div>
+        <p v-if="title" class="mermaid-zoom-caption">{{ title }}</p>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
 .mermaid-diagram {
-  margin: 20px 0;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  background: #ffffff;
-  overflow: hidden;
-}
-.mermaid-diagram.dark {
-  border-color: #1e293b;
-  background: #020617;
-}
-.mermaid-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 18px 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: #0f172a;
-}
-.dark .mermaid-title {
-  color: #e2e8f0;
-}
-.mermaid-title .dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #0891b2;
-  box-shadow: 0 0 0 4px rgba(8, 145, 178, 0.15);
-}
-.dark .mermaid-title .dot {
-  background: #22d3ee;
-  box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.15);
+  margin: 28px auto;
+  max-width: 100%;
 }
 .mermaid-canvas {
-  margin: 12px;
-  padding: 18px 14px;
-  border-radius: 10px;
-  background-color: #f8fafc;
-  background-image: radial-gradient(#e2e7ec 1px, transparent 1px);
-  background-size: 16px 16px;
-  overflow: hidden;
   text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
-.dark .mermaid-canvas {
-  background-color: #050b1a;
-  background-image: radial-gradient(#1e293b 1px, transparent 1px);
+.mermaid-canvas.clickable {
+  cursor: zoom-in;
+}
+.mermaid-canvas.clickable:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 .mermaid-svg :deep(svg) {
+  display: block;
   height: auto;
   margin: 0 auto;
+  max-width: 100%;
+}
+.mermaid-caption {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--vp-c-text-3);
 }
 /* 卡片与分组框圆角 */
 .mermaid-svg :deep(.node rect),
 .mermaid-svg :deep(.cluster rect),
 .mermaid-svg :deep(rect.actor),
 .mermaid-svg :deep(.note) {
-  rx: 10px;
-  ry: 10px;
+  rx: 8px;
+  ry: 8px;
 }
 /* VitePress 正文的 p 有外边距和 28px 行高，Mermaid 量文字时没有这些样式；
    不重置的话文字会被挤出卡片、与连线重叠 */
 .mermaid-svg :deep(foreignObject p),
 .mermaid-svg :deep(foreignObject div),
-.mermaid-svg :deep(foreignObject span) {
+.mermaid-svg :deep(foreignObject span),
+.mermaid-zoom-canvas :deep(foreignObject p),
+.mermaid-zoom-canvas :deep(foreignObject div),
+.mermaid-zoom-canvas :deep(foreignObject span) {
   margin: 0;
   line-height: 1.5;
 }
@@ -227,5 +289,59 @@ watch(isDark, render)
   text-align: left;
   color: var(--vp-c-danger-1);
   white-space: pre-wrap;
+}
+
+/* 全屏放大：按原始宽度渲染，横向滚动，手机上也能看清 13px 的字 */
+.mermaid-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 4vh 2vw;
+  background: rgba(2, 6, 23, 0.62);
+  backdrop-filter: blur(4px);
+}
+.mermaid-zoom-panel {
+  position: relative;
+  max-width: 96vw;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--vp-c-bg);
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.35);
+}
+.mermaid-zoom-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mermaid-zoom-canvas {
+  overflow: auto;
+  max-width: 100%;
+  max-height: 78vh;
+  overscroll-behavior: contain;
+}
+.mermaid-zoom-inner :deep(svg) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mermaid-zoom-caption {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--vp-c-text-3);
 }
 </style>
