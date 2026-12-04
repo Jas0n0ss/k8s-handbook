@@ -131,8 +131,8 @@ async function render() {
         look: 'classic',
         themeVariables: { ...themeVariables(isDark.value), fontFamily: 'inherit', fontSize: '13px' },
         flowchart: narrow
-          ? { curve: 'linear', nodeSpacing: horizontal ? 18 : 24, rankSpacing: horizontal ? 34 : 40, padding: 14, diagramPadding: 6, htmlLabels: true, wrappingWidth: horizontal ? wrapNarrow : wrapWide }
-          : { curve: 'linear', nodeSpacing: horizontal ? 18 : 24, rankSpacing: horizontal ? 34 : 40, padding: 14, diagramPadding: 8, htmlLabels: true, wrappingWidth: horizontal ? wrapNarrow : wrapWide },
+          ? { curve: 'step', nodeSpacing: horizontal ? 18 : 24, rankSpacing: horizontal ? 34 : 40, padding: 14, diagramPadding: 6, htmlLabels: true, wrappingWidth: horizontal ? wrapNarrow : wrapWide }
+          : { curve: 'step', nodeSpacing: horizontal ? 18 : 24, rankSpacing: horizontal ? 34 : 40, padding: 14, diagramPadding: 8, htmlLabels: true, wrappingWidth: horizontal ? wrapNarrow : wrapWide },
         sequence: { mirrorActors: false, actorMargin: narrow ? 8 : 20, messageMargin: 30, boxMargin: 6, noteMargin: 6, wrap: true, width: narrow ? 64 : 96, height: 40 },
         state: { padding: 10 },
       })

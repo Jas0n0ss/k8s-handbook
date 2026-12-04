@@ -21,15 +21,9 @@ flowchart TB
 ```mermaid
 %% title: Cluster API 本地实验流程
 flowchart TB
-  subgraph row1[" "]
-    direction LR
-    k["1 kind 建管理集群<br/>capi-mgmt"]:::external --> i["2 clusterctl init<br/>Docker provider"]:::backend --> g["3 generate cluster<br/>capi-demo.yaml"]:::backend
-  end
-  subgraph row2[" "]
-    direction LR
-    a["4 kubectl apply<br/>创建机器"]:::cloud --> kc["5 取 kubeconfig<br/>装 Cilium"]:::messagebus --> v["6 验收<br/>clusterctl describe"]:::security
-  end
-  row1 --> row2
+  k["1 kind 建管理集群<br/>capi-mgmt"]:::external --> i["2 clusterctl init<br/>Docker provider"]:::backend --> g["3 generate cluster<br/>capi-demo.yaml"]:::backend
+  g --> a
+  a["4 kubectl apply<br/>创建机器"]:::cloud --> kc["5 取 kubeconfig<br/>装 Cilium"]:::messagebus --> v["6 验收<br/>clusterctl describe"]:::security
 ```
 
 ## 前置条件

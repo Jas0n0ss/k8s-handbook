@@ -22,16 +22,20 @@ prereq: "核心对象、平台能力"
 ```mermaid
 %% title: 最小交付链路：从提交到验证
 flowchart TB
-  subgraph row1[" "]
-    direction LR
-    commit["代码提交"]:::external --> build["构建镜像<br/>不可变 tag"]:::backend --> push[("推送仓库")]:::database --> render["渲染清单<br/>helm / kustomize"]:::backend
-  end
-  subgraph row2[" "]
-    direction LR
-    deploy["部署到集群"]:::cloud --> verify["验证与观测<br/>rollout status + 指标"]:::security
-    verify -->|"失败"| rollback["回滚到上一版本"]:::security
-  end
-  row1 --> row2
+  commit["代码提交"]:::external
+  build["构建镜像<br/>不可变 tag"]:::backend
+  push[("推送仓库")]:::database
+  render["渲染清单<br/>helm / kustomize"]:::backend
+  deploy["部署到集群"]:::cloud
+  verify["验证与观测<br/>rollout status + 指标"]:::security
+  rollback["回滚到上一版本"]:::security
+
+  commit --> build
+  build --> push
+  push --> render
+  render --> deploy
+  deploy --> verify
+  verify -->|"失败"| rollback
 ```
 
 > 图：一条最小交付链路。每一段都可以手工执行，也可以交给流水线。
