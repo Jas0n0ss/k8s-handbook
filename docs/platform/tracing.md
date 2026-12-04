@@ -109,7 +109,7 @@ flowchart TB
     a1("应用 Pod"):::frontend --> ag("Collector agent<br/>DaemonSet"):::backend
     a2("应用 Pod"):::frontend --> ag
   end
-  a3("应用 Pod"):::frontend -- 直连 --> gw("Collector gateway<br/>采样 · 脱敏 · 路由"):::security
+  a3("应用 Pod<br/>发 trace"):::frontend -- 直连 --> gw("Collector gateway<br/>采样 · 脱敏 · 路由"):::security
   ag --> gw
   gw -- 全量 --> t[("Tempo")]:::database
   gw -- 采样后 --> j[("Jaeger")]:::database

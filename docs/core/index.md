@@ -57,7 +57,7 @@ flowchart TB
 ```mermaid
 %% title: 控制平面与节点的通信关系
 flowchart TB
-  u("kubectl / API 客户端"):::external --> api("kube-apiserver"):::security
+  u("kubectl / API 客户端<br/>用户发起"):::external --> api("kube-apiserver"):::security
   ctl("scheduler · controller-manager<br/>watch 并回写结果"):::backend <--> api
   api <--> etcd[("etcd")]:::database
   api <--> kl("各节点 kubelet<br/>watch Pod · 上报状态"):::backend

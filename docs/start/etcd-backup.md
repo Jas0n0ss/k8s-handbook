@@ -21,10 +21,10 @@ flowchart TD
   job["备份 Job<br/>控制面节点"]:::backend
   etcd[("etcd<br/>127.0.0.1:2379")]:::database
   pvc[("NFS PVC<br/>保留 14 份")]:::database
-  stop["移走静态 Pod"]:::security
+  stop["移走静态 Pod<br/>暂停写入"]:::security
   restore["etcdutl snapshot restore"]:::backend
   newdir[("新数据目录")]:::database
-  back["恢复控制面"]:::cloud
+  back["恢复控制面<br/>从快照"]:::cloud
 
   cron -->|"每 6 小时"| job
   job -->|"snapshot save"| etcd

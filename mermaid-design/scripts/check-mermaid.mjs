@@ -36,6 +36,47 @@ function extractBlocks(src) {
   return blocks
 }
 
+function parallelLineIssues(code) {
+  const lineCount = new Map()
+  const labelRe = /\b([A-Za-z_][\w-]*)\s*(?:\(\[|\[\(|\[\[|\(\(|\{\{|\[|\(|\{)\s*"([^"]*)"/g
+  for (const m of code.matchAll(labelRe)) {
+    lineCount.set(m[1], m[2].split(/<br\s*\/?>/).length)
+  }
+  const children = new Map()
+  const parents = new Map()
+  const outdegree = new Map()
+  for (const line of code.split('\n')) {
+    if (/^\s*(%%|classDef|class\s|style\s|linkStyle|subgraph|end|direction)/.test(line)) continue
+    const parts = line.split(/\s*(?:-->|-\.->|==>|---)\s*/)
+    if (parts.length < 2) continue
+    const ids = parts.map((p) => {
+      const t = p.replace(/^\s*\|"[^"]*"\|\s*/, '')
+      const m = t.match(/^\s*([A-Za-z_][\w-]*)/)
+      return m ? m[1] : null
+    })
+    for (let i = 0; i + 1 < ids.length; i++) {
+      const a = ids[i], b = ids[i + 1]
+      if (!a || !b) continue
+      if (!children.has(a)) children.set(a, new Set())
+      children.get(a).add(b)
+      outdegree.set(a, (outdegree.get(a) || 0) + 1)
+      if (!parents.has(b)) parents.set(b, new Set())
+      parents.get(b).add(a)
+    }
+  }
+  const issues = []
+  for (const [key, set] of parents) {
+    const exclusive = [...set].filter((id) => outdegree.get(id) === 1)
+    if (exclusive.length < 2) continue
+    const vals = exclusive.map((id) => [id, lineCount.get(id)]).filter(([, n]) => n)
+    const counts = new Set(vals.map(([, n]) => n))
+    if (vals.length >= 2 && counts.size > 1) {
+      issues.push(`汇入同一节点的并行分支标签行数不一致（${key}）：` + vals.map(([id, n]) => `${id}=${n}`).join('，'))
+    }
+  }
+  return issues
+}
+
 function countFlowchart(code) {
   const ids = new Set()
   let edges = 0
@@ -68,6 +109,7 @@ for (const file of walk(docs)) {
       if (edges > 14) add('warn', `边 ${edges} > 14`)
       if (subgraphs > 3) add('warn', `subgraph ${subgraphs} > 3`)
       if ((dir === 'LR' || dir === 'RL') && nodes > 4) add('warn', `${dir} 有 ${nodes} 个节点，应该用两行或纵向`)
+      for (const msg of parallelLineIssues(code)) add('warn', msg)
       for (const m of code.matchAll(/\b[A-Za-z_][\w-]*\s*(?:\(\[|\[\(|\[\[|\(\(|\{\{|\[|\(|\{)\s*"([^"]*)"/g)) {
         for (const part of m[1].split(/<br\s*\/?>/)) {
           if (em(part) > 14) add('warn', `节点标签超过 14em：${part.slice(0, 22)}`)

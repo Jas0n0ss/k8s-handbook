@@ -25,7 +25,7 @@ flowchart TD
   snap["快照"]:::cloud
   s3[("S3 桶<br/>seaweedfs")]:::database
   tr["Traefik<br/>BasicAuth"]:::security
-  ui["Longhorn UI"]:::frontend
+  ui["Longhorn UI<br/>卷管理"]:::frontend
 
   pod -->|"挂载"| pvc
   pvc -->|"供给"| vol

@@ -19,9 +19,9 @@
 ```mermaid
 %% title: Prometheus 栈的数据流与告警链路
 flowchart TD
-  op["Prometheus Operator"]:::cloud
+  op["Prometheus Operator<br/>管理 CRD"]:::cloud
   rule["PrometheusRule<br/>node-alerts · pod-alerts"]:::security
-  sm["ServiceMonitor"]:::backend
+  sm["ServiceMonitor<br/>抓取声明"]:::backend
   p[("Prometheus<br/>TSDB 15d")]:::database
   am["Alertmanager"]:::backend
   g["Grafana"]:::frontend

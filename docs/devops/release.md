@@ -16,7 +16,7 @@ prereq: "Deployment、GitOps、可观测性"
 flowchart TD
   chg["变更<br/>镜像 · 配置"]:::external
   db[("数据库 expand<br/>回滚不删字段")]:::database
-  dev["dev 自动部署"]:::cloud
+  dev["dev 自动部署<br/>开发环境"]:::cloud
   stg["staging 验证"]:::cloud
   canary["金丝雀 5% → 25%"]:::messagebus
   metric{"错误率 / P95 达标？"}:::security

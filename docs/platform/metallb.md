@@ -17,7 +17,7 @@
 ```mermaid
 %% title: MetalLB L2 模式的地址分配与宣告
 flowchart TD
-  client["局域网客户端"]:::external
+  client["局域网客户端<br/>访问 VIP"]:::external
   svc["Service<br/>type=LoadBalancer"]:::frontend
   ctrl["MetalLB controller<br/>分配外部 IP"]:::backend
   pool[("IPAddressPool<br/>192.168.2.210–250")]:::database
