@@ -43,6 +43,7 @@ up() {
   kubectl -n shop-local rollout status deploy/mysql --timeout=5m
   kubectl -n shop-local rollout status deploy/nacos --timeout=5m
   kubectl -n shop-local rollout status deploy/redis --timeout=3m
+  kubectl -n shop-local rollout status deploy/kafka --timeout=5m
   kubectl -n shop-local rollout status deploy/payment-service --timeout=3m
   kubectl -n shop-local rollout status deploy/inventory-service --timeout=3m
   kubectl -n shop-local rollout status deploy/order-service --timeout=5m
@@ -99,7 +100,27 @@ test_stack() {
   cat /tmp/order-bad.json; echo
   [ "$code" = "422" ] || { echo "expected 422, got $code"; exit 1; }
 
-  echo "本地冒烟通过"
+  echo "-- outbox -> Kafka"
+  id=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' /tmp/order-ok.json)
+  [ -n "$id" ] || { echo "正常下单没有返回 id"; exit 1; }
+  published=0
+  for _ in $(seq 1 30); do
+    published=$(kubectl -n shop-local exec deploy/mysql -- sh -c \
+      'mysql -N -B -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT COUNT(*) FROM outbox_events WHERE published_at IS NOT NULL"' \
+      2>/dev/null | tail -1 || true)
+    [ "${published:-0}" -ge 1 ] && break
+    sleep 2
+  done
+  [ "${published:-0}" -ge 1 ] || { echo "outbox 没有已发布事件"; exit 1; }
+  echo "outbox published rows: $published"
+
+  msg=$(timeout 30 kubectl -n shop-local exec deploy/kafka -- \
+    /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+    --topic order-events --from-beginning --timeout-ms 12000 2>/dev/null || true)
+  echo "$msg" | grep -q "$id" || { echo "Kafka 没有收到订单 $id 的事件"; echo "$msg" | tail -5; exit 1; }
+  echo "kafka 收到订单 $id 的事件"
+
+  echo "本地冒烟通过（含 outbox -> Kafka）"
 }
 
 case "${1:-up}" in

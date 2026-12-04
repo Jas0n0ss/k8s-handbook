@@ -403,6 +403,31 @@ kubectl argo rollouts -n shop undo order-service
 kubectl argo rollouts -n shop get rollout order-service
 ```
 
+## GitHub Actions 的 kind 数据流
+
+`.github/workflows/e2e-kind.yml` 在 GitHub 托管的 kind 里跑真实业务链路：
+
+```text
+web → order → inventory/payment → MySQL/Redis → outbox → Kafka
+```
+
+它验证的是**代码与数据流**，不是控制面组件：
+
+- 四个服务镜像真实构建、加载进 kind；
+- MySQL 8.4、Redis、Nacos standalone、Kafka KRaft 都以真实容器运行；
+- 下单成功、`Idempotency-Key` 重放、库存不足 409、参数校验 422；
+- `outbox_events.published_at` 被写入；
+- 用 `kafka-console-consumer` 从 `order-events` 读到该订单事件。
+
+不覆盖 Harbor、Gitea、Tekton、Argo CD、Istio、Higress：这些控制面不在一次下单的数据路径上，硬塞进单 runner 只会拖长构建时间，并不能证明业务代码正确。它们的清单由 Kustomize 渲染和独立章节的实测覆盖。
+
+本地等价命令：
+
+```bash
+cd labs/delivery/fullstack
+make e2e-kind
+```
+
 ## NetworkPolicy 实测
 
 kind 默认的 kindnet **不执行** NetworkPolicy，所以不能用它验证「拒绝」是否生效。用 Calico 起一个专用集群：
