@@ -36,7 +36,7 @@ prereq: "StatefulSet、PVC、Service、Secret"
 %% title: WordPress + MySQL 的请求与存储
 flowchart TB
   b("浏览器"):::external --> ing("Traefik Ingress<br/>blog.home.arpa"):::frontend --> w("wordpress × 2<br/>Deployment"):::backend
-  w -- "mysql-0.mysql:3306" --> m("mysql-0<br/>StatefulSet"):::database
+  w -- "mysql-0.mysql:3306" --> m[("mysql-0<br/>StatefulSet")]:::database
   w --- html[("wordpress-html<br/>RWX · nfs-csi")]:::database
   m --- data[("data-mysql-0<br/>RWO")]:::database
   bk("备份 CronJob<br/>每日 mysqldump"):::messagebus -.-> m

@@ -42,7 +42,7 @@ flowchart TB
   k --> net("MetalLB → Traefik<br/>→ cert-manager"):::frontend
   k --> sc[("StorageClass")]:::database
   sc --> obs("可观测性<br/>Prometheus · Loki · Tempo"):::backend
-  sc --> bk("Velero 备份"):::database
+  sc --> bk("Velero 备份"):::cloud
   obs ~~~ ka("Karmada 多集群<br/>需要多个集群"):::cloud
 ```
 

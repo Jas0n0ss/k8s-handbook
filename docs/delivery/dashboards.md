@@ -56,8 +56,8 @@ flowchart TB
   ing --> kb("Kuboard<br/>用导入集群时的身份"):::backend
   hl -- Bearer Token --> api("kube-apiserver<br/>RBAC 鉴权"):::security
   kb -- 长期 Token --> api
-  api --> v("ClusterRole view<br/>全集群只读"):::database
-  api --> e("RoleBinding edit<br/>仅 dev 命名空间"):::database
+  api --> v("ClusterRole view<br/>全集群只读"):::security
+  api --> e("RoleBinding edit<br/>仅 dev 命名空间"):::security
 ```
 
 > 图：浏览器经 Traefik 进入面板，面板再带着某个身份访问 API Server；真正决定能做什么的是那个身份上的 RBAC。

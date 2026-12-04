@@ -14,7 +14,7 @@ prereq: "核心对象、网络、存储"
 ```mermaid
 %% title: 排障五步法
 flowchart TB
-  a("① 定义现象"):::external --> b("② 确定边界"):::security --> c("③ 收集证据"):::database --> d("④ 提出假设"):::backend --> e("⑤ 验证并修复"):::cloud
+  a("① 定义现象"):::external --> b("② 确定边界"):::security --> c("③ 收集证据"):::cloud --> d("④ 提出假设"):::backend --> e("⑤ 验证并修复"):::cloud
   e -. 未解决 .-> c
 ```
 

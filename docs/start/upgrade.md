@@ -42,7 +42,7 @@ Kubernetes 只承诺有限范围内的版本偏差，超出范围的行为没有
 ```mermaid
 %% title: kubeadm 集群升级顺序
 flowchart TB
-  bk("1 备份 etcd 与清单"):::database --> apply("2 第一台控制面<br/>kubeadm upgrade apply"):::security --> cpk("3 其余控制面<br/>kubeadm upgrade node"):::security --> w("4 每台 worker<br/>drain → 升级 → uncordon"):::backend --> ver("5 跑验证清单"):::security
+  bk("1 备份 etcd 与清单"):::security --> apply("2 第一台控制面<br/>kubeadm upgrade apply"):::security --> cpk("3 其余控制面<br/>kubeadm upgrade node"):::security --> w("4 每台 worker<br/>drain → 升级 → uncordon"):::backend --> ver("5 跑验证清单"):::security
 ```
 
 > 图：一次 minor 升级的固定顺序。每个 worker 内部又是 drain → 升包 → `kubeadm upgrade node` → uncordon 的循环。
