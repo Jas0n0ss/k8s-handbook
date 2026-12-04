@@ -81,12 +81,19 @@ helm upgrade app ./demo --set-string image.tag="1.10"         # 否则 1.10 会�
 
 ```mermaid
 %% title: Helm 的渲染、发布与回滚
-flowchart TB
-  c("Chart 模板"):::frontend --> r("helm 渲染"):::backend
-  v("values<br/>-f / --set"):::frontend --> r
-  r -- apply --> k("kube-apiserver"):::security
-  k -- 记录 --> s[("Release Secret<br/>revision 1 … N")]:::database
-  s -. helm rollback .-> k
+flowchart TD
+  c["Chart 模板"]:::frontend
+  v["values<br/>-f / --set"]:::frontend
+  r["helm 渲染"]:::backend
+  k["kube-apiserver"]:::security
+  s[("Release Secret<br/>revision 1 … N")]:::database
+  rb["helm rollback<br/>旧 revision 重新 apply"]:::security
+
+  c --> r
+  v --> r
+  r -->|"apply"| k
+  k -->|"记录"| s
+  s -.->|"rollback"| rb
 ```
 
 > 图：每次 install/upgrade 生成一个新 revision 的 Release Secret，rollback 就是拿旧 revision 重新 apply。
