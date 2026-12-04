@@ -14,7 +14,15 @@ Kubespray 是 Kubernetes SIG 维护的 Ansible playbook 集合，底层调用 ku
 ```mermaid
 %% title: Kubespray 部署流程
 flowchart TB
-  prep("1 准备控制机<br/>Docker · SSH 密钥"):::external --> inv("2 下载 Kubespray<br/>inventory + 变量覆盖"):::backend --> ping("3 ansible ping<br/>确认 SSH 连通"):::messagebus --> run("4 cluster.yml<br/>kubeadm + CNI + 插件"):::cloud --> ver("5 验收<br/>get nodes / pods"):::security
+  subgraph row1[" "]
+    direction LR
+    prep["1 准备控制机<br/>Docker · SSH 密钥"]:::external --> inv["2 下载 Kubespray<br/>inventory + 变量"]:::backend --> ping["3 ansible ping<br/>确认 SSH 连通"]:::messagebus
+  end
+  subgraph row2[" "]
+    direction LR
+    run["4 cluster.yml<br/>kubeadm + CNI + 插件"]:::cloud --> ver["5 验收<br/>get nodes / pods"]:::security
+  end
+  row1 --> row2
 ```
 
 ## 前置条件

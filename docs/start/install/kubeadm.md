@@ -26,10 +26,20 @@ flowchart TB
 ```mermaid
 %% title: kubeadm 高可用部署流程
 flowchart TB
-  prep("1 准备系统<br/>swap · 内核 · containerd"):::external --> kv("2 cp-1 准备 kube-vip"):::messagebus --> init("3 kubeadm init<br/>init 后 VIP 生效"):::security --> cni("4 安装 CNI<br/>Cilium"):::cloud
-  cni --> j1("5 cp-2 / cp-3 加入<br/>join 后再装 kube-vip"):::security
-  cni --> j2("5 工作节点加入"):::backend
-  j1 --> ver("验收<br/>Ready + CoreDNS"):::cloud
+  prep["1 准备系统<br/>swap · 内核 · containerd"]:::external
+  kv["2 cp-1 准备 kube-vip"]:::messagebus
+  init["3 kubeadm init<br/>init 后 VIP 生效"]:::security
+  cni["4 安装 CNI<br/>Cilium"]:::cloud
+  j1["5 cp-2 / cp-3 加入"]:::security
+  j2["5 工作节点加入"]:::backend
+  ver["验收<br/>Ready + CoreDNS"]:::cloud
+
+  prep --> kv
+  kv --> init
+  init --> cni
+  cni --> j1
+  cni --> j2
+  j1 --> ver
   j2 --> ver
 ```
 
