@@ -2,24 +2,26 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// 全书结构：篇 -> 章。章的标题读取自文章的 H1，避免两处维护。
-// 带 children 的条目在侧边栏中可展开。
-type Entry = string | { page: string; children: string[] }
+// 全书结构：篇 -> 模块 -> 章节。
+// 一级只保留 5 个学习阶段；模块用 landing page 作为可展开节点，章节挂在模块下。
+type Entry = string | { page: string; title?: string; children?: Entry[] }
 type Part = { title: string; link?: string; items: Entry[] }
 
 export const STRUCTURE: Part[] = [
   {
-    title: '基础与集群',
+    title: '入门与集群',
     link: '/part1',
     items: [
-      'start/foundation',
-      'start/index',
-      'start/hands-on-path',
-      'start/environment',
-      'start/cluster-install',
       {
-        page: 'start/install/index',
+        page: 'start/index',
+        title: '学习路径',
+        children: ['start/foundation', 'start/hands-on-path', 'start/environment'],
+      },
+      {
+        page: 'start/cluster-install',
+        title: '集群安装',
         children: [
+          'start/install/index',
           'start/install/kubeadm',
           'start/install/kubespray',
           'start/install/kubeasz',
@@ -29,70 +31,127 @@ export const STRUCTURE: Part[] = [
           'start/install/cluster-api',
         ],
       },
-      'start/upgrade',
-      'start/etcd-backup',
+      {
+        page: 'start/upgrade',
+        title: '集群运维',
+        children: ['start/etcd-backup'],
+      },
       'start/first-app',
     ],
   },
   {
-    title: '核心对象',
+    title: '核心与平台',
     link: '/part2',
     items: [
-      'core/index',
-      'core/resources',
-      'core/pod',
-      'core/workloads',
-      'core/statefulset',
-      'core/config',
-      'core/storage',
-      'core/network',
-      'core/security',
-    ],
-  },
-  {
-    title: '平台能力',
-    link: '/part3',
-    items: [
+      {
+        page: 'core/index',
+        title: '核心对象',
+        children: [
+          'core/resources',
+          'core/pod',
+          'core/workloads',
+          'core/statefulset',
+          'core/config',
+          'core/storage',
+          'core/network',
+          'core/security',
+        ],
+      },
       'platform/index',
-      'platform/scheduling',
-      'platform/scheduling-policy',
-      { page: 'platform/prometheus', children: ['platform/prometheus-stack'] },
-      { page: 'platform/logging', children: ['platform/loki-alloy'] },
-      { page: 'platform/tracing', children: ['platform/otel-operator', 'platform/tempo', 'platform/k8s-tracing'] },
-      'platform/efk',
-      { page: 'platform/cni', children: ['platform/network-quickref'] },
+      {
+        page: 'platform/scheduling',
+        title: '调度与弹性',
+        children: ['platform/scheduling-policy'],
+      },
+      {
+        page: 'platform/cni',
+        title: '容器网络与 CNI',
+        children: ['platform/network-quickref'],
+      },
       {
         page: 'platform/loadbalancer',
-        children: ['platform/metallb', 'platform/traefik', 'platform/ingress-nginx-migration'],
+        title: '入口与网关',
+        children: [
+          'platform/metallb',
+          'platform/traefik',
+          'platform/ingress-nginx-migration',
+          'platform/ingress-contour',
+          'tech/gateway-api',
+          'tech/gateway-api-lab',
+        ],
       },
-      'platform/ingress-contour',
       {
         page: 'platform/storage-addons',
-        children: ['platform/storage-quickref', 'platform/local-path', 'platform/nfs-provisioner'],
+        title: '存储与持久化',
+        children: [
+          'platform/storage-quickref',
+          'platform/local-path',
+          'platform/nfs-provisioner',
+          'platform/storage-ceph-longhorn',
+          'platform/longhorn',
+        ],
       },
-      { page: 'platform/storage-ceph-longhorn', children: ['platform/longhorn'] },
-      'platform/cert-manager',
-      { page: 'platform/backup', children: ['platform/velero'] },
-      'platform/rancher',
-      'platform/harbor',
-      'platform/karmada',
-      'platform/extension',
+      {
+        page: 'platform/prometheus',
+        title: '可观测性',
+        children: [
+          'platform/prometheus-stack',
+          'platform/logging',
+          'platform/loki-alloy',
+          'platform/tracing',
+          'platform/otel-operator',
+          'platform/tempo',
+          'platform/k8s-tracing',
+          'platform/efk',
+        ],
+      },
+      {
+        page: 'platform/backup',
+        title: '备份与证书',
+        children: ['platform/velero', 'platform/cert-manager'],
+      },
+      {
+        page: 'platform/rancher',
+        title: '集群管理与多集群',
+        children: ['platform/harbor', 'platform/karmada', 'platform/extension'],
+      },
     ],
   },
   {
     title: '交付与实战',
     link: '/part4',
     items: [
-      'delivery/index',
-      'delivery/helm',
-      'delivery/kustomize',
-      'delivery/jenkins',
-      'delivery/gitlab',
-      'delivery/wordpress',
-      'delivery/microservices',
-      'delivery/alibaba-microservices',
+      {
+        page: 'delivery/index',
+        title: '打包与模板',
+        children: ['delivery/helm', 'delivery/kustomize'],
+      },
+      {
+        page: 'delivery/jenkins',
+        title: 'CI/CD 平台',
+        children: ['delivery/gitlab'],
+      },
+      {
+        page: 'devops/index',
+        title: 'DevOps 工程',
+        children: [
+          'devops/ci-cd',
+          'devops/iac',
+          'devops/release',
+          'devops/sre',
+          'devops/supply-chain',
+          'devops/platform',
+          'devops/golden-path',
+        ],
+      },
+      {
+        page: 'tech/delivery',
+        title: 'GitOps',
+        children: ['tech/gitops', 'tech/argocd-lab'],
+      },
       {
         page: 'delivery/fullstack/index',
+        title: '生产级全链路',
         children: [
           'delivery/fullstack/repos',
           'delivery/fullstack/ci',
@@ -104,51 +163,81 @@ export const STRUCTURE: Part[] = [
           'delivery/fullstack/runbook',
         ],
       },
-      'delivery/private-cloud',
-      'delivery/dashboards',
-      'delivery/lunatv',
+      {
+        page: 'delivery/wordpress',
+        title: '综合案例',
+        children: [
+          'delivery/microservices',
+          'delivery/alibaba-microservices',
+          'delivery/private-cloud',
+          'delivery/dashboards',
+          'delivery/lunatv',
+        ],
+      },
     ],
   },
-  { title: '技术栈总览', link: '/tech/stack', items: [] },
   {
-    title: 'DevOps 工程体系',
-    link: '/devops/',
-    items: ['devops/ci-cd', 'devops/iac', 'devops/release', 'devops/sre', 'devops/supply-chain', 'devops/platform', 'devops/golden-path'],
+    title: '技术栈进阶',
+    link: '/tech/stack',
+    items: [
+      {
+        page: 'tech/runtime',
+        title: '运行时',
+        children: ['tech/runtime-cri'],
+      },
+      {
+        page: 'tech/networking',
+        title: '网络与 Service Mesh',
+        children: ['tech/service-mesh'],
+      },
+      {
+        page: 'tech/storage',
+        title: '存储与数据',
+        children: ['tech/data-operators'],
+      },
+      {
+        page: 'tech/observability',
+        title: '可观测性',
+        children: ['tech/tracing'],
+      },
+      {
+        page: 'tech/security',
+        title: '安全与策略',
+        children: ['tech/policy-secrets', 'tech/kyverno-lab', 'tech/trivy-operator'],
+      },
+      {
+        page: 'tech/scaling-platform',
+        title: '伸缩与平台工程',
+        children: ['tech/autoscaler', 'tech/platform-engineering'],
+      },
+      {
+        page: 'tech/serverless-ai',
+        title: 'Serverless 与 AI',
+        children: ['tech/serverless-ai-stack'],
+      },
+    ],
   },
-  { title: '集群与运行时', link: '/tech/runtime', items: ['tech/runtime-cri'] },
-  {
-    title: '网络与 Service Mesh',
-    link: '/tech/networking',
-    items: ['tech/gateway-api', 'tech/gateway-api-lab', 'tech/service-mesh'],
-  },
-  { title: '存储与数据', link: '/tech/storage', items: ['tech/data-operators'] },
-  { title: '交付与 GitOps', link: '/tech/delivery', items: ['tech/gitops', 'tech/argocd-lab'] },
-  { title: '可观测性', link: '/tech/observability', items: ['tech/tracing'] },
-  {
-    title: '安全与策略',
-    link: '/tech/security',
-    items: ['tech/policy-secrets', 'tech/kyverno-lab', 'tech/trivy-operator'],
-  },
-  {
-    title: '伸缩与平台工程',
-    link: '/tech/scaling-platform',
-    items: ['tech/autoscaler', 'tech/platform-engineering'],
-  },
-  { title: 'Serverless 与 AI', link: '/tech/serverless-ai', items: ['tech/serverless-ai-stack'] },
   {
     title: '附录与速查',
     link: '/part5',
     items: [
-      'appendix/cheatsheet',
-      'appendix/troubleshooting',
-      'appendix/ops-toolbox',
-      'appendix/glossary',
-      'appendix/ecosystem',
-      'appendix/lab-environment',
-      'appendix/book-map',
-      'appendix/source-map',
-      'appendix/demos-review',
-      'changelog',
+      {
+        page: 'appendix/cheatsheet',
+        title: '速查与排错',
+        children: ['appendix/troubleshooting', 'appendix/ops-toolbox'],
+      },
+      {
+        page: 'appendix/glossary',
+        title: '参考与索引',
+        children: [
+          'appendix/ecosystem',
+          'appendix/lab-environment',
+          'appendix/book-map',
+          'appendix/source-map',
+          'appendix/demos-review',
+          'changelog',
+        ],
+      },
     ],
   },
 ]
@@ -169,26 +258,32 @@ export function linkOf(page: string): string {
   return '/' + (page.endsWith('/index') ? page.slice(0, -'index'.length) : page)
 }
 
-export function buildSidebar() {
-  return STRUCTURE.map((part, pi) => {
-    const n = pi + 1
-    let ci = 0
-    const items = part.items.map((e) => {
-      ci++
-      const num = `${n}.${ci}`
-      if (typeof e === 'string') return { text: `${num} ${titleOf(e)}`, link: linkOf(e) }
-      return {
-        text: `${num} ${titleOf(e.page)}`,
-        link: linkOf(e.page),
-        collapsed: true,
-        items: e.children.map((c, k) => ({ text: `${num}.${k + 1} ${titleOf(c)}`, link: linkOf(c) })),
-      }
-    })
-    return {
-      text: `${n} ${part.title}`,
-      link: part.link,
-      collapsed: true,
-      items,
+function buildEntries(entries: Entry[], prefix: string): any[] {
+  return entries.map((entry, index) => {
+    const num = `${prefix}.${index + 1}`
+    if (typeof entry === 'string') {
+      return { text: `${num} ${titleOf(entry)}`, link: linkOf(entry) }
     }
+    const node: any = { text: `${num} ${entry.title ?? titleOf(entry.page)}`, link: linkOf(entry.page) }
+    if (entry.children?.length) {
+      node.collapsed = true
+      node.items = buildEntries(entry.children, num)
+    }
+    return node
+  })
+}
+
+export function buildSidebar() {
+  return STRUCTURE.map((part, index) => {
+    const n = index + 1
+    const node: any = {
+      text: `${n} ${part.title}`,
+      collapsed: true,
+      items: buildEntries(part.items, `${n}`),
+    }
+    if (part.link) {
+      node.link = part.link
+    }
+    return node
   })
 }
