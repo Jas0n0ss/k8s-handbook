@@ -104,7 +104,8 @@ function pickDirection(a: Dims, b: Dims, room: number): 'a' | 'b' {
   if (fa.fits) {
     // 细高塔（高宽比 > 2.2）且横排也放得下、明显更矮，才转横排
     const tower = a.h > a.w * 2.2
-    if (tower && fb.fits && fb.h < fa.h * 0.75) return 'b'
+    // 横排至少要有 0.85 倍的字号，避免为了「横着」把字缩太小
+    if (tower && fb.scale >= 0.85 && fb.h < fa.h * 0.75) return 'b'
     return 'a'
   }
   // 原方向字太小：换方向只要更清楚就用
@@ -120,30 +121,37 @@ async function render() {
     const { default: mermaid } = await import('mermaid')
     // 手机等窄栏：标签换行更早、间距更紧，让图更窄
     const narrow = (canvas.value?.clientWidth ?? 680) < 480
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      theme: 'base',
-      themeVariables: { ...themeVariables(isDark.value), fontFamily: 'inherit', fontSize: '13px' },
-      flowchart: narrow
-        ? { curve: 'basis', nodeSpacing: 12, rankSpacing: 26, padding: 8, diagramPadding: 4, htmlLabels: true, wrappingWidth: 110 }
-        : { curve: 'basis', nodeSpacing: 26, rankSpacing: 34, padding: 10, diagramPadding: 6, htmlLabels: true, wrappingWidth: 170 },
-      sequence: { mirrorActors: false, actorMargin: narrow ? 8 : 20, messageMargin: 30, boxMargin: 6, noteMargin: 6, wrap: true, width: narrow ? 64 : 96, height: 40 },
-      state: { padding: 10 },
-    })
+    // 竖排可以给宽一点的换行宽度（避免中文被拆成孤立单字），横排要窄一点免得整行过宽
+    const wrapWide = narrow ? 200 : 240
+    const wrapNarrow = narrow ? 150 : 170
+    const initMermaid = (wrap: number) =>
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: 'base',
+        themeVariables: { ...themeVariables(isDark.value), fontFamily: 'inherit', fontSize: '13px' },
+        flowchart: narrow
+          ? { curve: 'basis', nodeSpacing: 12, rankSpacing: 26, padding: 8, diagramPadding: 4, htmlLabels: true, wrappingWidth: wrap }
+          : { curve: 'basis', nodeSpacing: 26, rankSpacing: 34, padding: 10, diagramPadding: 6, htmlLabels: true, wrappingWidth: wrap },
+        sequence: { mirrorActors: false, actorMargin: narrow ? 8 : 20, messageMargin: 30, boxMargin: 6, noteMargin: 6, wrap: true, width: narrow ? 64 : 96, height: 40 },
+        state: { padding: 10 },
+      })
 
     const room = (canvas.value?.clientWidth ?? 680) - 8
     const code = withClassDefs(source.value, isDark.value)
     const id = () => `mermaid-${Math.random().toString(36).slice(2)}-${seq++}`
+    const dir = code.match(/^(\s*flowchart\s+)(LR|TB|RL|BT)/m)
+    const wrapFor = (d: string) => (d === 'LR' || d === 'RL' ? wrapNarrow : wrapWide)
 
+    initMermaid(wrapFor(dir?.[2] ?? 'TB'))
     const result = await mermaid.render(id(), code)
     const baseDims = dims(result.svg)
     let chosen = { svg: result.svg, d: baseDims }
 
     // 横排 / 竖排各排一次，取更合理的方向
-    const dir = code.match(/^(\s*flowchart\s+)(LR|TB|RL|BT)/m)
     if (dir && room > 0 && baseDims.w > 0) {
       const flipped = code.replace(dir[0], dir[1] + flipDir(dir[2]))
+      initMermaid(wrapFor(flipDir(dir[2])))
       const alt = await mermaid.render(id(), flipped)
       const altDims = dims(alt.svg)
       if (pickDirection(baseDims, altDims, room) === 'b') chosen = { svg: alt.svg, d: altDims }

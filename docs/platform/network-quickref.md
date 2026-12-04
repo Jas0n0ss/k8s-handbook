@@ -44,10 +44,9 @@ kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/
 ## 2. Calico
 
 ```mermaid
-%% title: Calico：NetworkPolicy 只放行指定来源
+%% title: Calico：只放行 frontend，其余来源被拒绝
 flowchart LR
   fe("frontend Pod"):::frontend -- 允许 --> be("backend Pod"):::backend --> db[("Database Pod")]:::database
-  rogue("rogue Pod"):::external -. 拒绝 .-x be
 ```
 
 > Calico 可以阻止不符合策略的 Pod 访问后端。
@@ -168,8 +167,7 @@ Weaveworks 公司已于 2024 年关闭，Weave Net 仓库已归档，不再有�
 ```mermaid
 %% title: kube-router：BGP 路由 + IPVS Service
 flowchart LR
-  fe("frontend Pod"):::frontend --> svc("Service<br/>IPVS 代理"):::messagebus --> be("backend Pod"):::backend --> db[("Database Pod")]:::database
-  bgp("BGP 路由<br/>节点间 Pod 网段互通"):::cloud -.-> svc
+  fe("frontend Pod"):::frontend --> svc("Service<br/>IPVS 代理 · BGP 通告"):::messagebus --> be("backend Pod"):::backend --> db[("Database Pod")]:::database
 ```
 
 - 官方文档: https://www.kube-router.io/

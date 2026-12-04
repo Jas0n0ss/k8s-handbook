@@ -31,26 +31,15 @@
 ## 怎么选
 
 ```mermaid
-%% title: 选择部署工具：从第一个「是」开始
+%% title: 选择部署工具：从上往下，第一个「是」就是你的工具
 flowchart TB
-  q0{{"只是学原理？"}}:::security
-  q1{{"批量交付很多集群？"}}:::security
-  q2{{"边缘 / 小主机？"}}:::security
-  q3{{"国内网络、要中文文档？"}}:::security
-  q4{{"团队熟悉 Ansible？"}}:::security
-  q5{{"要开箱加固？"}}:::security
-  q0 -- 是 --> ka("kubeadm"):::backend
-  q0 -- 否 --> q1
-  q1 -- 是 --> ca("Cluster API"):::cloud
-  q1 -- 否 --> q2
-  q2 -- 是 --> k3("k3s"):::frontend
-  q2 -- 否 --> q3
-  q3 -- 是 --> kz("kubeasz"):::backend
-  q3 -- 否 --> q4
-  q4 -- 是 --> ks("Kubespray"):::backend
-  q4 -- 否 --> q5
-  q5 -- 是 --> r2("RKE2"):::security
-  q5 -- 否 --> ta("Talos<br/>不可变 OS"):::external
+  q1("1 只是学原理？<br/>是 → kubeadm"):::security
+  q2("2 批量交付很多集群？<br/>是 → Cluster API"):::security
+  q3("3 边缘 / 小主机？<br/>是 → k3s"):::security
+  q4("4 国内网络、要中文文档？<br/>是 → kubeasz"):::security
+  q5("5 团队熟悉 Ansible？<br/>是 → Kubespray"):::security
+  q6("6 要开箱加固？<br/>是 → RKE2<br/>否 → Talos"):::security
+  q1 --> q2 --> q3 --> q4 --> q5 --> q6
 ```
 
 只有 3 台机器：3 台都做控制面并兼跑业务。kubeasz 按其页面「最少节点」一行配置；k3s、RKE2 的控制面默认就能调度业务 Pod；kubeadm 需要去掉控制面的污点（`kubectl taint nodes --all node-role.kubernetes.io/control-plane-`）。

@@ -32,10 +32,9 @@ prereq: "集群部署、CNI、Ingress、存储、集群面板"
 | 7 业务 | WordPress、微服务商城 | [WordPress](wordpress)、[微服务商城](microservices) | 域名可访问 |
 
 ```mermaid
-%% title: 私有云的分层交付
+%% title: 私有云的分层交付：每装一层跑一次 acceptance.sh
 flowchart TB
   l1("1 主机<br/>6 台节点 + NFS"):::external --> l2("2 控制平面 + CNI<br/>kubeadm + Calico"):::security --> l3("3 网络服务<br/>MetalLB + Traefik"):::messagebus --> l4[("4 存储<br/>local-path + NFS CSI")]:::database --> l5("5 指标<br/>metrics-server"):::backend --> l6("6 平台工具<br/>Headlamp / GitLab"):::frontend --> l7("7 业务<br/>WordPress / 商城"):::cloud
-  acc("acceptance.sh<br/>按层验收"):::security -. 每装一层跑一次 .-> l5
 ```
 
 > 图：私有云的分层交付顺序，下层未就绪时上层不要开始。

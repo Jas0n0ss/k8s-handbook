@@ -30,29 +30,14 @@ prereq: "Pod 与容器"
 | CronJob | 定时任务 | 随机 | 通常无 | 备份、报表 |
 
 ```mermaid
-%% title: 选择工作负载类型
+%% title: 选择工作负载类型：从上往下，第一个「是」就是你的类型
 flowchart TB
-  subgraph g0[" "]
-    direction LR
-    q0{{"每个节点都要一个？"}}:::security -- 是 --> ds("DaemonSet"):::cloud
-  end
-  subgraph g1[" "]
-    direction LR
-    q1{{"按时间定时执行？"}}:::security -- 是 --> cron("CronJob"):::backend
-  end
-  subgraph g2[" "]
-    direction LR
-    q2{{"跑完就结束？"}}:::security -- 是 --> job("Job"):::backend
-  end
-  subgraph g3[" "]
-    direction LR
-    q3{{"需要稳定身份<br/>或独立存储？"}}:::security -- 是 --> sts("StatefulSet"):::database
-  end
-  dep("Deployment"):::frontend
-  g0 -- 否 --> g1
-  g1 -- 否 --> g2
-  g2 -- 否 --> g3
-  g3 -- 否 --> dep
+  q0("1 每个节点都要一个？<br/>是 → DaemonSet"):::security
+  q1("2 按时间定时执行？<br/>是 → CronJob"):::security
+  q2("3 跑完就结束？<br/>是 → Job"):::security
+  q3("4 需要稳定身份<br/>或独立存储？<br/>是 → StatefulSet"):::security
+  q4("5 都不是<br/>→ Deployment"):::security
+  q0 --> q1 --> q2 --> q3 --> q4
 ```
 
 > 图：工作负载选型的最简决策树。
