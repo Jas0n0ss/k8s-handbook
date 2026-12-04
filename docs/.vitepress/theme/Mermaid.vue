@@ -242,17 +242,6 @@ watch(isDark, render)
   margin: 28px auto;
   max-width: 100%;
 }
-/* 宽屏上插图可比正文栏略宽（两侧仍留 ~46px，不进入侧栏和目录区），
-   让 5–6 步的横向流程不用缩字就能排成一条线 */
-@media (min-width: 1440px) {
-  .mermaid-diagram {
-    position: relative;
-    left: 50%;
-    width: min(820px, calc(100vw - 28rem));
-    max-width: none;
-    transform: translateX(-50%);
-  }
-}
 .mermaid-canvas {
   text-align: center;
   overflow-x: auto;

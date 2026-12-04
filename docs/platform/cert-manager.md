@@ -38,7 +38,15 @@ ServiceAccount 走另一条路。v1.24 起不再自动创建长期 token Secret�
 ```mermaid
 %% title: cert-manager 签发证书的流程
 flowchart TB
-  c("Certificate<br/>或 Ingress 注解"):::frontend --> cr("CertificateRequest"):::messagebus --> is("Issuer / ClusterIssuer<br/>自签 · 私有 CA · ACME"):::security --> s[("Secret<br/>tls.crt / tls.key")]:::database --> w("Ingress / Pod<br/>引用或挂载"):::frontend
+  subgraph row1[" "]
+    direction LR
+    c["Certificate<br/>或 Ingress 注解"]:::frontend --> cr["CertificateRequest"]:::messagebus --> is["Issuer / ClusterIssuer<br/>自签 · 私有 CA · ACME"]:::security
+  end
+  subgraph row2[" "]
+    direction LR
+    s[("Secret<br/>tls.crt / tls.key")]:::database --> w["Ingress / Pod<br/>引用或挂载"]:::frontend
+  end
+  row1 --> row2
 ```
 
 > 图：cert-manager 从请求到 Secret 的链路，Issuer 决定用哪种方式签名。
