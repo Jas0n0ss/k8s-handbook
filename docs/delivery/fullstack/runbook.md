@@ -411,6 +411,19 @@ kubectl argo rollouts -n shop get rollout order-service
 web → order → inventory/payment → MySQL/Redis → outbox → Kafka
 ```
 
+该工作流已在 `main` 上实际通过，关键输出：
+
+```text
+-- 首页
+-- 正常下单
+-- 幂等重放
+-- 库存不足（SKU-003 初始库存 20，每单 5 件，第 5 单应失败）
+-- outbox -> Kafka
+outbox 全部已发布：total=6
+kafka 收到订单 <uuid> 的事件
+本地冒烟通过（含 outbox -> Kafka）
+```
+
 它验证的是**代码与数据流**，不是控制面组件：
 
 - 四个服务镜像真实构建、加载进 kind；

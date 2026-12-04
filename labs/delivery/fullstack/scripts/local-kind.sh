@@ -113,22 +113,26 @@ test_stack() {
   echo "-- outbox -> Kafka"
   id=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' /tmp/order-ok.json)
   [ -n "$id" ] || { echo "正常下单没有返回 id"; exit 1; }
-  published=0
+  total=0
+  pending=1
   for _ in $(seq 1 30); do
-    published=$(kubectl -n shop-local exec deploy/mysql -- sh -c \
-      'mysql -h 127.0.0.1 -N -B -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT COUNT(*) FROM outbox_events WHERE published_at IS NOT NULL"' \
+    total=$(kubectl -n shop-local exec deploy/mysql -- sh -c \
+      'mysql -h 127.0.0.1 -N -B -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT COUNT(*) FROM outbox_events"' \
       2>/dev/null | tail -1 || true)
-    [ "${published:-0}" -ge 1 ] && break
+    pending=$(kubectl -n shop-local exec deploy/mysql -- sh -c \
+      'mysql -h 127.0.0.1 -N -B -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT COUNT(*) FROM outbox_events WHERE published_at IS NULL"' \
+      2>/dev/null | tail -1 || true)
+    [ "${total:-0}" -ge 1 ] && [ "${pending:-1}" -eq 0 ] && break
     sleep 2
   done
-  [ "${published:-0}" -ge 1 ] || {
-    echo "outbox 没有已发布事件，当前行："
+  if [ "${total:-0}" -lt 1 ] || [ "${pending:-1}" -ne 0 ]; then
+    echo "outbox 未全部发布（total=${total:-0}, pending=${pending:-1}），当前行："
     kubectl -n shop-local exec deploy/mysql -- sh -c \
-      'mysql -h 127.0.0.1 -t -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT id,attempts,published_at,next_attempt_at,last_error,NOW(6) AS db_now FROM outbox_events ORDER BY created_at DESC LIMIT 5"' \
+      'mysql -h 127.0.0.1 -t -ushop -p"$MYSQL_PASSWORD" shop -e "SELECT id,attempts,published_at,next_attempt_at,last_error,NOW(6) AS db_now FROM outbox_events ORDER BY created_at DESC LIMIT 8"' \
       || true
     exit 1
-  }
-  echo "outbox published rows: $published"
+  fi
+  echo "outbox 全部已发布：total=${total}"
 
   msg=$(timeout 30 kubectl -n shop-local exec deploy/kafka -- \
     /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9094 \
