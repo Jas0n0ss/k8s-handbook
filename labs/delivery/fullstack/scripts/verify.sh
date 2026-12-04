@@ -44,7 +44,9 @@ else
 fi
 
 echo "== Java 测试"
-if command -v mvn >/dev/null; then
+if [[ "${SKIP_JAVA:-false}" == "true" ]]; then
+  echo "[skip] SKIP_JAVA=true（Java 由独立 job 验证）"
+elif command -v mvn >/dev/null; then
   if (cd services/order-service && mvn -B -q test >/dev/null); then ok "mvn test order-service"; else bad "mvn test"; fi
 else
   echo "[skip] 未安装 mvn；可用 Docker：docker run --rm -v \$PWD:/src -w /src maven:3.9-eclipse-temurin-21 mvn -B verify"

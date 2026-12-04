@@ -42,6 +42,8 @@ jobs:
 
       - name: Verify
         working-directory: labs/delivery/fullstack
+        env:
+          SKIP_JAVA: "1"
         run: ./scripts/verify.sh
 
   java:
@@ -50,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
