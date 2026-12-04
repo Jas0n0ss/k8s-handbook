@@ -32,11 +32,11 @@ Kubernetes 的 API 是一棵可发现的树：核心组在 `/api/v1`，其他组
 %% title: API 分组与资源
 flowchart TD
   api("kube-apiserver"):::security
-  api --> c("/api/v1<br/>pods · services · nodes"):::backend
-  api --> a("/apis/apps/v1<br/>deployments · statefulsets"):::backend
-  api --> b("/apis/batch/v1<br/>jobs · cronjobs"):::backend
-  api --> n("networking.k8s.io/v1<br/>ingresses · networkpolicies"):::backend
-  api --> x("shop.example.com/v1<br/>自定义对象（CRD）"):::messagebus
+  api --> c("/api/v1<br/>核心资源"):::backend
+  api --> a("/apis/apps/v1<br/>工作负载"):::backend
+  api --> b("/apis/batch/v1<br/>批处理"):::backend
+  api --> n("networking.k8s.io<br/>网络"):::backend
+  api --> x("CRD<br/>自定义资源"):::messagebus
 ```
 
 版本号代表稳定性：`v1alpha1` 默认关闭、随时可能删除；`v1beta1` 默认开启但字段可能变化；`v1` 向后兼容。升级集群前先查废弃清单——`extensions/v1beta1` Ingress 在 1.22 移除，`batch/v1beta1` CronJob 与 `policy/v1beta1` PDB 在 1.25 移除。

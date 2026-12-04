@@ -13,15 +13,9 @@ k3s 把控制面组件合并为一个不到 100MB 的二进制，512MB 内存的
 ```mermaid
 %% title: k3s 高可用部署流程
 flowchart TB
-  subgraph row1[" "]
-    direction LR
-    s1["1 首台 server<br/>cluster-init: true"]:::security --> e[("embedded etcd<br/>3 成员")]:::database --> s2["2 其余 server<br/>server: VIP"]:::security
-  end
-  subgraph row2[" "]
-    direction LR
-    ag["3 k3s agent<br/>K3S_URL + TOKEN"]:::backend --> v["4 验收<br/>Ready + CoreDNS"]:::cloud
-  end
-  row1 --> row2
+  s1["1 首台 server<br/>cluster-init: true"]:::security --> e[("embedded etcd<br/>3 成员")]:::database --> s2["2 其余 server<br/>server: VIP"]:::security
+  s2 --> ag
+  ag["3 k3s agent<br/>K3S_URL + TOKEN"]:::backend --> v["4 验收<br/>Ready + CoreDNS"]:::cloud
 ```
 
 ## 前置条件
