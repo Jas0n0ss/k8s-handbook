@@ -90,7 +90,7 @@ cd labs/delivery/fullstack
 
 ## 验证边界
 
-仓库里的清单以「可读、可改、可验证」为目标：所有 YAML 通过 `kubectl kustomize` 渲染，Go/Rust 服务通过 `go test` / `cargo test`，Java 服务在容器内用 Maven 编译。没有在真实多节点集群上跑完整链路的部分，文中会标注「未验证」，不写成已验证。
+仓库里的清单以「可读、可改、可验证」为目标：所有 YAML 通过 `kubectl kustomize` 渲染，Go/Rust 服务通过 `go test` / `cargo test`，Java 服务通过 Maven + Testcontainers（真实 MySQL 8.4 + Kafka 3.9）验证 Flyway、`FOR UPDATE SKIP LOCKED` 与 outbox 投递。NetworkPolicy 在 kind + Calico 上实测。没有在真实多节点集群上跑完整链路的部分，文中会标注「未验证」，不写成已验证。
 
 ## 清理
 

@@ -7,8 +7,8 @@ CREATE TABLE IF NOT EXISTS orders (
     status        VARCHAR(16)    NOT NULL,
     payment_tx_id VARCHAR(64)    NULL,
     reason        VARCHAR(255)   NULL,
-    created_at    DATETIME(3)    NOT NULL,
-    updated_at    DATETIME(3)    NOT NULL,
+    created_at    DATETIME(6)    NOT NULL,
+    updated_at    DATETIME(6)    NOT NULL,
     KEY idx_orders_created_at (created_at),
     KEY idx_orders_status (status)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
