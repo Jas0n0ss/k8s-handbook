@@ -137,7 +137,9 @@ func fetchNacosConfig(ctx context.Context, base, namespace, dataID string, apply
 	q := url.Values{}
 	q.Set("dataId", dataID)
 	q.Set("group", "DEFAULT_GROUP")
-	q.Set("tenant", namespace)
+	if namespace != "public" {
+		q.Set("tenant", namespace)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		strings.TrimRight(base, "/")+"/nacos/v1/cs/configs?"+q.Encode(), nil)
 	if err != nil {
