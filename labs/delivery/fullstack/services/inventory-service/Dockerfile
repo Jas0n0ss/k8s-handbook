@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM rust:1.97 AS build
+FROM rust:1.97-bookworm AS build
 RUN apt-get update \
     && apt-get install -y --no-install-recommends cmake perl clang \
     && rm -rf /var/lib/apt/lists/*

@@ -2,6 +2,7 @@ package main
 
 import (
 	"embed"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httputil"
@@ -43,7 +44,12 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ready"))
 	})
-	mux.Handle("GET /", http.FileServer(http.FS(static)))
+	sub, err := fs.Sub(static, "static")
+	if err != nil {
+		log.Error("embed sub failed", "err", err)
+		os.Exit(1)
+	}
+	mux.Handle("/", http.FileServer(http.FS(sub)))
 
 	srv := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),

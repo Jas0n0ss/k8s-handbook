@@ -230,6 +230,15 @@ spec:
       labels: {app: payment-service}
     spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: wait-deps
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - until nc -z redis 6379; do sleep 2; done; until nc -z nacos 8848; do sleep 2; done
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
       containers:
         - name: payment
           image: shop-local/payment-service:dev
@@ -275,6 +284,15 @@ spec:
       labels: {app: inventory-service}
     spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: wait-deps
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - until nc -z redis 6379; do sleep 2; done; until nc -z nacos 8848; do sleep 2; done
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
       containers:
         - name: inventory
           image: shop-local/inventory-service:dev
@@ -320,6 +338,15 @@ spec:
       labels: {app: order-service}
     spec:
       securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: wait-deps
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - until nc -z mysql 3306; do sleep 2; done; until nc -z kafka 9092; do sleep 2; done; until nc -z nacos 8848; do sleep 2; done
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
       containers:
         - name: order
           image: shop-local/order-service:dev
@@ -439,9 +466,10 @@ spec:
                 - sh
                 - -c
                 - /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
-            initialDelaySeconds: 15
+            initialDelaySeconds: 20
             periodSeconds: 5
-            failureThreshold: 24
+            failureThreshold: 36
+            timeoutSeconds: 10
           resources:
             requests: {cpu: 200m, memory: 512Mi}
             limits: {cpu: "1", memory: 1Gi}
