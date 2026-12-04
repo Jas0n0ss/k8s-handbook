@@ -140,7 +140,7 @@ Collector 0.16x 起统一了组件命名：`otlp` 导出器改名 `otlp_grpc`，
 
 一个日均千万请求的系统，每个请求 20 个 span，全量存储每天就是两亿个 span。必须采样。
 
-| | 头部采样 | 尾部采样 |
+| 对比项 | 头部采样 | 尾部采样 |
 | --- | --- | --- |
 | 在哪决定 | 根 span 创建时，在 SDK 里 | trace 结束后，在 Collector 里 |
 | 依据 | 只能按比例或规则（看不到结果） | 能看到整条 trace：是否出错、耗时多少 |
@@ -154,7 +154,7 @@ Collector 0.16x 起统一了组件命名：`otlp` 导出器改名 `otlp_grpc`，
 
 ### Jaeger 与 Tempo
 
-| | Jaeger v2 | Grafana Tempo |
+| 对比项 | Jaeger v2 | Grafana Tempo |
 | --- | --- | --- |
 | 架构 | 基于 OTel Collector 重写，原生 OTLP | 原生 OTLP，与 Grafana 深度集成 |
 | 存储 | 内存、Badger、Elasticsearch/OpenSearch、Cassandra | 对象存储（S3/GCS/本地），成本低 |

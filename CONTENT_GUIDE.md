@@ -93,13 +93,17 @@ pod/speaker-xxxxx condition met
 - 不写版权声明、公众号二维码、广告；少用装饰性 emoji。
 - 示例 IP、域名统一按 [实验环境约定](docs/appendix/lab-environment.md)；密码一律用 `ChangeMe-*` 占位，不提交私钥。
 
+## 表格
+
+所有表格遵守 [TABLE_GUIDE.md](TABLE_GUIDE.md)：自适应列宽、单元格自动换行、≤6 列。提交前跑 `npm run lint:tables`。
+
 ## 内容宽度（硬约束）
 
 正文栏宽度约 **688px**，任何元素都不得让页面出现横向滚动。
 
 | 内容 | 规则 |
 | --- | --- |
-| 表格 | `table-layout: fixed`、宽度 100%；单元格允许换行；列数尽量 ≤5，列太多就拆成两张表或把细节移到 `::: details` |
+| 表格 | `table-layout: auto`、宽度 100%；按内容自适应列宽、单元格允许换行；列数尽量 ≤6，列太多就拆成两张表或把细节移到 `::: details` |
 | 表格里的路径/代码 | 允许在单元格内换行，不允许用 `nowrap` 把表撑宽 |
 | 代码块 | 在自身容器内横向滚动，不撑宽页面 |
 | 图片 / iframe | `max-width: 100%` |

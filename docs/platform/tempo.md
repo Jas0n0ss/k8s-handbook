@@ -19,7 +19,7 @@ prereq: "链路追踪原理、OpenTelemetry Operator、kube-prometheus-stack，�
 
 ## 为什么需要它
 
-| | Jaeger（Elasticsearch 后端） | Tempo |
+| 对比项 | Jaeger（Elasticsearch 后端） | Tempo |
 | --- | --- | --- |
 | 存储 | ES 集群，按字段建倒排索引 | 对象存储（S3、GCS、本地磁盘），只存压缩块 |
 | 每 TB 成本 | 高（索引膨胀、要 SSD、要副本） | 低（对象存储价格） |
