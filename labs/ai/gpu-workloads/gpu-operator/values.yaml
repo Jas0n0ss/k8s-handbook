@@ -1,0 +1,22 @@
+# NVIDIA GPU Operator v26.7.3 Helm values（设备插件路线）。
+# 驱动已预装在节点上时把 driver.enabled 改为 false；toolkit 同理。
+driver:
+  enabled: true
+toolkit:
+  enabled: true
+cdi:
+  enabled: true
+devicePlugin:
+  enabled: true
+  config:
+    # 引用下面 time-slicing-config.yaml 创建的 ConfigMap
+    name: time-slicing-config
+    default: any
+mig:
+  # single：整机所有 GPU 切成同一种 MIG 规格，资源名仍是 nvidia.com/gpu
+  # mixed：资源名变成 nvidia.com/mig-1g.10gb 这类，适合混合规格
+  strategy: single
+dcgmExporter:
+  enabled: true
+  serviceMonitor:
+    enabled: false   # 已装 kube-prometheus-stack 时改为 true

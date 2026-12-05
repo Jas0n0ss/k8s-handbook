@@ -1,0 +1,44 @@
+# CEL 选择器 + firstAvailable 优先级列表（KEP-4816，1.36 起 GA）。
+# 先要「型号为 BLEEDING-EDGE-GPU」的卡（不存在），再要 ≥1Ti 显存的卡（不存在），
+# 最后退回到任意一块 gpu.example.com。
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: prefer-big-gpu
+  namespace: dra-lab
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          firstAvailable:
+            - name: bleeding-edge
+              deviceClassName: gpu.example.com
+              selectors:
+                - cel:
+                    expression: "device.attributes['gpu.example.com'].model == 'BLEEDING-EDGE-GPU'"
+            - name: huge-memory
+              deviceClassName: gpu.example.com
+              selectors:
+                - cel:
+                    expression: "device.capacity['gpu.example.com'].memory.compareTo(quantity('1Ti')) >= 0"
+            - name: any-gpu
+              deviceClassName: gpu.example.com
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: priority-demo
+  namespace: dra-lab
+spec:
+  containers:
+    - name: ctr
+      image: ubuntu:24.04
+      command: ["bash", "-c"]
+      args: ["env | grep GPU_DEVICE; trap 'exit 0' TERM; sleep 9999 & wait"]
+      resources:
+        claims:
+          - name: gpu
+  resourceClaims:
+    - name: gpu
+      resourceClaimTemplateName: prefer-big-gpu

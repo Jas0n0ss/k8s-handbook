@@ -1,0 +1,19 @@
+# 时间片共享：每块物理 GPU 对外宣告为 4 个 nvidia.com/gpu。
+# 注意：时间片没有显存隔离和故障隔离，只适合开发、Notebook、低负载推理。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: time-slicing-config
+  namespace: gpu-operator
+data:
+  any: |-
+    version: v1
+    flags:
+      migStrategy: none
+    sharing:
+      timeSlicing:
+        renameByDefault: false
+        failRequestsGreaterThanOne: true
+        resources:
+          - name: nvidia.com/gpu
+            replicas: 4

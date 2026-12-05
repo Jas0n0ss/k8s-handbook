@@ -222,7 +222,7 @@ export const STRUCTURE: Part[] = [
       {
         page: 'tech/serverless-ai',
         title: 'Serverless 与 AI',
-        children: ['tech/serverless-ai-stack'],
+        children: ['tech/serverless-ai-stack', 'tech/ai-gpu'],
       },
       {
         page: 'tech/azure',

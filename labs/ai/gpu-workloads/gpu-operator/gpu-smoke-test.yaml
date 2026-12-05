@@ -1,0 +1,18 @@
+# 最小 GPU 冒烟测试：跑一次 CUDA vectorAdd 后退出。
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cuda-vectoradd
+  namespace: default
+spec:
+  restartPolicy: OnFailure
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  containers:
+    - name: cuda-vectoradd
+      image: nvcr.io/nvidia/k8s/cuda-sample:vectoradd-cuda12.5.0-ubuntu22.04
+      resources:
+        limits:
+          nvidia.com/gpu: 1

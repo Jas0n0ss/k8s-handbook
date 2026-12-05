@@ -1,0 +1,21 @@
+# 关键点：backendRefs 指向 InferencePool，而不是 Service。
+# 网关把每个请求先交给 EPP，由 EPP 按队列长度、KV cache、前缀缓存挑选具体 Pod。
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: qwen
+  namespace: ai-infer
+spec:
+  parentRefs:
+    - name: inference-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: qwen
+      timeouts:
+        request: 300s

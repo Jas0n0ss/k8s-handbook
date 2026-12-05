@@ -1,0 +1,50 @@
+# NVIDIA DRA 驱动（kubernetes-sigs/dra-driver-nvidia-gpu v0.5.x）：
+# 一个 Pod 内两个容器共享同一块真实 GPU。需要 GPU 节点，且关闭设备插件的 GPU 分配。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nv-dra-lab
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: one-gpu
+  namespace: nv-dra-lab
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: gpu.nvidia.com
+            selectors:
+              # 只要显存 ≥ 40Gi 的卡
+              - cel:
+                  expression: "device.capacity['gpu.nvidia.com'].memory.compareTo(quantity('40Gi')) >= 0"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: two-containers-one-gpu
+  namespace: nv-dra-lab
+spec:
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  resourceClaims:
+    - name: gpu
+      resourceClaimTemplateName: one-gpu
+  containers:
+    - name: ctr0
+      image: ubuntu:24.04
+      command: ["bash", "-c", "nvidia-smi -L; trap 'exit 0' TERM; sleep 9999 & wait"]
+      resources:
+        claims:
+          - name: gpu
+    - name: ctr1
+      image: ubuntu:24.04
+      command: ["bash", "-c", "nvidia-smi -L; trap 'exit 0' TERM; sleep 9999 & wait"]
+      resources:
+        claims:
+          - name: gpu
