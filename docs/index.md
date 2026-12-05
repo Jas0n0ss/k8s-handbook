@@ -26,7 +26,7 @@ features:
     link: /part2
     linkText: 进入第二阶段
   - title: L3 · 交付与实战
-    details: Helm、Kustomize、Jenkins、GitLab、DevOps、GitOps，加上 WordPress、微服务、生产级全链路与私有云实战。
+    details: Helm、Kustomize、Jenkins、GitLab、DevOps、GitOps，加上 WordPress、微服务、生产级全链路、私有云与 20 个 Homelab 自托管应用。
     link: /part4
     linkText: 进入第三阶段
   - title: L4 · 技术栈进阶

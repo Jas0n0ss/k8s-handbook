@@ -1,0 +1,45 @@
+image:
+  tag: 3.5.1
+env:
+  TZ: Asia/Shanghai
+  PAPERLESS_SECRET_KEY: ChangeMe-paperless-secret-key
+  PAPERLESS_DBHOST: paperless-pg
+  PAPERLESS_DBNAME: paperless
+  PAPERLESS_DBUSER: paperless
+  PAPERLESS_DBPASS: ChangeMe-paperless-db
+  PAPERLESS_REDIS: redis://paperless-redis:6379
+  PAPERLESS_OCR_LANGUAGE: chi_sim+eng
+  PAPERLESS_OCR_LANGUAGES: chi-sim
+  PAPERLESS_TIME_ZONE: Asia/Shanghai
+  USERMAP_UID: "1000"
+  USERMAP_GID: "1000"
+persistence:
+  data:
+    enabled: true
+    accessMode: ReadWriteOnce
+    size: 2Gi
+  media:
+    enabled: true
+    accessMode: ReadWriteOnce
+    size: 50Gi
+  consume:
+    enabled: true
+    accessMode: ReadWriteOnce
+    size: 10Gi
+  export:
+    enabled: true
+    accessMode: ReadWriteOnce
+    size: 2Gi
+ingress:
+  main:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - host: paperless.home.arpa
+        paths:
+          - path: /
+            pathType: Prefix
+
+# 使用外部 Redis，关闭 chart 自带的 Bitnami Redis
+redis:
+  enabled: false

@@ -1,0 +1,20 @@
+env:
+  TZ: Asia/Shanghai
+  ND_MUSICFOLDER: /music
+  ND_ENABLESHARING: "true"
+persistence:
+  config:
+    enabled: true
+    size: 2Gi
+  music:
+    enabled: true
+    existingClaim: media-library
+ingress:
+  main:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - host: music.home.arpa
+        paths:
+          - path: /
+            pathType: Prefix

@@ -1,0 +1,8 @@
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: kubevious.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix

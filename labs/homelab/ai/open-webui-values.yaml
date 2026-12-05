@@ -1,0 +1,24 @@
+# Open WebUI 只做界面，模型端交给独立的 Ollama 服务
+ollama:
+  enabled: false
+pipelines:
+  enabled: false
+websocket:
+  manager: ""
+  redis:
+    enabled: false
+ollamaUrls:
+  - http://ollama.ai.svc.cluster.local:11434
+persistence:
+  enabled: true
+  size: 5Gi
+ingress:
+  enabled: true
+  class: traefik
+  host: chat.home.arpa
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 2Gi

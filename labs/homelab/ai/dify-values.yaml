@@ -1,0 +1,12 @@
+# Dify：把 Web、API、Worker、沙箱、插件守护进程和中间件一次装齐
+global:
+  appSecretKey: "ChangeMe-dify-app-secret"
+  internalApiKey: "ChangeMe-dify-internal-key"
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: dify.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix

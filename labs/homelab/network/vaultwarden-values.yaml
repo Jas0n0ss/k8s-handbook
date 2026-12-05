@@ -1,0 +1,18 @@
+domain: https://vault.home.arpa
+# 首次部署先允许注册，创建账号后改成 false 再 helm upgrade
+signupsAllowed: true
+adminToken:
+  value: "ChangeMe-vaultwarden-admin"
+storage:
+  data:
+    name: vaultwarden-data
+    size: 10Gi
+    path: /data
+ingress:
+  enabled: true
+  class: traefik
+  hostname: vault.home.arpa
+  tls: true
+  tlsSecret: vaultwarden-tls
+  additionalAnnotations:
+    cert-manager.io/cluster-issuer: lab-ca

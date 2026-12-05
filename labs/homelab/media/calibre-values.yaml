@@ -1,0 +1,26 @@
+fullnameOverride: calibre
+servicePort: 80
+containers:
+  cwa:
+    image:
+      tag: v4.0.8
+    env:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Asia/Shanghai
+    volumeClaims:
+      config:
+        mountPath: /config
+        storage: 2Gi
+      calibre-library:
+        mountPath: /calibre-library
+        storage: 50Gi
+      cwa-book-ingest:
+        mountPath: /cwa-book-ingest
+        storage: 20Gi
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    memory: 2Gi

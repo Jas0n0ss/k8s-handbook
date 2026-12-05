@@ -175,6 +175,18 @@ export const STRUCTURE: Part[] = [
         children: ['delivery/lunatv'],
       },
       {
+        page: 'homelab/index',
+        title: 'Homelab 自托管',
+        children: [
+          'homelab/ai',
+          'homelab/media',
+          'homelab/observability',
+          'homelab/network',
+          'homelab/toolbox',
+          'homelab/gitops',
+        ],
+      },
+      {
         page: 'delivery/microservices',
         title: '微服务',
         children: ['delivery/alibaba-microservices'],

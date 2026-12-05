@@ -1,0 +1,18 @@
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: rss.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix
+freshrss:
+  baseUrl: http://rss.home.arpa
+  timezone: Asia/Shanghai
+  cronjob:
+    type: internal
+    minutes: "*/30"
+persistence:
+  enabled: true
+  data:
+    size: 5Gi
