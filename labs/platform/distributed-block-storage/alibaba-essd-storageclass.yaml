@@ -1,0 +1,12 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: aliyun-essd
+provisioner: diskplugin.csi.alibabacloud.com
+parameters:
+  type: cloud_essd
+  fsType: ext4
+  diskTags: "env=lab"
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Delete

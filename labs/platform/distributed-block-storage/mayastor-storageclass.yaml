@@ -1,0 +1,14 @@
+# OpenEBS Mayastor 的三副本 StorageClass。
+# 前置：集群至少 3 个节点，节点已配置 2Mi hugepages 与 nvme-tcp 内核模块。
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: mayastor-3
+provisioner: io.openebs.csi-mayastor
+parameters:
+  repl: "3"          # 副本数；实验环境可改 1，但就不具备节点故障容忍
+  protocol: nvmf     # NVMe-oF；老环境可改 iscsi
+  thin: "true"
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Delete

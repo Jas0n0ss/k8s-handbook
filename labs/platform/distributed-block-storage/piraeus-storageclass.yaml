@@ -1,0 +1,14 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: piraeus-3
+provisioner: linstor.csi.linbit.com
+parameters:
+  linstor.csi.linbit.com/storagePool: pool1
+  linstor.csi.linbit.com/placementCount: "3"
+  linstor.csi.linbit.com/autoPlace: "3"
+  linstor.csi.linbit.com/resourceGroup: piraeus-3
+  linstor.csi.linbit.com/encryption: "false"
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Delete
