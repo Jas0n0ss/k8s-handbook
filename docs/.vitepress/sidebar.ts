@@ -197,7 +197,7 @@ export const STRUCTURE: Part[] = [
       {
         page: 'tech/networking',
         title: '网络与 Service Mesh',
-        children: ['tech/service-mesh'],
+        children: ['tech/service-mesh', 'tech/istio'],
       },
       {
         page: 'tech/storage',

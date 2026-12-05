@@ -34,7 +34,7 @@ flowchart TB
 
 ## 网络
 
-→ 选型与上手：[网络与 Service Mesh](networking)、[CNI 网络](../platform/cni)、[负载均衡与 Ingress](../platform/loadbalancer)
+→ 选型与上手：[网络与 Service Mesh](networking)、[Istio 专项](istio)、[CNI 网络](../platform/cni)、[负载均衡与 Ingress](../platform/loadbalancer)
 
 - **CNI**：Calico、Cilium（eBPF，兼做 NetworkPolicy/LB）、Flannel、Antrea、Multus（多网卡）。
 - **Ingress / Gateway**：ingress-nginx、Traefik、Envoy Gateway、Kong、HAProxy；新项目优先 **Gateway API**。

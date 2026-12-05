@@ -1,0 +1,26 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: httpbin
+  namespace: istio-lab
+spec:
+  hosts:
+    - httpbin
+    - httpbin.example.com
+  gateways:
+    - lab-gateway
+    - mesh
+  http:
+    - match:
+        - uri:
+            prefix: /delay/
+      timeout: 1s
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+        retryOn: 5xx,reset,connect-failure
+      route:
+        - destination:
+            host: httpbin
+            port:
+              number: 80
