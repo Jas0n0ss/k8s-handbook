@@ -54,7 +54,7 @@ Kubernetes plugin 负责三件事：把 Pod Template 渲染成 Pod、等待 agen
 
 `deploy/` 里没有 ConfigMap——Jenkins 的配置全在 `jenkins_home` 里，这也是为什么 PVC 是唯一的数据落点。`04-deploy-jenkins.yaml` 里的 initContainer 值得单独说：NFS 卷的属主通常是 root，而官方镜像是 UID 1000，直接挂载会因权限不足启动失败。仓库用 `alpine` + `chown -R 1000:1000 /var/jenkins_home/` 解决，代价是 initContainer 需要 `privileged: true`；如果 NFS 服务端配了 `no_root_squash`，也可以改用 `securityContext.fsGroup: 1000` 省掉特权。
 
-RBAC 有一处**过时写法**：`apiGroups: ["extensions", "apps"]`。`extensions/v1beta1` 的 Deployment 早在 Kubernetes 1.16 就被移除，v1.31 上这个组名毫无意义，应只保留 `apps`。更进一步，controller 只需要在 `jenkins` 命名空间里创建 Pod，把 `ClusterRole` 换成命名空间级 `Role` 更符合最小权限。
+RBAC 有一处**过时写法**：`apiGroups: ["extensions", "apps"]`。`extensions/v1beta1` 的 Deployment 早在 Kubernetes 1.16 就被移除，v1.37 上这个组名毫无意义，应只保留 `apps`。更进一步，controller 只需要在 `jenkins` 命名空间里创建 Pod，把 `ClusterRole` 换成命名空间级 `Role` 更符合最小权限。
 
 ### 初始密码与插件
 
@@ -352,7 +352,7 @@ PVC 会随命名空间删除，Jenkins 的任务和构建历史一起清除。Co
 
 - controller 有状态、agent 无状态：`jenkins_home` 上 PVC，构建环境由 Pod 模板定义。
 - agent 是**主动**连 controller 的 50000 端口，所以 Jenkins URL 必须写 Service 的集群内地址。
-- `deploy/` 里 `extensions` 那个 apiGroup 是 1.16 之前的历史遗留，v1.31 上应删掉；RBAC 建议从 `ClusterRole` 收到 `Role`。
+- `deploy/` 里 `extensions` 那个 apiGroup 是 1.16 之前的历史遗留，v1.37 上应删掉；RBAC 建议从 `ClusterRole` 收到 `Role`。
 
 ## 延伸阅读
 

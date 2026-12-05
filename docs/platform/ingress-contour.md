@@ -42,7 +42,7 @@ spec:
             port: {number: 80}
 ```
 
-原书的 `ingress-v1-demo.yaml` 还留着 `kubernetes.io/ingress.class` 注解，同时没有写 `ingressClassName`。v1.31 上这样创建通常不会报错，但控制器可能根本不接管；迁移时把注解删掉，补上 `ingressClassName`。
+原书的 `ingress-v1-demo.yaml` 还留着 `kubernetes.io/ingress.class` 注解，同时没有写 `ingressClassName`。v1.37 上这样创建通常不会报错，但控制器可能根本不接管；迁移时把注解删掉，补上 `ingressClassName`。
 
 ## Contour 架构
 
@@ -58,7 +58,7 @@ flowchart TB
   e --> s("Service demoapp"):::backend
 ```
 
-仓库里的 `contour.yaml` 是 v1.6.1 的整包清单，CRD 仍是 `apiextensions.k8s.io/v1beta1`，在 v1.31 上 apply 会失败。它适合阅读架构，不要直接用于新集群；安装时用官方 quickstart 或对应版本的 release manifest。
+仓库里的 `contour.yaml` 是 v1.6.1 的整包清单，CRD 仍是 `apiextensions.k8s.io/v1beta1`，在 v1.37 上 apply 会失败。它适合阅读架构，不要直接用于新集群；安装时用官方 quickstart 或对应版本的 release manifest。
 
 ## HTTPProxy 资源模型
 
@@ -82,19 +82,19 @@ HTTPProxy 是 Contour 自己的 CRD，比 Ingress 多出流量治理能力。一
 
 **重试、超时与健康检查**：`retryPolicy.count` 是最大重试次数，`perTryTimeout` 限制单次尝试；`timeoutPolicy.response` 限制整个响应时间，`idle` 限制空闲连接。`healthCheckPolicy` 是 Envoy 主动探测，和 Kubernetes 的 readinessProbe 相互独立，两者都通过流量才会转发。
 
-**TLS 与 passthrough**：常规模式由 Envoy 用 Secret 终止 TLS，后面走明文 HTTP；passthrough 模式只按 SNI 转发 TCP，Envoy 看不到 HTTP 内容，因此权重、头路由、重试全部失效。后端必须自己处理 TLS，适合 Kubernetes Dashboard、Redis 这类端到端加密服务。
+**TLS 与 passthrough**：常规模式由 Envoy 用 Secret 终止 TLS，后面走明文 HTTP；passthrough 模式只按 SNI 转发 TCP，Envoy 看不到 HTTP 内容，因此权重、头路由、重试全部失效。后端必须自己处理 TLS，适合 Vault、Harbor、Redis TLS 这类自带证书、要求端到端加密的服务。下例把 `vault.home.arpa` 原样转发给开启了 TLS 的 Vault（8200 端口）。
 
 ```yaml [httpproxy-tls-passthrough.yaml]
 apiVersion: projectcontour.io/v1
 kind: HTTPProxy
-metadata: {name: dashboard, namespace: kubernetes-dashboard}
+metadata: {name: vault, namespace: vault}
 spec:
   virtualhost:
-    fqdn: dashboard.home.arpa
+    fqdn: vault.home.arpa
     tls: {passthrough: true}
   tcpproxy:
     services:
-    - {name: kubernetes-dashboard, port: 443}
+    - {name: vault, port: 8200}
 ```
 
 ## 与 ingress-nginx 的对比

@@ -64,7 +64,7 @@ Pod 亲和回答“我能不能和某类 Pod 待在同一拓扑域”，反亲�
 | `PreferNoSchedule` | 尽量不调度，资源紧张时仍可能落上去 | 不驱逐 |
 | `NoExecute` | 不容忍则不调度 | 不容忍则驱逐，可用 `tolerationSeconds` 延迟 |
 
-添加用 `kubectl taint node worker-1 dedicated=gpu:NoSchedule`，删除时在末尾加 `-`。容忍的 `operator` 默认是 `Equal`，要求 key 和 value 都匹配；`Exists` 只要求 key 存在。Kubernetes 自带 `not-ready`、`unreachable`、`memory-pressure`、`disk-pressure` 等污点，控制平面节点在 v1.31 的污点是 `node-role.kubernetes.io/control-plane:NoSchedule`。
+添加用 `kubectl taint node worker-1 dedicated=gpu:NoSchedule`，删除时在末尾加 `-`。容忍的 `operator` 默认是 `Equal`，要求 key 和 value 都匹配；`Exists` 只要求 key 存在。Kubernetes 自带 `not-ready`、`unreachable`、`memory-pressure`、`disk-pressure` 等污点，控制平面节点在 v1.37 的污点是 `node-role.kubernetes.io/control-plane:NoSchedule`。
 
 ### 拓扑分布约束
 

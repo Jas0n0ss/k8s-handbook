@@ -22,8 +22,6 @@ prereq: "RBAC、Pod Security、镜像基础"
 
 先启用 Pod Security Admission 与最小权限 RBAC，再考虑 Kyverno/Gatekeeper；策略要进 Git、要测试、要有豁免流程。密钥不要进 Git，用 ESO/Vault 或 Sealed Secrets。供应链安全至少做到「扫描 + 签名 + 准入校验」三件事。
 
-## 本域文章
-
 ## 本篇章节
 
 - [策略、密钥与供应链安全](policy-secrets)

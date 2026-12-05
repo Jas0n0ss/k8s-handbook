@@ -72,7 +72,7 @@ prereq: "无"
 
 - **顺序**：原书先讲对象再讲平台；本站把「资源模型」提到 Pod 之前，因为 requests/limits 是理解 QoS、调度与驱逐的前提。
 - **粒度**：原书一章往往等于本站的一节，长章节拆成「概念 + 实验」两页，单页控制在 240 行以内。
-- **时效**：原书基于 v1.19–v1.21，本站按 v1.31 校正了 in-tree 存储插件、`apiextensions/v1beta1`、`batch/v1beta1` 等已失效写法。
+- **时效**：原书基于 v1.19–v1.21，本站按 v1.37 校正了 in-tree 存储插件、`apiextensions/v1beta1`、`batch/v1beta1` 等已失效写法。
 
 ## 阅读顺序建议
 
@@ -98,7 +98,7 @@ prereq: "无"
 | `chapter16/elastic/`、`cluster-log/` | Elasticsearch、Kibana、Fluent Bit values 与 tgz | [集群日志系统：EFK](../platform/efk) |
 
 ::: tip 版本差异
-原书代码基于 Kubernetes 1.19–1.21。v1.31 上 `apiextensions.k8s.io/v1beta1`、in-tree `rbd`/`cephfs`、`batch/v1beta1` 等已不可用，相关清单在各页都标注了替代写法，不要把原仓库的 YAML 直接套到新集群。
+原书代码基于 Kubernetes 1.19–1.21。v1.37 上 `apiextensions.k8s.io/v1beta1`、in-tree `rbd`/`cephfs`、`batch/v1beta1` 等已不可用，相关清单在各页都标注了替代写法，不要把原仓库的 YAML 直接套到新集群。
 :::
 
 ## 维护约定

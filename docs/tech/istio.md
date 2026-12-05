@@ -133,7 +133,7 @@ kubectl -n istio-system get pod
 
 - 固定 `istioctl` 版本与集群的 Istio 版本一致，升级前跑 `istioctl x precheck`。
 - 用 `IstioOperator` 或 Helm values 固化网关、资源、`meshConfig`，不要依赖命令行 `--set`。
-- 多集群/多租户用 revision：`istioctl install --set revision=1-24-0`，再给命名空间打 `istio.io/rev=1-24-0`。
+- 多集群/多租户用 revision：`istioctl install --set revision=1-30-0`，再给命名空间打 `istio.io/rev=1-30-0`。
 
 ### 命名空间与注入
 
@@ -565,8 +565,8 @@ kubectl -n istio-lab exec curl-client -- curl -s -o /dev/null -w '%{http_code} %
 kubectl apply -f telemetry.yaml
 kubectl -n istio-lab logs deploy/echo-v1 -c istio-proxy --tail=10
 
-# 可选：安装与 Istio 版本一致的 addon（release-1.24 换成你的 minor）
-kubectl apply -f https://raw.githubusercontent.com/istio/istio/release-1.24/samples/addons
+# 可选：安装与 Istio 版本一致的 addon（release-1.30 换成你的 minor）
+kubectl apply -f https://raw.githubusercontent.com/istio/istio/release-1.30/samples/addons
 istioctl dashboard kiali
 ```
 

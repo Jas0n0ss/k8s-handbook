@@ -62,7 +62,7 @@ OpenELB 来自 KubeSphere 生态，能力与 MetalLB 高度重叠：`Eip` 资源
 Kubernetes 社区的 ingress-nginx 于 2025 年 11 月宣布退役，2026 年 3 月起不再发布任何版本和安全补丁。下文保留它的原理说明，因为大量存量集群仍在使用；本章实验改用 [Traefik](./traefik)，迁移方法见 [ingress-nginx 迁移指南](./ingress-nginx-migration)。
 :::
 
-ingress-nginx 由一个监听 80/443 的控制器 Deployment（通常以 `LoadBalancer` Service 暴露，正好接 MetalLB）和一组 admission webhook 组成。它默认只处理 `ingressClassName: nginx` 的对象；仓库 canary 清单里的 `kubernetes.io/ingress.class` 注解从 v1.18 起废弃，v1.31 上应改用 `ingressClassName`，照抄旧清单可能「创建成功却没有路由」。
+ingress-nginx 由一个监听 80/443 的控制器 Deployment（通常以 `LoadBalancer` Service 暴露，正好接 MetalLB）和一组 admission webhook 组成。它默认只处理 `ingressClassName: nginx` 的对象；仓库 canary 清单里的 `kubernetes.io/ingress.class` 注解从 v1.18 起废弃，v1.37 上应改用 `ingressClassName`，照抄旧清单可能「创建成功却没有路由」。
 
 Ingress v1 的后端结构也变了：`serviceName`/`servicePort` 被 `service.name`/`service.port.number` 取代，`pathType` 成为必填。`Prefix` 按路径段匹配，`Exact` 要求完全相等。TLS 通过 `spec.tls` 引用 `kubernetes.io/tls` 类型的 Secret，其中必须有 `tls.crt` 与 `tls.key`；实验里的 `demoapp-tls` 需提前创建，或交给 cert-manager 生成。
 

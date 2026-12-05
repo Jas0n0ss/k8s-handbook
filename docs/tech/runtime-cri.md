@@ -109,7 +109,7 @@ spec:
 | colima / OrbStack | macOS 上的容器与 Linux 虚拟机运行时，可配合 kind/k3d |
 
 ```bash
-kind create cluster --name demo --image kindest/node:v1.31.0
+kind create cluster --name demo --image kindest/node:v1.37.0
 kubectl cluster-info --context kind-demo
 kind delete cluster --name demo
 ```

@@ -19,7 +19,7 @@ prereq: "PV/PVC 与 StorageClass"
 
 Kubernetes 的存储抽象只有三层：StorageClass 描述「怎么造卷」，PVC 描述「我要什么样的卷」，PV 是真正造出来的存储。静态供给要管理员手工建 PV，规模一大就不可维护；动态供给让 CSI 驱动在 PVC 出现时按参数自动创建 PV，这才是生产用法。
 
-早期 in-tree 插件（如 `kubernetes.io/aws-ebs`）已全部迁出，v1.31 上新增能力只走 CSI。CSI 只定义 gRPC 接口，不定义实现，所以同样标 `ReadWriteMany`，NFS 能多节点同时写，LVM 本地卷只能单节点。
+早期 in-tree 插件（如 `kubernetes.io/aws-ebs`）已全部迁出，v1.37 上新增能力只走 CSI。CSI 只定义 gRPC 接口，不定义实现，所以同样标 `ReadWriteMany`，NFS 能多节点同时写，LVM 本地卷只能单节点。
 
 | 方案 | 访问模式 | 数据位置 | 快照 | 适用场景 |
 | --- | --- | --- | --- | --- |

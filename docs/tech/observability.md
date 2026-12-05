@@ -21,8 +21,6 @@ prereq: "Prometheus、日志采集、Service"
 
 指标用 Prometheus 生态，日志在 Loki 与 EFK 之间按查询习惯和成本选择，链路优先 OpenTelemetry 标准。三者要用同一组 `service.name`、`namespace`、`pod`、`trace_id` 标签关联；否则告警只能告诉你「有问题」，不能告诉你「哪里有问题」。
 
-## 本域文章
-
 ## 本篇章节
 
 - [链路追踪与 SLO：OpenTelemetry、Tempo 与 Jaeger](tracing)

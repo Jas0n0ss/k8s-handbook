@@ -148,7 +148,7 @@ flowchart TD
 | 注册/配置 | Nacos | 2.5.5 | 服务注册、动态配置 |
 | 数据 | MySQL 8.4 / Redis 7.4 / Kafka 4.0 / RabbitMQ 4.x | — | 事务、缓存、事件、队列 |
 | 存储 | Longhorn | 1.13.x | 分布式块存储 |
-| 观测 | OTel Collector / Prometheus / Loki / Tempo / Grafana | 0.140 / 94.x / 3.7 / 3.1 / 12.x | 指标、日志、链路、告警 |
+| 观测 | OTel Collector / Prometheus / Loki / Tempo / Grafana | 0.166 / 94.x / 3.7 / 3.1 / 12.x | 指标、日志、链路、告警 |
 
 版本会变，清单里尽量只依赖稳定 API；升级前先看对应项目的 release notes，尤其是 Tekton 与 Istio 的 CRD 版本。
 
