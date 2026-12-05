@@ -168,6 +168,8 @@ YAML
 }
 
 check_ssh_key() {
+  # dry-run 不读公钥，CI 与无 SSH 环境也能验证参数流程。
+  [ "${DRY_RUN:-0}" = "1" ] && return 0
   [ -n "${SSH_PUBLIC_KEY:-}" ] || die "请设置 SSH_PUBLIC_KEY（默认读取 ~/.ssh/id_ed25519.pub）"
   [ -s "$SSH_PUBLIC_KEY" ] || die "SSH 公钥不存在：$SSH_PUBLIC_KEY"
 }
