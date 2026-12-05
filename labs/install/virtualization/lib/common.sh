@@ -7,6 +7,8 @@ warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[error]\033[0m %s\n' "$*" >&2; exit 1; }
 
 require_cmd() {
+  # dry-run 只打印命令，CI 和没装工具的机器也能检查参数流程。
+  [ "${DRY_RUN:-0}" = "1" ] && return 0
   command -v "$1" >/dev/null 2>&1 || die "缺少命令：$1"
 }
 
@@ -44,8 +46,9 @@ ip_at() {
 }
 
 guest_user() {
-  # cloud-init 创建的登录用户；可用 LAB_USER 覆盖。
+  # cloud-init 创建的登录用户；可用 LAB_USER（或旧变量名 GUEST_USER）覆盖。
   if [ -n "${LAB_USER:-}" ]; then echo "$LAB_USER"; return; fi
+  if [ -n "${GUEST_USER:-}" ]; then echo "$GUEST_USER"; return; fi
   case "$GUEST" in
     ubuntu) echo ubuntu ;;
     openeuler) echo openeuler ;;
@@ -98,7 +101,7 @@ cloud_image() {
       # openEuler 官方 virtual_machine_img 面向手工登录，不保证带 cloud-init：
       # 先用 virt-customize 装好 cloud-init / growpart / guest agent，再作为模板使用。
       [ "${OPENEULER_CUSTOMIZE:-1}" = "1" ] || return 0
-      command -v virt-customize >/dev/null 2>&1 || die "openEuler 需要 virt-customize 预装 cloud-init（Debian/PVE: apt install libguestfs-tools；RHEL 系: dnf install guestfs-tools）。镜像已带 cloud-init 时设 OPENEULER_CUSTOMIZE=0 跳过。"
+      [ "${DRY_RUN:-0}" = "1" ] || command -v virt-customize >/dev/null 2>&1 || die "openEuler 需要 virt-customize 预装 cloud-init（Debian/PVE: apt install libguestfs-tools；RHEL 系: dnf install guestfs-tools）。镜像已带 cloud-init 时设 OPENEULER_CUSTOMIZE=0 跳过。"
       CLOUD_IMAGE="$dir/$name-cloudinit-${agent}.qcow2"
       customize_image "$base" "$CLOUD_IMAGE" \
         --run-command "dnf -y install cloud-init cloud-utils-growpart ${agent}" \
@@ -110,7 +113,7 @@ cloud_image() {
     ubuntu)
       # Ubuntu 云镜像自带 open-vm-tools，但没有 qemu-guest-agent；PVE 上有 virt-customize 就补装。
       [ "$agent" = "qemu-guest-agent" ] || return 0
-      if command -v virt-customize >/dev/null 2>&1; then
+      if [ "${DRY_RUN:-0}" = "1" ] || command -v virt-customize >/dev/null 2>&1; then
         CLOUD_IMAGE="$dir/$name-qga.qcow2"
         customize_image "$base" "$CLOUD_IMAGE" --install qemu-guest-agent
       else
@@ -164,7 +167,7 @@ YAML
 instance-id: ${host}
 local-hostname: ${host}
 YAML
-  if command -v cloud-localds >/dev/null 2>&1; then
+  if command -v cloud-localds >/dev/null 2>&1 || [ "${DRY_RUN:-0}" = "1" ]; then
     run cloud-localds "$dir/seed.iso" "$dir/user-data" "$dir/meta-data"
   elif command -v genisoimage >/dev/null 2>&1; then
     run genisoimage -quiet -output "$dir/seed.iso" -volid cidata -joliet -rock "$dir/user-data" "$dir/meta-data"
@@ -178,6 +181,8 @@ YAML
 }
 
 check_ssh_key() {
+  # dry-run 不读公钥，CI 与无 SSH 环境也能验证参数流程。
+  [ "${DRY_RUN:-0}" = "1" ] && return 0
   [ -n "${SSH_PUBLIC_KEY:-}" ] || die "请设置 SSH_PUBLIC_KEY（默认读取 ~/.ssh/id_ed25519.pub）"
   [ -s "$SSH_PUBLIC_KEY" ] || die "SSH 公钥不存在：$SSH_PUBLIC_KEY"
 }

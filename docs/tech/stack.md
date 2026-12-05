@@ -79,7 +79,7 @@ flowchart TB
 - **平台产品**：Golden Path、Backstage、DORA 指标、团队拓扑。
 - **端到端实战**：[从提交到生产](../devops/golden-path)，把 CI、GitOps、Rollouts、SLO 串成一条链路。
 
-DevOps 不是某个工具链的名字，而是把 Plan → Code → Build → Test → Release → Deploy → Operate → Observe → Feedback 连成闭环。本域文章会把这条链路上的每个环节与本项目已有章节串起来。
+DevOps 把 Plan → Code → Build → Test → Release → Deploy → Operate → Observe → Feedback 连成闭环，它并非某个工具链的名字。本域文章会把这条链路上的每个环节与本项目已有章节串起来。
 
 ## 可观测性
 
@@ -91,14 +91,15 @@ DevOps 不是某个工具链的名字，而是把 Plan → Code → Build → Te
 - **可视化 / 告警**：Grafana、Alertmanager、Pyrra（SLO）。
 - **运行时观测**：Pixie、eBPF 工具（Cilium Hubble）。
 
-可观测性不是「装三个后端」，而是把指标、日志、链路用同一组标签和 traceID 关联起来；先定义 SLO，再决定采样与保留。
+可观测性把指标、日志、链路用同一组标签和 traceID 关联起来，装三个后端只是起点；先定义 SLO，再决定采样与保留。
 
 ## 安全与策略
 
-→ 选型与上手：[安全与策略](security)、[认证与安全](../core/security)、[cert-manager](../platform/cert-manager)
+→ 选型与上手：[安全与策略](security)、[原生准入策略](admission-policy)、[运行时安全](runtime-security)、[认证与安全](../core/security)
 
 - **认证授权**：RBAC、OIDC、SPIFFE/SPIRE。
 - **策略即代码**：Kyverno、OPA Gatekeeper、Pod Security Admission、Kubescape。
+- **原生准入**：ValidatingAdmissionPolicy、MutatingAdmissionPolicy（CEL，无 webhook）。
 - **密钥管理**：External Secrets Operator、Vault、Sealed Secrets、SOPS。
 - **证书**：cert-manager。
 - **镜像 / 供应链**：Trivy、Grype、Cosign/Sigstore、SLSA。
@@ -122,13 +123,14 @@ DevOps 不是某个工具链的名字，而是把 Plan → Code → Build → Te
 
 → 选型与上手：[伸缩与平台工程](scaling-platform)、[Karmada](../platform/karmada)、[Kubernetes 系统扩展](../platform/extension)
 
+- **Operator 开发**：kubebuilder、controller-runtime、envtest、CRD 版本升级。
 - **基础设施编排**：Crossplane、Cluster API、Terraform/OpenTofu、Pulumi。
 - **开发者门户**：Backstage、KubeVela、Radius。
 - **多集群 / 边缘**：Karmada、Fleet、Liqo、KubeEdge、OpenYurt。
 - **虚拟集群 / 多租户**：vCluster、Capsule、HNC。
 - **成本**：OpenCost、Kubecost。
 
-平台工程的目标不是「把所有工具装一遍」，而是给开发者一条可重复的 Golden Path：申请环境、部署、观测、回滚都能自助完成。
+平台工程的目标是给开发者一条可重复的 Golden Path：申请环境、部署、观测、回滚都能自助完成。
 
 ## Serverless 与 AI
 

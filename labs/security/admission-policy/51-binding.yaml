@@ -1,0 +1,12 @@
+# 只审计：Warn 会把 message 作为 warning 返回给客户端，Audit 写入审计事件。
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: audit-require-owner-binding
+spec:
+  policyName: audit-require-owner
+  validationActions: ["Warn", "Audit"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: policy-lab

@@ -47,7 +47,7 @@ wait_guest_ip() {
 provision() {
   require_cmd qm
   require_cmd pvesm
-  [ "$(id -u)" -eq 0 ] || die "PVE 脚本需要在 PVE 宿主机 root 下执行"
+  [ "$DRY_RUN" = "1" ] || [ "$(id -u)" -eq 0 ] || die "PVE 脚本需要在 PVE 宿主机 root 下执行"
 
   prepare_image
   local i vmid name ip
@@ -123,7 +123,7 @@ provision() {
   cat <<EOF
 
 下一步：
-  Rocky / Ubuntu / openEuler: ssh $(guest_user)@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh（SSH_USER=$(guest_user)）
+  Rocky / Ubuntu / openEuler: ssh $(guest_user)@<IP>；需要 K8s 时运行 bootstrap/node-k3s.sh（SSH_USER=$(guest_user)）
   Talos: 用 talosctl 对每台节点 apply-config，再 bootstrap
   DHCP 环境请在路由器/PVE 里按 MAC 做地址保留，否则 Talos 的 IP 只能从租约查。
 

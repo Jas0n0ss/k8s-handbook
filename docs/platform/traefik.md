@@ -667,44 +667,44 @@ echo "           curl -u $DASHBOARD_USER -I http://$DOMAIN/dashboard/"
 # ===================================================================
 
 # -------------------------------
-# 🌐 Ports
+# Ports
 # -------------------------------
 ports:
   # HTTP entryPoint (redirects to HTTPS)
   web:
     port: 80
     # nodePort not needed for LoadBalancer — omitted
-    expose: 
+    expose:
       default: true
 
   # HTTPS entryPoint
   websecure:
     port: 443
     # nodePort not needed — omitted
-    expose: 
+    expose:
       default: true
 
-  # 🔑 MUST ADD: Traefik internal API port (required by Helm templates)
+  # MUST ADD: Traefik internal API port (required by Helm templates)
   # - Used by Dashboard, API, and cert-manager HTTP-01 challenge
   # - expose: false → only listens inside Pod, NOT exposed via Service
   traefik:
     port: 8000
     protocol: TCP
-    expose: 
-      default: false  # ✅ Critical: no external port, secure!
+    expose:
+      default: false  # Critical: no external port, secure!
 
 # -------------------------------
-# 🖥️ API & Dashboard
+# API & Dashboard
 # -------------------------------
 api:
   dashboard: true
   insecure: false  # enforce HTTPS
 
 # -------------------------------
-# 🚪 Providers (Gateway API + Ingress for cert-manager)
+# Providers (Gateway API + Ingress for cert-manager)
 # -------------------------------
 providers:
-  # ✅ Enabled for cert-manager HTTP-01 challenge
+  # Enabled for cert-manager HTTP-01 challenge
   kubernetesIngress:
     enabled: true
 
@@ -719,7 +719,7 @@ gateway:
   enabled: false
 
 # -------------------------------
-# 🌐 Service: LoadBalancer
+# Service: LoadBalancer
 # -------------------------------
 # chart v41+ 写法：service.spec.type
 service:
@@ -733,7 +733,7 @@ service:
   #   networking.gke.io/load-balancer-type: "Internal"
 
 # -------------------------------
-# 🔐 Security: Dashboard Auth
+# Security: Dashboard Auth
 # -------------------------------
 extraObjects:
   # 1. BasicAuth Secret
@@ -786,7 +786,7 @@ ingressRoute:
       secretName: traefik-dashboard-tls
 
 # -------------------------------
-# 📊 Observability
+# Observability
 # -------------------------------
 # chart v41+ 写法：log / accessLog
 log:
@@ -800,7 +800,7 @@ metrics:
     entryPoint: metrics  # optional: expose on port 9000/metrics
 
 # -------------------------------
-# 🧱 Resources (optional tuning)
+# Resources (optional tuning)
 # -------------------------------
 resources:
   requests:
@@ -816,11 +816,11 @@ resources:
 ::: details values.yaml
 
 ````yaml [values.yaml]
-# ✅ values-lb-notls.yaml — Helm values for Traefik v3 with LoadBalancer (No TLS)
-# ✅ Namespace: traefik-system
+# values-lb-notls.yaml — Helm values for Traefik v3 with LoadBalancer (No TLS)
+# Namespace: traefik-system
 
 # -------------------------------
-# 🌐 Ports
+# Ports
 # -------------------------------
 ports:
   web:
@@ -834,7 +834,7 @@ api:
 ingressRoute:
   dashboard:
     enabled: true
-    # ✅ 使用 Host 匹配规则
+    # 使用 Host 匹配规则
     matchRule: 'Host(`traefik.home.arpa`)'
     entryPoints:
       - web # 改为使用 HTTP 入口点
@@ -842,10 +842,10 @@ ingressRoute:
     middlewares:
       - name: dashboard-auth
 
-# ✅ 添加 BasicAuth 中间件保护 Dashboard
-# ⚠️ extraObjects: 添加命名空间
+# 添加 BasicAuth 中间件保护 Dashboard
+# extraObjects: 添加命名空间
 extraObjects:
-  # 🔐 Secret for BasicAuth
+  # Secret for BasicAuth
   - apiVersion: v1
     kind: Secret
     metadata:
@@ -855,8 +855,8 @@ extraObjects:
     stringData:
       username: admin
       password: "ChangeMe-dashboard"  # 部署前修改
-  
-  # 🔐 Middleware CR
+
+  # Middleware CR
   - apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
@@ -866,7 +866,7 @@ extraObjects:
       basicAuth:
         secret: dashboard-auth-secret
 
-# 🚫 禁用旧版 Ingress 和 Gateway
+# 禁用旧版 Ingress 和 Gateway
 ingressClass:
   enabled: false
 
@@ -877,14 +877,14 @@ providers:
     enabled: false # 禁用 Gateway API
   kubernetesCRD:
     enabled: true # 确保启用
-    # 🔑 关键：允许跨命名空间读取 CRD (IngressRoute, Middleware 等)
+    # 关键：允许跨命名空间读取 CRD (IngressRoute, Middleware 等)
     allowCrossNamespace: true
 
 gateway:
   enabled: false # 禁用 Gateway
 
 # -------------------------------
-# 🌐 Service: LoadBalancer
+# Service: LoadBalancer
 # -------------------------------
 # chart v41+ 把 service.type 移到了 service.spec.type
 service:

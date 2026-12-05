@@ -81,6 +81,7 @@ provision() {
     fi
 
     run govc vm.power -on "$name"
+    [ "$DRY_RUN" = "1" ] && continue
     sleep 5
     govc device.info -vm "$name" 2>/dev/null | grep -E 'MAC Address|Summary' || true
     if [ "$GUEST" != "talos" ]; then
@@ -93,7 +94,7 @@ provision() {
   cat <<EOF2
 
 下一步：
-  Rocky / Ubuntu / openEuler: ssh $(guest_user)@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh（SSH_USER=$(guest_user)）
+  Rocky / Ubuntu / openEuler: ssh $(guest_user)@<IP>；需要 K8s 时运行 bootstrap/node-k3s.sh（SSH_USER=$(guest_user)）
   Talos: 用 talosctl apply-config；ESXi 需在 VM 选项里确认串口/EFI 与 ISO 一致
   ESXi 的 DHCP 租约在 "网络 → 端口组 → 虚拟机" 或路由器里查 MAC。
 EOF2

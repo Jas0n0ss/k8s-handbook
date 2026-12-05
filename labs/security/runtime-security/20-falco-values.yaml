@@ -1,0 +1,62 @@
+# Falco Helm values（chart 9.2.2，appVersion 0.45.2）
+# 安装：
+#   helm repo add falcosecurity https://falcosecurity.github.io/charts
+#   helm repo update
+#   helm upgrade --install falco falcosecurity/falco -n falco --create-namespace \
+#     --version 9.2.2 -f 20-falco-values.yaml
+driver:
+  enabled: true
+  # 驱动三选一：kmod（内核模块）、ebpf（旧版 eBPF 探针）、modern_ebpf（CO-RE）
+  # modern_ebpf 需要内核 5.8+ 与 BTF，不需要安装内核头文件。
+  kind: modern_ebpf
+  modernEbpf:
+    # 用 capabilities 替代 privileged：BPF、SYS_RESOURCE、PERFMON、SYS_PTRACE
+    leastPrivileged: true
+    cpusForEachBuffer: 2
+    bufSizePreset: 4
+
+falco:
+  # 结构化输出，便于 jq / Loki / SIEM 消费
+  json_output: true
+  json_include_output_property: true
+  log_level: info
+  # 只输出 notice 及更严重的告警，过滤 info/debug 噪声
+  priority: notice
+  # 保留默认规则，再追加本实验的自定义规则目录
+  rules_files:
+    - /etc/falco/falco_rules.yaml
+    - /etc/falco/falco_rules.local.yaml
+    - /etc/falco/rules.d
+    - /etc/falco/custom-rules
+  syscall_event_drops:
+    threshold: 0.1
+    actions:
+      - log
+      - alert
+    rate: 0.03333
+    max_burst: 1
+
+# 把 21-falco-custom-rules.yaml 生成的 ConfigMap 挂进容器
+mounts:
+  volumes:
+    - name: custom-rules
+      configMap:
+        name: falco-custom-rules
+  volumeMounts:
+    - name: custom-rules
+      mountPath: /etc/falco/custom-rules
+      readOnly: true
+
+# 用内置指标观察事件丢弃与规则命中，而不是靠感觉调参
+metrics:
+  enabled: true
+  interval: 1h
+  kernelEventCountersEnabled: true
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

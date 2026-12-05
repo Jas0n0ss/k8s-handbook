@@ -1,0 +1,11 @@
+# MAP 没有 validationActions；绑定只负责圈定作用范围。
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: default-team-and-seccomp-binding
+spec:
+  policyName: default-team-and-seccomp
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: policy-lab

@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "labs/delivery/fullstack/**"
+      - "labs/install/virtualization/**"
       - ".github/workflows/lab.yml"
   pull_request:
     paths:
       - "labs/delivery/fullstack/**"
+      - "labs/install/virtualization/**"
       - ".github/workflows/lab.yml"
   workflow_dispatch:
 
@@ -45,6 +47,31 @@ jobs:
         env:
           SKIP_JAVA: "true"
         run: ./scripts/verify.sh
+
+  vm-scripts:
+    name: 实验 VM 脚本
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Bash 语法
+        working-directory: labs/install/virtualization
+        run: bash -n deploy.sh lib/*.sh providers/*.sh bootstrap/*.sh
+
+      - name: shellcheck
+        working-directory: labs/install/virtualization
+        run: shellcheck -x -S warning deploy.sh lib/*.sh providers/*.sh bootstrap/*.sh
+
+      - name: dry-run（Rocky / Ubuntu / openEuler / Talos）
+        working-directory: labs/install/virtualization
+        run: |
+          set -x
+          PVE_IMAGE_DIR=/tmp/lab-images ./deploy.sh --platform pve --guest rocky --count 1 --dry-run
+          PVE_IMAGE_DIR=/tmp/lab-images ./deploy.sh --platform pve --guest ubuntu --count 1 --dry-run
+          PVE_IMAGE_DIR=/tmp/lab-images ./deploy.sh --platform pve --guest openeuler --count 1 --dry-run
+          PVE_IMAGE_DIR=/tmp/lab-images TALOS_VERSION=v1.14.0 ./deploy.sh --platform pve --guest talos --count 1 --dry-run
+          ESXI_IMAGE_DIR=/tmp/lab-images ESXI_URL=https://example.invalid ESXI_USER=root ESXI_PASSWORD=ChangeMe ./deploy.sh --platform esxi --guest ubuntu --count 1 --dry-run
+          WORKSTATION_DIR=/tmp/lab-workstation ./deploy.sh --platform workstation --guest openeuler --count 1 --dry-run
 
   java:
     name: Java order-service

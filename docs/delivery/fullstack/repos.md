@@ -7,7 +7,7 @@ prereq: "Kubernetes 基础、Git、Helm"
 
 # 代码仓库与 Webhook：把提交变成事件
 
-> 流水线的起点不是 Tekton，而是「一次提交应该触发什么」。仓库怎么拆、分支怎么保护、Webhook 带什么信息、镜像 tag 怎么和提交对应，这四个决定会一直影响到回滚和审计。本章先把 Gitea 和 Harbor 准备好，让下一次 `git push` 能自动创建 PipelineRun。
+> 流水线的起点是「一次提交应该触发什么」，Tekton 只是执行者。仓库怎么拆、分支怎么保护、Webhook 带什么信息、镜像 tag 怎么和提交对应，这四个决定会一直影响到回滚和审计。本章先把 Gitea 和 Harbor 准备好，让下一次 `git push` 能自动创建 PipelineRun。
 
 先看触发链路：
 

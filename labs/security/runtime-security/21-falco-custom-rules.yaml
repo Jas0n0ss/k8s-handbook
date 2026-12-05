@@ -1,0 +1,54 @@
+# 自定义 Falco 规则，由 20-falco-values.yaml 挂到 /etc/falco/custom-rules。
+# 应用顺序：先 kubectl create namespace falco，再 apply 本文件，最后 helm install。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: falco-custom-rules
+  namespace: falco
+data:
+  runtime-lab-rules.yaml: |-
+    - rule: Shell Spawned in Container
+      desc: 容器内启动 shell，常见于 WebShell、kubectl exec 横向移动
+      condition: >
+        spawned_process and container
+        and proc.name in (bash, sh, dash, ash, zsh)
+        and not proc.pname in (bash, sh, dash, ash, zsh)
+      output: >
+        容器内启动 shell (ns=%k8s.ns.name pod=%k8s.pod.name proc=%proc.name
+        cmd=%proc.cmdline user=%user.name)
+      priority: WARNING
+      tags: [runtime, shell, mitre_execution]
+
+    - rule: Executable Run From Tmp
+      desc: 从 /tmp 执行文件，挖矿木马与恶意脚本常落在这里
+      condition: >
+        spawned_process and container
+        and proc.exepath startswith /tmp/
+      output: >
+        从 /tmp 执行 (ns=%k8s.ns.name pod=%k8s.pod.name exe=%proc.exepath
+        cmd=%proc.cmdline)
+      priority: WARNING
+      tags: [runtime, file, mitre_persistence]
+
+    - rule: Outbound Mining Pool Connection
+      desc: 连接矿池常用端口或域名
+      condition: >
+        evt.type=connect and evt.dir=<
+        and (fd.sport in (3333, 4444, 5555, 7777, 14444)
+             or fd.sip.name in (pool.minexmr.com, pool.supportxmr.com, xmr.pool.minergate.com))
+      output: >
+        疑似矿池连接 (ns=%k8s.ns.name pod=%k8s.pod.name cmd=%proc.cmdline
+        connection=%fd.name sport=%fd.sport)
+      priority: CRITICAL
+      tags: [network, mitre_command_and_control]
+
+    - rule: Read Shadow File in Container
+      desc: 容器内读取 /etc/shadow
+      condition: >
+        open_read and container and fd.name = /etc/shadow
+        and not proc.name in (sshd, systemd)
+      output: >
+        读取 /etc/shadow (ns=%k8s.ns.name pod=%k8s.pod.name
+        proc=%proc.name user=%user.name)
+      priority: CRITICAL
+      tags: [filesystem, mitre_credential_access]

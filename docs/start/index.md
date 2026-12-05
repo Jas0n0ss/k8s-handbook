@@ -82,7 +82,7 @@ prereq: "Linux 基础、网络基础"
 - 第 2 周：CNI 深入、MetalLB、Traefik 或 Gateway API、灰度发布
 - 第 3 周：OpenEBS / NFS CSI、Loki 或 ELK、cert-manager、Velero、Karmada
 
-验收标准不是「Pod Running」，而是：
+验收不止「Pod Running」，还要：
 
 - [ ] 能用一个 Dashboard / 查询证明系统健康
 - [ ] 能人为制造一次故障，并在 10 分钟内定位

@@ -218,7 +218,7 @@ c3d4e5f6a7b8   kube-controller-manager  Running
 d4e5f6a7b8c9   kube-scheduler           Running
 ```
 
-这四个组件不是 Deployment，而是 kubelet 直接读取 `/etc/kubernetes/manifests/` 运行的**静态 Pod**。修改这里的文件，kubelet 会自动重建对应组件。
+这四个组件由 kubelet 直接读取 `/etc/kubernetes/manifests/` 作为**静态 Pod** 运行，并不是 Deployment。修改这里的文件，kubelet 会自动重建对应组件。
 
 ## 步骤 2 · 配置 kubectl
 

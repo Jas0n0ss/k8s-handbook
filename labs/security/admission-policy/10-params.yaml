@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: policy-params
+  namespace: policy-lab
+data:
+  # 逗号分隔，斜杠属于前缀的一部分，匹配时用 startsWith
+  allowedRegistries: "ghcr.io/,registry.k8s.io/,harbor.home.arpa/"

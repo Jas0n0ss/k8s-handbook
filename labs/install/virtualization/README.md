@@ -7,7 +7,7 @@
 - **openEuler 24.03 LTS SP4**：官方 `virtual_machine_img` qcow2，先用 `virt-customize` 装 cloud-init / growpart / guest agent，再注入 SSH 公钥，登录用户 `openeuler`。
 - **Talos Linux**：raw 金属镜像，维护模式启动；用 `talosctl` 下发配置并 bootstrap。
 
-Rocky / Ubuntu / openEuler 都可以继续用 `bootstrap/rocky-k3s.sh` 装 k3s，或按 kubeadm 章节装集群。
+Rocky / Ubuntu / openEuler 都可以继续用 `bootstrap/node-k3s.sh` 装 k3s，或按 kubeadm 章节装集群。
 
 ## 支持矩阵
 
@@ -94,10 +94,10 @@ ESXI_URL=https://192.168.2.5 ESXI_USER=root ESXI_PASSWORD=... \
 
 ```bash
 ssh ubuntu@<IP>            # Rocky 用 rocky@，openEuler 用 openeuler@
-LAB_IPS="192.168.2.11 192.168.2.12 192.168.2.13" SSH_USER=ubuntu ./bootstrap/rocky-k3s.sh
+LAB_IPS="192.168.2.11 192.168.2.12 192.168.2.13" SSH_USER=ubuntu ./bootstrap/node-k3s.sh
 ```
 
-`rocky-k3s.sh` 检测到 openEuler 时会自动设 `INSTALL_K3S_SKIP_SELINUX_RPM=true`，因为 k3s-selinux 没有 openEuler 的 RPM。
+`node-k3s.sh` 检测到 openEuler 时会自动设 `INSTALL_K3S_SKIP_SELINUX_RPM=true`，因为 k3s-selinux 没有 openEuler 的 RPM。
 
 Talos：
 

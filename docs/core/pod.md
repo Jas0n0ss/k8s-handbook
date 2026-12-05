@@ -110,7 +110,7 @@ stateDiagram-v2
   class Unknown external
 ```
 
-> 图：Pod 阶段与容器重启的关系。`CrashLoopBackOff` 不是 Pod 阶段，而是容器 Waiting 的一种原因。
+> 图：Pod 阶段与容器重启的关系。`CrashLoopBackOff` 不属于 Pod 阶段，它是容器 Waiting 的一种原因。
 
 ## 多容器模式
 

@@ -17,9 +17,9 @@ prereq: "PVE / ESXi / VMware Workstation 任一环境"
 
 | 平台 | 命令 | Rocky / Ubuntu / openEuler | Talos | 说明 |
 | --- | --- | --- | --- | --- |
-| Proxmox VE | `--platform pve` | ✅ PVE cloud-init 盘 | ✅ raw 磁盘 | 在 PVE 宿主机 root 下运行 |
-| VMware ESXi | `--platform esxi` | ✅ seed ISO | ✅ raw→vmdk | 需要 `govc`、`qemu-img` |
-| VMware Workstation | `--platform workstation` | ✅ seed ISO | ✅ raw→vmdk | 需要 `vmrun`、`qemu-img` |
+| Proxmox VE | `--platform pve` | 支持 PVE cloud-init 盘 | 支持 raw 磁盘 | 在 PVE 宿主机 root 下运行 |
+| VMware ESXi | `--platform esxi` | 支持 seed ISO | 支持 raw→vmdk | 需要 `govc`、`qemu-img` |
+| VMware Workstation | `--platform workstation` | 支持 seed ISO | 支持 raw→vmdk | 需要 `vmrun`、`qemu-img` |
 
 | Guest | `--guest` | 默认版本 | 镜像 | 登录用户 |
 | --- | --- | --- | --- | --- |
@@ -187,10 +187,10 @@ IP 规划建议：
 ## Rocky / Ubuntu / openEuler 之后：装 k3s
 
 ```bash
-LAB_IPS="192.168.2.11 192.168.2.12 192.168.2.13" ./bootstrap/rocky-k3s.sh
+LAB_IPS="192.168.2.11 192.168.2.12 192.168.2.13" ./bootstrap/node-k3s.sh
 # Ubuntu / openEuler 换登录用户
-LAB_IPS="..." SSH_USER=ubuntu ./bootstrap/rocky-k3s.sh
-LAB_IPS="..." SSH_USER=openeuler ./bootstrap/rocky-k3s.sh
+LAB_IPS="..." SSH_USER=ubuntu ./bootstrap/node-k3s.sh
+LAB_IPS="..." SSH_USER=openeuler ./bootstrap/node-k3s.sh
 ```
 
 脚本用 SSH 在首台装 `k3s server --cluster-init`，其余节点用 token 加入，最后把 kubeconfig 拉到 `~/.kube/k3s-lab.yaml`。k3s-selinux 没有 openEuler 的 RPM，脚本检测到 `/etc/openEuler-release` 会自动加 `INSTALL_K3S_SKIP_SELINUX_RPM=true`。要 kubeadm，按 [kubeadm 章节](kubeadm) 在这些节点上准备即可。
@@ -239,7 +239,8 @@ VIP=192.168.2.100 \
 | `providers/pve.sh` | PVE `qm` + cloud-init |
 | `providers/esxi.sh` | ESXi `govc` + vmdk + seed ISO |
 | `providers/workstation.sh` | Workstation `.vmx` + `vmrun` |
-| `bootstrap/rocky-k3s.sh` | Rocky / Ubuntu / openEuler 上装 k3s 集群 |
+| `bootstrap/node-k3s.sh` | Rocky / Ubuntu / openEuler 上装 k3s 集群 |
+| `bootstrap/rocky-k3s.sh` | 兼容入口，等价于 `SSH_USER=rocky ./node-k3s.sh` |
 | `bootstrap/talos.sh` | Talos apply-config + bootstrap |
 | `config/lab.env.example` | 平台、规格、IP 示例 |
 | `config/.gitignore` | 忽略 `lab.env`、备份和粘贴的公钥 |

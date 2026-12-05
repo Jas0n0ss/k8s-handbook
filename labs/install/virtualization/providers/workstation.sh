@@ -81,7 +81,8 @@ VMX
 }
 
 provision() {
-  find_vmrun || die "找不到 vmrun；请设置 VMRUN 指向 VMware Workstation/Fusion 的 vmrun"
+  find_vmrun || [ "$DRY_RUN" = "1" ] || die "找不到 vmrun；请设置 VMRUN 指向 VMware Workstation/Fusion 的 vmrun"
+  VMRUN="${VMRUN:-vmrun}"
   require_cmd qemu-img
   [ "$IP_MODE" = "dhcp" ] || warn "Workstation 默认使用 DHCP；静态地址请在路由器做 DHCP 保留。"
 
@@ -117,7 +118,7 @@ provision() {
   cat <<EOF2
 
 下一步：
-  Rocky / Ubuntu / openEuler: ssh $(guest_user)@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh（SSH_USER=$(guest_user)）
+  Rocky / Ubuntu / openEuler: ssh $(guest_user)@<IP>；需要 K8s 时运行 bootstrap/node-k3s.sh（SSH_USER=$(guest_user)）
   Talos: 用 talosctl apply-config；Workstation 里用 VM → Power → 打开控制台查看维护模式 IP
   Workstation 的 DHCP 租约在虚拟网络编辑器 / 路由器里查 MAC。
 EOF2

@@ -64,7 +64,7 @@ flowchart TB
 
 ### 路线二：微服务商城（多组件、依赖顺序）
 
-11 个服务、5 种语言的 Online Boutique，接上 OpenTelemetry Collector 和 Jaeger。重点不是「装起来」，而是理解：
+11 个服务、5 种语言的 Online Boutique，接上 OpenTelemetry Collector 和 Jaeger。重点在理解：
 
 - 服务之间靠 Service 名和环境变量互相发现，跨 namespace 怎么写地址；
 - 用 Kustomize 引用上游清单再叠加本地补丁；
@@ -138,7 +138,7 @@ flowchart TB
 
 ## 小结
 
-- 交付不是「apply 一下」，而是构建、打包、部署、暴露、观测、回滚的闭环。
+- 交付是构建、打包、部署、暴露、观测、回滚的闭环，「apply 一下」只占其中一步。
 - Helm 解决复用与版本化，CI/CD 解决一致性，案例解决「组合能力」。
 - 四个案例不必全做，但至少完整做完一个，并亲手制造一次失败再恢复。
 
