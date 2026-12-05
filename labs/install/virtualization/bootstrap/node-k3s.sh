@@ -24,6 +24,10 @@ command -v ssh >/dev/null || die "缺少 ssh"
 
 VERSION_ENV=""
 if [ -n "$K3S_VERSION" ]; then VERSION_ENV="INSTALL_K3S_VERSION='${K3S_VERSION}'"; fi
+# k3s-selinux 只发布了 RHEL/CentOS 系 RPM；openEuler 上跳过，避免安装脚本找不到对应仓库。
+if ssh_to "$FIRST" "test -f /etc/openEuler-release"; then
+  VERSION_ENV="${VERSION_ENV} INSTALL_K3S_SKIP_SELINUX_RPM=true"
+fi
 
 log "首节点 $FIRST 安装 k3s server（用户 ${SSH_USER}）"
 ssh_to "$FIRST" "curl -sfL https://get.k3s.io | ${VERSION_ENV} INSTALL_K3S_EXEC='${K3S_EXEC_SERVER}' sh -"

@@ -56,11 +56,11 @@ jobs:
 
       - name: Bash 语法
         working-directory: labs/install/virtualization
-        run: bash -n deploy.sh lib/common.sh providers/*.sh bootstrap/*.sh
+        run: bash -n deploy.sh lib/*.sh providers/*.sh bootstrap/*.sh
 
       - name: shellcheck
         working-directory: labs/install/virtualization
-        run: shellcheck -S warning deploy.sh lib/common.sh providers/*.sh bootstrap/*.sh
+        run: shellcheck -x -S warning deploy.sh lib/*.sh providers/*.sh bootstrap/*.sh
 
       - name: dry-run（Rocky / Ubuntu / openEuler / Talos）
         working-directory: labs/install/virtualization
