@@ -1,0 +1,46 @@
+enableRbac: true
+env:
+  - name: HOMEPAGE_ALLOWED_HOSTS
+    value: home.home.arpa
+config:
+  bookmarks:
+    - 常用:
+        - GitHub:
+            - abbr: GH
+              href: https://github.com
+        - Kubernetes:
+            - abbr: K8s
+              href: https://kubernetes.io
+  services:
+    - 基础设施:
+        - Argo CD:
+            - href: https://argocd.home.arpa
+              description: GitOps 控制面
+        - Grafana:
+            - href: https://grafana.home.arpa
+              description: 指标与日志
+    - 应用:
+        - Immich:
+            - href: https://immich.home.arpa
+              description: 照片与视频
+        - n8n:
+            - href: https://n8n.home.arpa
+              description: 自动化工作流
+  widgets:
+    - resources:
+        backend: kubernetes
+        expanded: true
+        cpu: true
+        memory: true
+    - search:
+        provider: duckduckgo
+        target: _blank
+ingress:
+  main:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - host: home.home.arpa
+        paths:
+          - path: /
+            pathType: Prefix

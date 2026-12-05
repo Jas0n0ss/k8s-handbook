@@ -1,0 +1,12 @@
+# Immich 官方 chart 不会自动创建媒体库 PVC，必须先建再引用
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: immich-library
+  namespace: immich
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Gi

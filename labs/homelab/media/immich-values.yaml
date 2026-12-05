@@ -1,0 +1,28 @@
+controllers:
+  main:
+    containers:
+      main:
+        env:
+          DB_HOSTNAME: immich-pg
+          DB_USERNAME: immich
+          DB_DATABASE_NAME: immich
+        envFrom:
+          - secretRef:
+              name: immich-db
+immich:
+  persistence:
+    library:
+      existingClaim: immich-library
+valkey:
+  enabled: true
+server:
+  ingress:
+    main:
+      enabled: true
+      className: traefik
+      hosts:
+        - host: immich.home.arpa
+          paths:
+            - path: /
+              service:
+                identifier: main

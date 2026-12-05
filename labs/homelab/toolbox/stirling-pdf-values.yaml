@@ -1,0 +1,19 @@
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  hosts:
+    - name: pdf.home.arpa
+      path: /
+      tls: false
+persistence:
+  enabled: true
+  size: 5Gi
+envs:
+  - name: SYSTEM_DEFAULTLOCALE
+    value: zh-CN
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    memory: 2Gi

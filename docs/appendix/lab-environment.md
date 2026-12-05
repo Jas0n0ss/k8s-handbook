@@ -114,6 +114,7 @@ flowchart TB
 | 组件 | 本仓库内容 |
 | --- | --- |
 | LunaTV | 应用 + Kvrocks 存储、NFS PV/PVC、IngressRoute（`tv.home.arpa`） |
+| Homelab 应用 | Immich、Jellyfin、Paperless、Vaultwarden、Authentik 等 20 个应用，见 [Homelab 自托管](/homelab/) |
 
 ### 示例应用 Samples（上游收录）
 
@@ -139,6 +140,30 @@ flowchart TB
 | `grafana.home.arpa` | Grafana（指标 + 日志） | [apps/prometheus](/platform/prometheus-stack) |
 | `longhorn.home.arpa` | Longhorn UI | [storage/longhorn](/platform/longhorn) |
 | `tv.home.arpa` | LunaTV | [apps/lunatv](/delivery/lunatv) |
+
+::: details Homelab 应用域名
+| 域名 | 服务 | 定义位置 |
+| --- | --- | --- |
+| `chat.home.arpa` | Open WebUI | [homelab/ai](/homelab/ai) |
+| `n8n.home.arpa` | n8n | [homelab/ai](/homelab/ai) |
+| `watch.home.arpa` | changedetection.io | [homelab/ai](/homelab/ai) |
+| `dify.home.arpa` | Dify | [homelab/ai](/homelab/ai) |
+| `langfuse.home.arpa` | Langfuse | [homelab/ai](/homelab/ai) |
+| `immich.home.arpa` | Immich | [homelab/media](/homelab/media) |
+| `jellyfin.home.arpa` | Jellyfin | [homelab/media](/homelab/media) |
+| `paperless.home.arpa` | Paperless-ngx | [homelab/media](/homelab/media) |
+| `books.home.arpa` | Calibre-Web Automated | [homelab/media](/homelab/media) |
+| `music.home.arpa` | Navidrome | [homelab/media](/homelab/media) |
+| `home.home.arpa` | Homepage | [homelab/observability](/homelab/observability) |
+| `status.home.arpa` | Uptime Kuma | [homelab/observability](/homelab/observability) |
+| `kubevious.home.arpa` | Kubevious | [homelab/observability](/homelab/observability) |
+| `adguard.home.arpa` | AdGuard Home | [homelab/network](/homelab/network) |
+| `vault.home.arpa` | Vaultwarden | [homelab/network](/homelab/network) |
+| `auth.home.arpa` | Authentik | [homelab/network](/homelab/network) |
+| `tools.home.arpa` | IT-Tools | [homelab/toolbox](/homelab/toolbox) |
+| `pdf.home.arpa` | Stirling-PDF | [homelab/toolbox](/homelab/toolbox) |
+| `rss.home.arpa` | FreshRSS | [homelab/toolbox](/homelab/toolbox) |
+:::
 
 ```bash
 # 把所有域名指向 Traefik 的 LoadBalancer IP（示例 192.168.2.210）

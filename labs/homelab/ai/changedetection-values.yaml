@@ -1,0 +1,19 @@
+# changedetection.io：自带 browserless sidecar，负责 JS 渲染
+image:
+  tag: "0.71.1"
+env:
+  TZ: Asia/Shanghai
+persistence:
+  data:
+    enabled: true
+    accessMode: ReadWriteOnce
+    size: 4Gi
+ingress:
+  main:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - host: watch.home.arpa
+        paths:
+          - path: /
+            pathType: Prefix

@@ -1,0 +1,15 @@
+authentik:
+  secret_key: "ChangeMe-authentik-secret-key"
+  postgresql:
+    host: authentik-pg
+    name: authentik
+    user: authentik
+    password: "ChangeMe-authentik-db"
+postgresql:
+  enabled: false
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - auth.home.arpa

@@ -1,0 +1,21 @@
+persistence:
+  config:
+    enabled: true
+    size: 10Gi
+  media:
+    enabled: true
+    type: nfs
+    nfsServer: 192.168.2.101
+    nfsPath: /volume1/media
+    readOnly: true
+  cache:
+    enabled: true
+    size: 10Gi
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: jellyfin.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix

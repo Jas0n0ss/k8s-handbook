@@ -1,0 +1,11 @@
+volume:
+  enabled: true
+  size: 4Gi
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: status.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix

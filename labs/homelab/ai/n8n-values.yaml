@@ -1,0 +1,22 @@
+# n8n：先用 SQLite 单副本跑通，团队共用时再换 PostgreSQL
+db:
+  type: sqlite
+timezone: Asia/Shanghai
+main:
+  persistence:
+    enabled: true
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: n8n.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix
