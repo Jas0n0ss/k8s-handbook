@@ -1,5 +1,5 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: disallow-latest-tag
   annotations:
@@ -9,25 +9,26 @@ metadata:
       latest 标签会让同一份清单在不同时间拉到不同镜像，无法回滚和审计。
       要求所有容器镜像显式指定版本。
 spec:
-  background: true
-  rules:
-    - name: require-image-tag
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-      validate:
-        failureAction: Audit   # 先审计；确认无误后改为 Enforce
-        message: "镜像必须带版本标签，且不能是 latest。"
-        foreach:
-          - list: "request.object.spec.[ephemeralContainers, initContainers, containers][]"
-            deny:
-              conditions:
-                any:
-                  - key: "{{ element.image }}"
-                    operator: Equals
-                    value: "*:latest"
-                  - key: "{{ contains(element.image, ':') }}"
-                    operator: Equals
-                    value: false
+  validationActions: [Audit]   # 先审计；确认无误后改为 [Deny]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers +
+        object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])
+  validations:
+    # 去掉 @digest 后，最后一个 / 之后必须有 :tag，且 tag 不能是 latest
+    - expression: >-
+        variables.allContainers.all(c,
+          c.image.split('@')[0].split('/')[c.image.split('@')[0].split('/').size() - 1].contains(':') &&
+          !c.image.split('@')[0].endsWith(':latest'))
+      message: "镜像必须带版本标签，且不能是 latest。"

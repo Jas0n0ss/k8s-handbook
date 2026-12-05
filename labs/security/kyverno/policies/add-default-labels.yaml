@@ -1,24 +1,29 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
 metadata:
   name: add-team-label
   annotations:
     policies.kyverno.io/title: 自动补充 team 标签
     policies.kyverno.io/category: Mutation
     policies.kyverno.io/description: >-
-      变更（mutate）策略示例：新建的 Deployment 如果没有 team 标签，自动补上 team=homelab，
+      变更（mutate）策略示例：新建的 Deployment / StatefulSet 如果没有 team 标签，自动补上 team=homelab，
       方便在 Grafana / Loki 中按团队过滤。
 spec:
-  rules:
-    - name: add-team-label
-      match:
-        any:
-          - resources:
-              kinds:
-                - Deployment
-                - StatefulSet
-      mutate:
-        patchStrategicMerge:
-          metadata:
-            labels:
-              +(team): homelab
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [deployments, statefulsets]
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        # 已有 team 标签就返回空对象，什么都不改
+        expression: >-
+          has(object.metadata.labels) && 'team' in object.metadata.labels ?
+          Object{} :
+          Object{
+            metadata: Object.metadata{
+              labels: {"team": "homelab"}
+            }
+          }

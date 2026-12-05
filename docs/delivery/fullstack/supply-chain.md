@@ -148,7 +148,7 @@ cosign verify --key cosign.pub \
 ./install.sh
 ```
 
-默认是 `Audit`：只记录不阻断。确认存量镜像都已签名后，再切 `Enforce`：
+默认是 `Audit`：只记录不阻断。确认存量镜像都已签名后，再切到 `Deny`：
 
 ```bash
 ENFORCE=true ./install.sh
@@ -157,46 +157,54 @@ ENFORCE=true ./install.sh
 它会从 `cosign-key` 取公钥，渲染并应用：
 
 ```yaml
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: verify-shop-images
 spec:
-  validationFailureAction: Enforce
-  rules:
-    - name: verify-cosign-key
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      verifyImages:
-        - imageReferences:
-            - "harbor.home.arpa/shop/*"
-          attestors:
-            - count: 1
-              entries:
-                - keys:
-                    publicKeys: |-
-                      -----BEGIN PUBLIC KEY-----
-                      ...
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 15
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "harbor.home.arpa/shop/*"
+  attestors:
+    - name: cosign
+      cosign:
+        key:
+          data: |-
+            -----BEGIN PUBLIC KEY-----
+            ...
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
+      message: "镜像没有通过 cosign 公钥签名校验。"
 ```
 
 先看策略状态：
 
 ```bash
-kubectl get clusterpolicy verify-shop-images
+kubectl get imagevalidatingpolicy verify-shop-images -o jsonpath='{.spec.validationActions}{"\n"}'
 ```
 
 ```text
-NAME                 ADMISSION   BACKGROUND   READY   AGE
-verify-shop-images   false       false        True    30s
+["Audit"]
 ```
 
-`ADMISSION=false` 表示当前是 Audit；执行 `ENFORCE=true ./install.sh` 后会变成 `true`。
+执行 `ENFORCE=true ./install.sh` 后会变成 `["Deny"]`。
 
 ### 步骤 6 · 失败演练
 
-先切到 Enforce：`ENFORCE=true ./install.sh`。构造一个未签名镜像：
+先切到 Deny：`ENFORCE=true ./install.sh`。构造一个未签名镜像：
 
 ```bash
 kubectl -n shop run unsigned --image=harbor.home.arpa/shop/busybox:unsigned --restart=Never
@@ -205,9 +213,13 @@ kubectl -n shop run unsigned --image=harbor.home.arpa/shop/busybox:unsigned --re
 预期被拒绝：
 
 ```text
-Error from server: admission webhook "mutate.kyverno.svc..." denied the request:
-image verification failed for ... no matching signatures
+Error from server: admission webhook "....kyverno.svc..." denied the request: ...
+镜像没有通过 cosign 公钥签名校验。
 ```
+
+::: warning 预期输出的来源
+这段报错没有在真实集群上截取：webhook 名称会随 Kyverno 版本变化，以你的实际输出为准，关键是能看到策略里的 message。
+:::
 
 再跑一个已签名镜像，应该正常创建。这一步是本章的验收标准：**准入真的能挡住未签名镜像**。
 
@@ -216,7 +228,7 @@ image verification failed for ... no matching signatures
 - 私钥放 KMS（AWS KMS / Azure Key Vault / GCP KMS）或 keyless，不放 CI 变量。
 - `cosign sign` 使用 `--tlog-upload=true` 记录透明日志；离线环境用 `--tlog-upload=false`，并在文档里说明。
 - 签名后立刻把 digest 写进部署仓库；部署用 digest，不用 tag。
-- Kyverno 先 `Audit` 观察存量镜像覆盖率，再 `Enforce`；否则会把所有旧 Pod 重建挡掉。
+- Kyverno 先 `Audit` 观察存量镜像覆盖率，再 `Deny`；否则会把所有旧 Pod 重建挡掉。
 - 轮换密钥时保留旧公钥一段时间，避免历史镜像突然不可验证。
 - SBOM 与签名一起归档，保留策略至少覆盖可回滚窗口。
 
