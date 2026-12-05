@@ -44,6 +44,8 @@ flowchart TB
 | RKE2 | server/agent 配置、HA 注册地址、etcd 快照与恢复 |
 | k3s | embedded etcd HA、关闭自带 Traefik/ServiceLB |
 | Talos | 配置生成、Layer2 VIP、Cilium 安装、日常 talosctl 操作 |
+| KubeKey | v4 inventory/config、kube-vip HA、离线包、增删节点与升级 |
+| Sealos | Clusterfile 生成、lvscare 高可用、离线导入导出（集群镜像最高 v1.33） |
 | Cluster API | kind + CAPD 本地实验、声明式扩容 |
 
 ### 运维 Ops
