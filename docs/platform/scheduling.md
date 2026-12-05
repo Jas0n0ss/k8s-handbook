@@ -48,7 +48,7 @@ HPA 的 CPU/内存指标不来自 Prometheus，而来自 metrics-server。它通
 
 HPA 默认每 15 秒读取一次指标，按 `desiredReplicas = ceil(currentReplicas × currentMetric / desiredMetric)` 计算期望副本数，再写入工作负载；把 metrics 的 `name` 换成 `memory` 即可按内存扩容，但内存不会随负载下降自动释放，缩容容易滞后。计算结果有 10% 容差：比值在 0.9 到 1.1 之间不触发扩缩容，避免阈值附近抖动。`autoscaling/v2` 的 `behavior` 用 `stabilizationWindowSeconds` 和 `policies` 控制速度；缩容窗口默认 300 秒，表示“过去 5 分钟出现过更高副本建议就先不缩”。
 
-::: warning v1.31 只使用 autoscaling/v2
+::: warning v1.37 只使用 autoscaling/v2
 
 `autoscaling/v2beta2` 在 v1.26 已被移除。旧清单把 `apiVersion` 改成 `autoscaling/v2` 即可，字段结构基本一致。HPA 不能把副本缩到 0，这是它和 KEDA 最本质的区别。
 :::
@@ -70,7 +70,7 @@ flowchart TB
 
 ### PDB：自愿中断的预算
 
-PDB 只限制**自愿中断**，例如 `kubectl drain`、节点升级、集群缩容；节点宕机、OOM 这类非自愿中断它管不了。`minAvailable` 和 `maxUnavailable` 只能二选一，值可以是整数或百分比。控制器通过 Eviction API 驱逐 Pod，预算不足时驱逐被拒绝，`drain` 就会卡住。v1.31 使用 `policy/v1`，`policy/v1beta1` 在 v1.25 已移除；空 selector 会匹配命名空间内所有 Pod，生产环境必须写明确的标签选择器。
+PDB 只限制**自愿中断**，例如 `kubectl drain`、节点升级、集群缩容；节点宕机、OOM 这类非自愿中断它管不了。`minAvailable` 和 `maxUnavailable` 只能二选一，值可以是整数或百分比。控制器通过 Eviction API 驱逐 Pod，预算不足时驱逐被拒绝，`drain` 就会卡住。v1.37 使用 `policy/v1`，`policy/v1beta1` 在 v1.25 已移除；空 selector 会匹配命名空间内所有 Pod，生产环境必须写明确的标签选择器。
 
 ## 动手实验
 
@@ -324,7 +324,7 @@ metrics-server 和 KEDA 是集群级组件，后续章节还会用到，保留�
 - requests 决定调度，limits 决定运行时上限；QoS 由二者组合推导，决定节点压力下的驱逐顺序。
 - nodeSelector/affinity 是 Pod 选节点，taints/tolerations 是节点排斥 Pod；硬约束不满足时 Pod 会 Pending。
 - HPA 用 `autoscaling/v2`，靠公式和容差调整副本，`behavior` 控制速度，但无法缩到 0。
-- PDB 只保护自愿中断，`policy/v1` 是 v1.31 的唯一写法，空 selector 很危险。
+- PDB 只保护自愿中断，`policy/v1` 是 v1.37 的唯一写法，空 selector 很危险。
 
 ## 延伸阅读
 

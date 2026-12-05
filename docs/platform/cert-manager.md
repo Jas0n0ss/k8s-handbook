@@ -11,7 +11,7 @@ prereq: "认证授权与 Secret"
 
 ## 你将学到
 
-- Kubernetes 控制面 PKI 里每个证书文件的用途，以及 SA token 在 v1.31 的签发方式。
+- Kubernetes 控制面 PKI 里每个证书文件的用途，以及 SA token 在 v1.37 的签发方式。
 - cert-manager 的 Issuer、ClusterIssuer、Certificate、CertificateRequest 关系，以及三条签发路径。
 - 用 `certificates.k8s.io/v1` 的 CSR API 给用户 mason 签发客户端证书并完成认证。
 

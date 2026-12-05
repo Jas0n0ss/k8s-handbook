@@ -69,7 +69,7 @@ resources:
 
 `resources` 既能列文件，也能列目录（目录里必须有 `kustomization.yaml`）。base 的改动会自动流到所有 overlay，这是「单一事实来源」的来源。`kubectl kustomize <dir>` 只打印渲染结果、不碰集群；`kubectl apply -k <dir>` 才真正提交，`-k` 与 `-f` 不能同时使用。
 
-::: tip 原书字段与 v1.31 写法
+::: tip 原书字段与 v1.37 写法
 原书 `base/kustomization.yaml` 写的是 `commonLabels`。kustomize v4 起把 `bases`、`patchesStrategicMerge`、`patchesJson6902`、`commonLabels` 标记为废弃，v5 仍能读但会打印 warning：`bases` 换 `resources`，两种 patch 字段合并为 `patches`，`commonLabels` 换 `labels`。本章用新写法，实验里给出对照。
 :::
 

@@ -24,8 +24,6 @@ prereq: "调度、HPA、多集群基础"
 
 先判断瓶颈是「副本不够、资源不足、还是节点不够」，再选 HPA/VPA/CA。Karpenter 适合云上按需节点，Cluster Autoscaler 兼容性更广。平台工程不要一开始就上 Backstage；先把环境申请、部署、观测、回滚做成可重复的流水线。
 
-## 本域文章
-
 ## 本篇章节
 
 - [自动伸缩与批处理调度：HPA、KEDA、Karpenter 与 Volcano](autoscaler)
