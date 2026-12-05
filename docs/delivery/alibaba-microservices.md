@@ -31,7 +31,7 @@ prereq: "Docker、Deployment、Service、Nacos 基础概念"
 | 云服务 | EDAS / SAE / ARMS | 换成 Kubernetes + Actuator/Prometheus，本站已有对应章节 |
 
 ::: tip 为什么要自己写 Dockerfile
-「官方镜像不可用」时，最稳的做法不是找替代镜像，而是把构建过程放进仓库：基础镜像只保留 `maven` 和 `eclipse-temurin`，业务代码、依赖、启动参数全部可见、可复现。后面换 JDK 版本或加启动参数，只改一个 Dockerfile。
+「官方镜像不可用」时，最稳的做法是把构建过程放进仓库，不去找替代镜像：基础镜像只保留 `maven` 和 `eclipse-temurin`，业务代码、依赖、启动参数全部可见、可复现。后面换 JDK 版本或加启动参数，只改一个 Dockerfile。
 :::
 
 ## 架构与调用链
@@ -496,7 +496,7 @@ docker-compose down
 
 ## 小结
 
-这套 demo 的重点不是「四个服务」，而是两条发现路径：
+这套 demo 的重点在两条发现路径，「四个服务」只是载体：
 
 - HTTP 调用：Nacos 实例列表 + Spring Cloud LoadBalancer，客户端直接选 Pod；
 - Dubbo 调用：Nacos 注册中心 + 接口代理 + Netty，调用不经过注册中心。

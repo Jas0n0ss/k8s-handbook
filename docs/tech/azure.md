@@ -183,7 +183,7 @@ labs/azure/terraform  →  labs/azure/aks  →  labs/azure/devops
 
 ## 小结
 
-Azure 上的 Kubernetes 不是「把 YAML 换个云跑」，而是围绕身份、网络、密钥和交付四条主线做选择。AKS 把控制面运维接走了，但没有替你决定 Pod 网段、谁可以读 Key Vault、镜像从哪来、升级何时发生。这个模块的三篇文章分别回答这些问题：AKS 篇定基线，Terraform 篇把基线变成代码，Azure DevOps 篇让代码变更可控地落地。
+Azure 上的 Kubernetes 要围绕身份、网络、密钥和交付四条主线做选择，「把 YAML 换个云跑」远远不够。AKS 把控制面运维接走了，但没有替你决定 Pod 网段、谁可以读 Key Vault、镜像从哪来、升级何时发生。这个模块的三篇文章分别回答这些问题：AKS 篇定基线，Terraform 篇把基线变成代码，Azure DevOps 篇让代码变更可控地落地。
 
 代码层面的共同约定：示例 subscription id 一律是占位符，Terraform 代码只保证 `validate` 通过，不代表已在真实订阅 apply；所有涉及删除、审批、密钥的操作都先在小范围验证。
 

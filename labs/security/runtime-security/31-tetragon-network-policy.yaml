@@ -1,0 +1,23 @@
+# 阻断 runtime-lab 到 4444 / 3333 的 TCP 出站连接（常见反弹 shell 与矿池端口）。
+# tcp_connect 在内核发起握手前被拦截，Sigkill 会终止发起连接的进程（如 nc、curl）。
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: block-mining-egress
+  namespace: runtime-lab
+spec:
+  kprobes:
+    - call: "tcp_connect"
+      syscall: false
+      args:
+        - index: 0
+          type: "sock"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "DPort"
+              values:
+                - "4444"
+                - "3333"
+          matchActions:
+            - action: Sigkill

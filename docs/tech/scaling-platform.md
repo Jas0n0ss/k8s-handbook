@@ -11,6 +11,7 @@ prereq: "调度、HPA、多集群基础"
 
 ## 技术栈地图
 
+- **Operator 开发**：kubebuilder、controller-runtime、envtest、CRD 版本升级。
 - **工作负载伸缩**：HPA、VPA、KEDA。
 - **节点伸缩**：Cluster Autoscaler、Karpenter。
 - **重平衡 / 批处理**：Descheduler、Volcano、Kueue。
@@ -27,6 +28,7 @@ prereq: "调度、HPA、多集群基础"
 ## 本篇章节
 
 - [自动伸缩与批处理调度：HPA、KEDA、Karpenter 与 Volcano](autoscaler)
+- [Operator 开发：从 CRD 到可升级的控制器](operator-dev)
 - [平台工程与多集群：Crossplane、Backstage 与 vCluster](platform-engineering)
 
 ## 关联章节

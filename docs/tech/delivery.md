@@ -7,7 +7,7 @@ prereq: "Deployment、Helm、Kustomize"
 
 # 交付与 GitOps
 
-> 交付不是「把 YAML apply 上去」，而是一条可重复、可审计、可回滚的链路：构建镜像 → 生成清单 → 部署 → 验证 → 切流 → 回滚。Helm/Kustomize 负责「怎么描述」，GitOps 负责「谁来收敛」，Rollouts 负责「怎么切流量」。
+> 交付是一条可重复、可审计、可回滚的链路：构建镜像 → 生成清单 → 部署 → 验证 → 切流 → 回滚。Helm/Kustomize 负责「怎么描述」，GitOps 负责「谁来收敛」，Rollouts 负责「怎么切流量」。
 
 ## 技术栈地图
 
@@ -19,7 +19,7 @@ prereq: "Deployment、Helm、Kustomize"
 
 ## 选型要点
 
-Helm 适合第三方组件和需要版本化分发的场景；Kustomize 适合自研应用的多环境覆盖。GitOps 的关键不是工具，而是「集群状态只从 Git 收敛」这条约束。渐进式发布必须绑定可观测指标，否则只是把发布风险换了个地方。
+Helm 适合第三方组件和需要版本化分发的场景；Kustomize 适合自研应用的多环境覆盖。GitOps 的关键是「集群状态只从 Git 收敛」这条约束，工具可以换。渐进式发布必须绑定可观测指标，否则只是把发布风险换了个地方。
 
 ## 本篇章节
 

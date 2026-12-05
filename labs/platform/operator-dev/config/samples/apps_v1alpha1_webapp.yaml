@@ -1,0 +1,11 @@
+apiVersion: apps.example.com/v1alpha1
+kind: WebApp
+metadata:
+  name: webapp-sample
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: webapp-operator
+spec:
+  image: nginxinc/nginx-unprivileged:1.27-alpine
+  replicas: 2
+  port: 8080

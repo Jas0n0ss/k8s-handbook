@@ -232,12 +232,12 @@ export const STRUCTURE: Part[] = [
       {
         page: 'tech/security',
         title: '安全与策略',
-        children: ['tech/policy-secrets', 'tech/kyverno-lab', 'tech/trivy-operator'],
+        children: ['tech/policy-secrets', 'tech/admission-policy', 'tech/kyverno-lab', 'tech/trivy-operator', 'tech/runtime-security'],
       },
       {
         page: 'tech/scaling-platform',
         title: '伸缩与平台工程',
-        children: ['tech/autoscaler', 'tech/platform-engineering'],
+        children: ['tech/autoscaler', 'tech/operator-dev', 'tech/platform-engineering'],
       },
       {
         page: 'tech/serverless-ai',

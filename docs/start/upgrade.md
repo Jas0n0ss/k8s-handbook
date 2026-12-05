@@ -7,7 +7,7 @@ prereq: "集群部署、etcd 与 PKI 基础"
 
 # 集群升级、证书与节点维护
 
-> 升级不是「换一个 kubelet 二进制」，而是一次涉及控制平面、etcd、证书、CNI 与入口控制器的协同变更。这一章把 kubeadm 的升级路径、version skew 约束、drain/uncordon 与回滚方案串成一条可演练的流水线，并在集群上完成一次 v1.36 → v1.37 的完整实操。
+> 升级是一次涉及控制平面、etcd、证书、CNI 与入口控制器的协同变更，不只是换一个 kubelet 二进制。这一章把 kubeadm 的升级路径、version skew 约束、drain/uncordon 与回滚方案串成一条可演练的流水线，并在集群上完成一次 v1.36 → v1.37 的完整实操。
 
 ## 你将学到
 
@@ -19,7 +19,7 @@ prereq: "集群部署、etcd 与 PKI 基础"
 
 ## 升级到底改了什么
 
-kubeadm 管理的集群里，版本不是一个数字，而是一组组件的组合：静态 Pod 形式的 `kube-apiserver`、`kube-controller-manager`、`kube-scheduler`、`etcd`，DaemonSet 形式的 `kube-proxy`，节点上的 `kubelet` 与 `kubectl`，以及 addon 层的 CoreDNS。`kubeadm upgrade apply` 负责前四类与 addon 的镜像和配置，`kubelet` 必须由你在每台节点上单独升级，CNI、Ingress、CSI 则各有自己的发布节奏。
+kubeadm 管理的集群里，版本是一组组件的组合，不只是一个数字：静态 Pod 形式的 `kube-apiserver`、`kube-controller-manager`、`kube-scheduler`、`etcd`，DaemonSet 形式的 `kube-proxy`，节点上的 `kubelet` 与 `kubectl`，以及 addon 层的 CoreDNS。`kubeadm upgrade apply` 负责前四类与 addon 的镜像和配置，`kubelet` 必须由你在每台节点上单独升级，CNI、Ingress、CSI 则各有自己的发布节奏。
 
 升级的动机通常有三类：跟进安全补丁、使用新特性、以及保持版本仍在社区支持窗口内。Kubernetes 每个 minor 大约支持 14 个月，跨过三个 minor 就会同时失去补丁与文档支持，所以生产集群应把「每年至少两次 minor 升级」写进维护计划，而不是等到 EOL 再一次性跳版。
 

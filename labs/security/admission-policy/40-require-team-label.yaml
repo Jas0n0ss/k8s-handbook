@@ -1,0 +1,36 @@
+# MutatingAdmissionPolicy：给新建 Pod 补 team 标签与 seccompProfile。
+# applyConfiguration 用 CEL 的 Object{} 构造，等价于一次 server-side apply 合并。
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: default-team-and-seccomp
+spec:
+  failurePolicy: Fail
+  # IfNeeded：被其他变更器改过之后允许再次执行；Never 则只跑一次。
+  reinvocationPolicy: IfNeeded
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    # 已经有 team 标签的 Pod 不覆盖，避免抹掉业务自己声明的归属。
+    - name: no-team-label
+      expression: "!(has(object.metadata.labels) && 'team' in object.metadata.labels)"
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: |
+          Object{
+            metadata: Object.metadata{
+              labels: {"team": "policy-lab"}
+            },
+            spec: Object.spec{
+              securityContext: Object.spec.securityContext{
+                seccompProfile: Object.spec.securityContext.seccompProfile{
+                  type: "RuntimeDefault"
+                }
+              }
+            }
+          }

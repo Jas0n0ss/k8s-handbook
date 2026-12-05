@@ -187,7 +187,7 @@ flowchart TB
 
 ### upgrade 为什么能回退：三方合并
 
-Helm 不是「删掉再重建」，而是像 `kubectl apply` 一样算三方合并补丁（three-way merge patch）：
+Helm 像 `kubectl apply` 一样算三方合并补丁（three-way merge patch），不会「删掉再重建」：
 
 - **旧 manifest**：上一个成功 revision 里记录的内容；
 - **新 manifest**：本次模板渲染出来的内容；
@@ -1002,11 +1002,11 @@ rm -rf dist
 
 ### 三方合并与字段所有权
 
-Helm 的升级不是「全量覆盖」，而是像 `kubectl apply` 一样做三方合并。理解这一点，才能解释三个常见现象：
+Helm 的升级像 `kubectl apply` 一样做三方合并，不是「全量覆盖」。理解这一点，才能解释三个常见现象：
 
-1. **HPA 改过的 `replicas` 会被保留**——Helm 没改它，live 与旧 manifest 一致，不产生补丁；
-2. **手改的字段会「粘住」**——live 值偏离旧 manifest，Helm 视为他人所有，不覆盖；
-3. **模板里删掉的字段不一定消失**——只有 live 仍等于旧 manifest 时才会删。
+1. **HPA 改过的 `replicas` 会被保留**：Helm 没改它，live 与旧 manifest 一致，不产生补丁；
+2. **手改的字段会「粘住」**：live 值偏离旧 manifest，Helm 视为他人所有，不覆盖；
+3. **模板里删掉的字段不一定消失**：只有 live 仍等于旧 manifest 时才会删。
 
 字段所有权在 `kubectl get <obj> -o yaml` 的 `metadata.managedFields` 里能看到；Helm 自己不用 managedFields，它用 Release 里保存的旧 manifest 做参照。
 

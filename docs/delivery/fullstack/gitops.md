@@ -7,7 +7,7 @@ prereq: "Argo CD 基础、Kustomize、Argo Rollouts"
 
 # GitOps 与渐进式发布：让集群只从 Git 收敛
 
-> CI 把新 tag 写进部署仓库，接下来必须有人把它变成集群里的副本。这个人不是运维，是 Argo CD。本章的重点不是「装 Argo CD」，而是三件容易做错的事：Application 怎么组织、overlay 怎么只改该改的字段、Argo Rollouts 和 Argo CD 同时改 Istio 资源时怎么不打架。
+> CI 把新 tag 写进部署仓库，接下来必须有人把它变成集群里的副本。这个角色由 Argo CD 扮演。本章重点在三件容易做错的事：Application 怎么组织、overlay 怎么只改该改的字段、Argo Rollouts 和 Argo CD 同时改 Istio 资源时怎么不打架。
 
 先看收敛链路：
 

@@ -33,7 +33,7 @@ prereq: "Linux 基础、Docker 或 Podman 使用经验"
 | 滚动升级与回滚 | 脚本编排容器 | ReplicaSet 历史 + 发布策略 |
 | 存储跟着谁走 | `-v` 绑死宿主机路径 | PV/PVC 与 CSI 动态供给 |
 
-Kubernetes 的答案不是「更强的 Docker」，而是把「期望状态」写成对象存进 etcd，再让一组控制器不断把现实拉向期望。
+Kubernetes 的做法是把「期望状态」写成对象存进 etcd，再让一组控制器不断把现实拉向期望。这层控制循环才是它和「更强的 Docker」的区别。
 
 ::: tip Docker 仍然有用
 

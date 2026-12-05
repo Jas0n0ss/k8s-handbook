@@ -1,6 +1,6 @@
 # 生产级集群部署工具
 
-> 还没有机器？先在 [PVE / ESXi / Workstation 一键创建实验 VM](virtualization) 里把 Rocky 或 Talos 节点拉起来。
+> 还没有机器？先在 [PVE / ESXi / Workstation 一键创建实验 VM](virtualization) 里把 Rocky、Ubuntu、openEuler 或 Talos 节点拉起来。
 
 本仓库其他目录都假设「已经有一个集群」。这一部分解决前面那一步：怎样把几台机器变成一个可以长期运行、能升级、能恢复的 Kubernetes 集群。
 

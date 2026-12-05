@@ -237,7 +237,7 @@ ID   Frontend               Service Type   Backend
 cilium connectivity test --test '!/pod-to-world'
 ```
 
-它会部署一组测试 Pod，覆盖 Pod 到 Pod、Pod 到 Service、NodePort、网络策略等场景，最后输出 `✅ All N tests successful`。离线环境用 `--test '!/pod-to-world'` 跳过访问公网的用例。完成后删除测试命名空间：`kubectl delete ns cilium-test-1`。
+它会部署一组测试 Pod，覆盖 Pod 到 Pod、Pod 到 Service、NodePort、网络策略等场景，最后输出 `All N tests successful`。离线环境用 `--test '!/pod-to-world'` 跳过访问公网的用例。完成后删除测试命名空间：`kubectl delete ns cilium-test-1`。
 
 **步骤 4 · 用 Hubble 看流量**
 

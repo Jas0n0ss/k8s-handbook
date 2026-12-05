@@ -1,0 +1,22 @@
+# 只观察不拦截：策略本身不含 Deny，由 51-binding.yaml 的 [Warn, Audit] 决定结果。
+# auditAnnotations 每条请求都会求值，返回空字符串时该条注解不写入审计事件。
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: audit-require-owner
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  validations:
+    - expression: "has(object.metadata.labels) && 'owner' in object.metadata.labels"
+      message: "Pod 缺少 owner 标签，只告警和记录，不拦截。"
+  auditAnnotations:
+    - key: "missing-owner"
+      valueExpression: |
+        (has(object.metadata.labels) && 'owner' in object.metadata.labels) ? '' :
+          'pod/' + object.metadata.name + ' 在 ' + object.metadata.namespace + ' 缺少 owner 标签'

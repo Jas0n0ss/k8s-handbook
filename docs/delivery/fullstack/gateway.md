@@ -192,7 +192,7 @@ seq 1 200 | xargs -P 40 -I{} curl -s -o /dev/null -w '%{http_code}\n' \
 
 ## 鉴权：Key Auth 放在插件里
 
-Higress 的认证插件不是 Ingress 注解，而是控制台里的插件配置。原因很实际：它需要维护消费者列表、密钥轮换和路由级授权，这些不适合塞进 Ingress 的 annotation。
+Higress 的认证插件放在控制台里的插件配置，不走 Ingress 注解。原因很实际：它需要维护消费者列表、密钥轮换和路由级授权，这些不适合塞进 Ingress 的 annotation。
 
 启用步骤：
 
