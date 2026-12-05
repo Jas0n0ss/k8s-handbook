@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: curl-client
+  namespace: istio-lab
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: intruder
+  namespace: istio-lab
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: curl-client
+  namespace: istio-lab
+  labels:
+    app: curl-client
+spec:
+  serviceAccountName: curl-client
+  containers:
+    - name: curl
+      image: curlimages/curl:8.10.1
+      command: ["sleep", "3600"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: intruder
+  namespace: istio-lab
+  labels:
+    app: intruder
+spec:
+  serviceAccountName: intruder
+  containers:
+    - name: curl
+      image: curlimages/curl:8.10.1
+      command: ["sleep", "3600"]

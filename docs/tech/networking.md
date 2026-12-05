@@ -28,6 +28,7 @@ prereq: "Service、Ingress、NetworkPolicy"
 - [Ingress 之后：Gateway API](gateway-api)
 - [Gateway API（Traefik 实现）](gateway-api-lab)
 - [Service Mesh：Istio、Linkerd 与 Cilium Mesh](service-mesh)
+- [Istio：流量、身份与可观测性](istio)
 
 ## 关联章节
 

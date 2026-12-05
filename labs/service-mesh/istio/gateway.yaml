@@ -1,0 +1,33 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: lab-gateway
+  namespace: istio-lab
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - echo.example.com
+        - httpbin.example.com
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: echo
+  namespace: istio-lab
+spec:
+  hosts:
+    - echo.example.com
+  gateways:
+    - lab-gateway
+  http:
+    - route:
+        - destination:
+            host: echo
+            port:
+              number: 80

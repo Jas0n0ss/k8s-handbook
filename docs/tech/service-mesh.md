@@ -7,6 +7,8 @@ prereq: "Service 与 DNS、Ingress、NetworkPolicy"
 
 # Service Mesh：Istio、Linkerd 与 Cilium Mesh
 
+> Istio 专项的完整 YAML、实验与原理见 [Istio：流量、身份与可观测性](istio)。
+
 > 服务网格解决的不是「请求怎么送到」，而是「送到之后怎么加密、怎么重试、怎么切流、怎么证明它按预期工作」。它把这些事从每个服务的代码里挪到一组可统一配置的代理上，代价是多一层数据面、多一套控制面，以及一套必须自己运维的证书体系。
 
 ## 你将学到
