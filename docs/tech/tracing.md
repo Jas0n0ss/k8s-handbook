@@ -296,3 +296,4 @@ kubectl logs deploy/demo-api | grep "$TRACE_ID"
 - [Jaeger 文档](https://www.jaegertracing.io/docs/)
 - [Google SRE Workbook：Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/)
 - [Pyrra 文档](https://pyrra.dev/)
+- [fullstack 全链路追踪：从浏览器到 Kafka](../delivery/fullstack/tracing)

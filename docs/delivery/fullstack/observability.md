@@ -262,6 +262,8 @@ web → POST /api/orders
 
 如果 `payment` 那段缺失，先看它的 OTLP endpoint，再看 NetworkPolicy 是否放行 `observability:4317`。
 
+完整的「浏览器 → web → order → payment/inventory → Kafka」验证见[全链路追踪](tracing)：包括 traceparent 生成、Rust 提取、Tempo API 查询与异步 outbox 的 Span Link 设计。
+
 ## 告警：从规则到飞书
 
 ### 规则
