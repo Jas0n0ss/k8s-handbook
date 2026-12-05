@@ -134,6 +134,9 @@ document.documentElement.scrollWidth === document.documentElement.clientWidth
 - 框：同一 rank 的节点框同高；分组框只框完整分支，平行分支同时框或都不框，内边距一致。
 - 线：只用直角；fork/merge 线段等长；不斜插、不 S 弯、不左右各一条长回边。
 - 分支深度不等时，短分支放外侧，主路径居中；不要用空白节点硬凑对称。
+- 同一条 lane 必须同轴：纵向 lane 同 x，横向 lane 同 y；链式依赖不要拆成两个 root。
+- 同一篇文章多张图的主方向保持一致，同一角色尽量同侧。
+
 
 ## 构建检查
 
