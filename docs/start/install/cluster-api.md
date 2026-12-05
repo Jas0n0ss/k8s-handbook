@@ -9,9 +9,9 @@ Cluster API（CAPI）把「集群」本身变成 Kubernetes 资源：在一个**
 ```mermaid
 %% title: Cluster API：用一个管理集群创建多个集群
 flowchart TB
-  yaml("Cluster / MachineDeployment<br/>YAML"):::external -- kubectl apply --> mgmt("管理集群<br/>CAPI · KubeadmControlPlane<br/>Infrastructure Provider"):::security
-  mgmt -- 创建并引导 --> wa("工作负载集群 A"):::frontend
-  mgmt -- 创建并引导 --> wb("工作负载集群 B"):::frontend
+  yaml("Cluster / MachineDeployment<br/>YAML"):::external -->|"kubectl apply"| mgmt("管理集群<br/>CAPI · KubeadmControlPlane<br/>Infrastructure Provider"):::security
+  mgmt -->|"创建并引导"| wa("工作负载集群 A"):::frontend
+  mgmt -->|"创建并引导"| wb("工作负载集群 B"):::frontend
 ```
 
 | 文件 | 说明 |

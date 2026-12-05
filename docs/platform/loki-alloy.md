@@ -11,7 +11,7 @@
 flowchart TB
   p("Pod 日志"):::frontend --> a("Grafana Alloy"):::backend
   ev("Kubernetes Events"):::messagebus --> a
-  a -- push --> l[("Loki<br/>单体模式")]:::database --> g("Grafana"):::frontend
+  a -->|"push"| l[("Loki<br/>单体模式")]:::database --> g("Grafana"):::frontend
 ```
 
 | 文件 | 说明 |

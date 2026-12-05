@@ -31,8 +31,8 @@ prereq: "Deployment、Service、Ingress、PVC"
 %% title: Jenkins 在 Kubernetes 上动态创建 agent
 flowchart TB
   u("浏览器"):::external --> ing("Traefik Ingress<br/>jenkins.home.arpa"):::frontend --> c("controller Pod<br/>只调度，不跑构建"):::backend
-  c -- 创建 Pod --> api("kube-apiserver"):::security --> a("agent Pod<br/>jnlp + maven"):::cloud
-  a -. 反向连回 controller .-> c
+  c -->|"创建 Pod"| api("kube-apiserver"):::security --> a("agent Pod<br/>jnlp + maven"):::cloud
+  a -.->|"反向连回 controller"| c
 ```
 
 > 图：controller 不跑构建，它通过 API Server 创建 agent Pod，agent 用 JNLP 反向连回 controller。

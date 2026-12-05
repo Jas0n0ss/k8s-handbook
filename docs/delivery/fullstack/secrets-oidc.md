@@ -34,12 +34,12 @@ External Secrets 的思路是：Git 里只放**引用**（去哪个密钥库取�
 flowchart TB
   git("Git<br/>ExternalSecret 引用"):::external --> argo("Argo CD"):::cloud
   argo --> eso("External Secrets<br/>Operator"):::security
-  eso -- 读取 --> vault[("Vault / 云密钥库")]:::database
-  eso -- 创建/刷新 --> secret("K8s Secret<br/>shop-secrets"):::security
+  eso -->|"读取"| vault[("Vault / 云密钥库")]:::database
+  eso -->|"创建/刷新"| secret("K8s Secret<br/>shop-secrets"):::security
   secret --> pods("order / payment / inventory"):::backend
   user("用户"):::external --> hg("Higress"):::security
-  hg -- OIDC --> dex("Dex / Entra ID"):::cloud
-  dex -- token --> hg
+  hg -->|"OIDC"| dex("Dex / Entra ID"):::cloud
+  dex -->|"token"| hg
   hg --> web("web"):::frontend
 ```
 

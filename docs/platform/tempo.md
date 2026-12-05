@@ -37,10 +37,10 @@ Tempo 的思路是：**trace 主要靠 trace_id 查，而 trace_id 从别处来*
 ```mermaid
 %% title: trace、指标、日志三者联动
 flowchart TB
-  app("应用（自动埋点）"):::frontend -- OTLP --> col("otel-collector"):::backend
-  app -- stdout --> al("Alloy → Loki"):::backend
-  col -- 全量 --> t[("Tempo")]:::database
-  col -- 尾部采样 --> j[("Jaeger")]:::database
+  app("应用（自动埋点）"):::frontend -->|"OTLP"| col("otel-collector"):::backend
+  app -->|"stdout"| al("Alloy → Loki"):::backend
+  col -->|"全量"| t[("Tempo")]:::database
+  col -->|"尾部采样"| j[("Jaeger")]:::database
   t -- metrics-generator --> p[("Prometheus")]:::database
   p -.-> g("Grafana<br/>用 trace_id 串起三者"):::frontend
   al -.-> g

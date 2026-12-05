@@ -46,7 +46,7 @@ flowchart TB
   fe --> co("checkout<br/>下单编排"):::security
   co --> svc("cart · payment<br/>shipping · email"):::backend
   svc --> redis[("redis-cart")]:::database
-  co -. OTLP .-> oc("Collector → Jaeger"):::messagebus
+  co -.->|"OTLP"| oc("Collector → Jaeger"):::messagebus
 ```
 
 > 图：请求从入口进入 frontend，再扇出到各后端；checkout 串起购物车、支付、发货、邮件；链路数据经 Collector 汇入 Jaeger。

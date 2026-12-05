@@ -40,8 +40,8 @@ flowchart TB
   b --> cm("controller-manager<br/>生成 Work"):::backend
   cm --> m1("成员集群 kube02"):::cloud
   cm --> m2("成员集群 kube03"):::cloud
-  m1 -. 状态回流 .-> a
-  m2 -. 状态回流 .-> a
+  m1 -.->|"状态回流"| a
+  m2 -.->|"状态回流"| a
 ```
 
 > 图：模板与策略进 karmada-apiserver，scheduler 决定落到哪些集群，Work 才是真正下发到成员集群的对象。

@@ -46,7 +46,7 @@ kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/
 ```mermaid
 %% title: Calico：只放行 frontend，其余来源被拒绝
 flowchart LR
-  fe("frontend Pod"):::frontend -- 允许 --> be("backend Pod"):::backend --> db[("Database Pod")]:::database
+  fe("frontend Pod"):::frontend -->|"允许"| be("backend Pod"):::backend --> db[("Database Pod")]:::database
 ```
 
 > Calico 可以阻止不符合策略的 Pod 访问后端。
@@ -114,9 +114,9 @@ spec:
 %% title: Cilium：eBPF 数据面
 flowchart TB
   subgraph node["节点（eBPF 数据面）"]
-    fe("frontend Pod"):::frontend -- eBPF 转发 + 策略 --> be("backend Pod"):::backend --> db[("Database Pod")]:::database
+    fe("frontend Pod"):::frontend -->|"eBPF 转发 + 策略"| be("backend Pod"):::backend --> db[("Database Pod")]:::database
   end
-  node -. 流日志 .-> h("Hubble<br/>可观测性"):::messagebus
+  node -.->|"流日志"| h("Hubble<br/>可观测性"):::messagebus
 ```
 
 - 官方文档: https://docs.cilium.io/
@@ -224,7 +224,7 @@ spec:
 ```mermaid
 %% title: Ingress / Gateway 七层入口
 flowchart TB
-  u("外部客户端"):::external -- HTTP --> i("Traefik / Gateway"):::frontend -- Host / Path --> s("ClusterIP Service"):::messagebus --> p("后端 Pod"):::backend
+  u("外部客户端"):::external -->|"HTTP"| i("Traefik / Gateway"):::frontend -->|"Host / Path"| s("ClusterIP Service"):::messagebus --> p("后端 Pod"):::backend
 ```
 
 | 方案 | 状态 | 本仓库 |
@@ -262,7 +262,7 @@ spec:
 ```mermaid
 %% title: LoadBalancer 四层入口
 flowchart TB
-  u("外部客户端"):::external -- TCP --> lb("MetalLB IP"):::cloud --> s("LoadBalancer Service"):::messagebus --> p("后端 Pod"):::backend
+  u("外部客户端"):::external -->|"TCP"| lb("MetalLB IP"):::cloud --> s("LoadBalancer Service"):::messagebus --> p("后端 Pod"):::backend
 ```
 
 - 官方文档: https://metallb.io/

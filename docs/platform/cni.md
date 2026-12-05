@@ -103,10 +103,10 @@ Calico 把 Pod 地址池建模成 `IPPool`，仓库里的 `default-ipv4-ippool.y
 %% title: Pod 报文的转发路径
 flowchart TB
   a("Pod A 发出报文"):::frontend --> v("经 veth 进入宿主机"):::backend --> same{{"目标在同一节点？"}}:::security
-  same -- 是 --> local("查路由<br/>直接转发到 veth"):::backend
-  same -- 否 --> mode{{"封装模式"}}:::security
-  mode -- IPIP / VXLAN --> tun("隧道送到<br/>对端节点"):::cloud
-  mode -- BGP --> bgp("按 BGP 学到的<br/>下一跳转发"):::cloud
+  same -->|"是"| local("查路由<br/>直接转发到 veth"):::backend
+  same -->|"否"| mode{{"封装模式"}}:::security
+  mode -->|"IPIP / VXLAN"| tun("隧道送到<br/>对端节点"):::cloud
+  mode -->|"BGP"| bgp("按 BGP 学到的<br/>下一跳转发"):::cloud
   local --> peer("对端 veth → Pod B"):::frontend
   tun --> peer
   bgp --> peer

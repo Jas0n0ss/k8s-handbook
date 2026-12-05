@@ -36,8 +36,8 @@ flowchart TB
   pod("Pod 的 volumes"):::frontend
   pod --> tmp("直接卷<br/>emptyDir · hostPath · nfs"):::external
   pod --> pvc("PVC<br/>存储申请"):::messagebus
-  pvc -- 绑定 --> pv[("PV<br/>存储资源")]:::database
-  sc("StorageClass<br/>经 CSI 按需创建"):::cloud -. 动态创建 .-> pv
+  pvc -->|"绑定"| pv[("PV<br/>存储资源")]:::database
+  sc("StorageClass<br/>经 CSI 按需创建"):::cloud -.->|"动态创建"| pv
 ```
 
 > 图：Pod 通过 volume 使用存储；PVC 是「存储申请」，PV 是「存储资源」。

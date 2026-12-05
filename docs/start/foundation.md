@@ -67,14 +67,14 @@ flowchart TB
     cr("containerd"):::backend
     rc("runc"):::backend
   end
-  sch -- 绑定 Pod --> api
-  cm -- watch / 写 status --> api
+  sch -->|"绑定 Pod"| api
+  cm -->|"watch / 写 status"| api
   api <--> etcd
-  api -- 下发 PodSpec --> kl
-  kl -- CRI --> cr -- OCI --> rc
-  kp -- watch Service --> api
-  cni("CNI 插件"):::cloud -. 分配 Pod IP .-> kl
-  csi("CSI 驱动"):::backend -. 挂载卷 .-> kl
+  api -->|"下发 PodSpec"| kl
+  kl -->|"CRI"| cr -->|"OCI"| rc
+  kp -->|"watch Service"| api
+  cni("CNI 插件"):::cloud -.->|"分配 Pod IP"| kl
+  csi("CSI 驱动"):::backend -.->|"挂载卷"| kl
 ```
 
 > 图：组件只与 API Server 对话，kubelet 只认 CRI，运行时不认识 Kubernetes API。
@@ -114,9 +114,9 @@ flowchart TB
   subgraph n2["节点 2"]
     br2("cni0 网桥"):::backend --> pb("Pod B<br/>10.244.2.7"):::frontend
   end
-  br1 -- "overlay / 路由" --> br2
-  dns("CoreDNS"):::security -. 解析 Service 名 .-> pa
-  pa -. 访问 Service VIP .-> kp("kube-proxy / eBPF"):::messagebus -. DNAT .-> pb
+  br1 -->|""overlay / 路由""| br2
+  dns("CoreDNS"):::security -.->|"解析 Service 名"| pa
+  pa -.->|"访问 Service VIP"| kp("kube-proxy / eBPF"):::messagebus -.->|"DNAT"| pb
 ```
 
 由此可以推出四条需要分别排查的路径：同 Pod 内容器之间、Pod 之间、Pod 到 Service、集群外到 Service。很多「网络不通」的问题，其实卡在第二条之外的 DNS 或 Service 选后端阶段。

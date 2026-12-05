@@ -39,8 +39,8 @@ Loki 只索引标签，不索引正文。`{namespace="default", pod="demoapp-xxx
 ```mermaid
 %% title: Loki 日志链路
 flowchart TB
-  al("Alloy<br/>DaemonSet"):::backend -- push --> gw("loki-gateway"):::security --> d("distributor"):::backend --> i("ingester"):::backend -- flush --> s3[("对象存储<br/>SeaweedFS S3")]:::database
-  g("Grafana<br/>看板"):::frontend -- LogQL --> gw
+  al("Alloy<br/>DaemonSet"):::backend -->|"push"| gw("loki-gateway"):::security --> d("distributor"):::backend --> i("ingester"):::backend -->|"flush"| s3[("对象存储<br/>SeaweedFS S3")]:::database
+  g("Grafana<br/>看板"):::frontend -->|"LogQL"| gw
   gw --> q("querier"):::backend
   q --> i
   q --> s3

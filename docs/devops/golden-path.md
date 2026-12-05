@@ -15,10 +15,10 @@ prereq: "CI/CD、Helm/Kustomize、Argo CD、Prometheus"
 %% title: 黄金路径：从提交到 SLO
 flowchart TB
   dev("应用仓库<br/>commit"):::external --> ci("CI<br/>build · test · scan · sign"):::backend
-  ci -- 推送 --> reg[("镜像仓库<br/>digest + SBOM")]:::database
-  ci -- 提交 digest --> gop("GitOps 仓库"):::frontend --> argo("Argo CD<br/>sync"):::cloud --> roll("Argo Rollouts<br/>canary"):::messagebus --> prom{{"Prometheus 分析<br/>错误率 / P95"}}:::security
-  prom -- 达标 --> prod("放量到 100%"):::cloud
-  prom -- 失败 --> abort("abort + 回滚"):::security
+  ci -->|"推送"| reg[("镜像仓库<br/>digest + SBOM")]:::database
+  ci -->|"提交 digest"| gop("GitOps 仓库"):::frontend --> argo("Argo CD<br/>sync"):::cloud --> roll("Argo Rollouts<br/>canary"):::messagebus --> prom{{"Prometheus 分析<br/>错误率 / P95"}}:::security
+  prom -->|"达标"| prod("放量到 100%"):::cloud
+  prom -->|"失败"| abort("abort + 回滚"):::security
   prod -.-> slo("SLO / 错误预算"):::security
 ```
 

@@ -38,7 +38,7 @@ flowchart TB
   src("Pod 日志 · kubelet journald"):::frontend --> fb("Fluent Bit<br/>每节点 DaemonSet"):::backend
   fb -- "k8s-cluster-* / k8s-node-*" --> co("ES coordinating<br/>:9200"):::security
   co --> da[("ES data 节点")]:::database
-  kb("Kibana :5601<br/>检索日志"):::frontend -- 检索 --> co
+  kb("Kibana :5601<br/>检索日志"):::frontend -->|"检索"| co
 ```
 
 > 图：Pod 日志与 kubelet 日志在节点侧汇入 Fluent Bit，coordinating 只做路由与聚合，数据落在 data 节点，Kibana 通过 9200 检索。

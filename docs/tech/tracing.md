@@ -33,12 +33,12 @@ prereq: "Prometheus 监控、日志与 ELK / Loki"
 ```mermaid
 %% title: 可观测性数据流
 flowchart TB
-  a("业务 Pod<br/>OTel SDK"):::frontend -- OTLP --> col("OTel Collector<br/>采样 · 脱敏"):::backend
-  a -- "/metrics · stdout" --> pl[("Prometheus · Loki<br/>指标与日志")]:::database
+  a("业务 Pod<br/>OTel SDK"):::frontend -->|"OTLP"| col("OTel Collector<br/>采样 · 脱敏"):::backend
+  a -->|""/metrics · stdout""| pl[("Prometheus · Loki<br/>指标与日志")]:::database
   col --> tj[("Tempo · Jaeger<br/>链路")]:::database
   tj --> g("Grafana<br/>用 trace_id 串起三者"):::frontend
   pl --> g
-  g -- 告警 --> am("Alertmanager"):::security
+  g -->|"告警"| am("Alertmanager"):::security
 ```
 
 > 图：应用同时产出三类信号，Collector 负责加工与分流，Grafana 用 trace_id 把三者拼回一次请求。

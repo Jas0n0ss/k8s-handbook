@@ -50,8 +50,8 @@ flowchart TB
     sb("sidecar 代理"):::messagebus --> b("app 容器"):::backend
   end
   sa == 双向 TLS ==> sb
-  i -. 证书 + 配置 .-> sa
-  i -. 证书 + 配置 .-> sb
+  i -.->|"证书 + 配置"| sa
+  i -.->|"证书 + 配置"| sb
 ```
 
 > 图：业务流量不经过控制面，控制面只发证书与配置；控制面挂掉时既有连接继续工作，但新配置不再生效。
