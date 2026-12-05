@@ -1,6 +1,6 @@
 # K8s Handbook 的 Mermaid 落地规范
 
-这份文档是本仓库 `Mermaid.vue` 渲染器的配套约束。SKILL.md 讲通用设计；这里讲**本仓库实际怎么落**。
+这份文档是本仓库 `Mermaid.vue` 渲染器的配套约束。[GUIDE.md](../GUIDE.md) 讲通用设计；这里讲**本仓库实际怎么落**。
 
 ## 1. 宿主约定
 
