@@ -1,0 +1,13 @@
+apiVersion: v2
+name: demo
+description: K8s 手册的 Helm 示例应用：Deployment、Service、Ingress、ConfigMap、hook 与 test
+type: application
+version: 0.2.0
+appVersion: "v1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - demo
+  - handbook
+maintainers:
+  - name: handbook
+    email: devops@404x.io
