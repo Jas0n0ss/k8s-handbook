@@ -66,7 +66,7 @@ flowchart TB
 | 升级 | 把集群从 1.36 升级到 1.37，全程业务不中断 | [install/kubeadm](/start/install/kubeadm#7-升级一次一个小版本) |
 | 灾难恢复 | 用 etcd 快照恢复一个“被误删了命名空间”的集群 | [ops/etcd-backup](/start/etcd-backup) |
 | 证书 | 用 `kubeadm certs check-expiration` 找出最早过期的证书并续期 | [install/kubeadm](/start/install/kubeadm) |
-| 工具对比 | 用 kubeasz、Kubespray 或 RKE2 再部署一次，说出它们比手动 kubeadm 多做了什么 | [install](/start/install/) |
+| 工具对比 | 用 kubeasz、KubeKey、Kubespray 或 RKE2 再部署一次，说出它们比手动 kubeadm 多做了什么 | [install](/start/install/) |
 | 排障 | 刻意制造故障：CNI 停止、DNS 异常、磁盘写满、镜像拉不到，逐个定位 | [周边技术栈](/appendix/ops-toolbox#排障工具箱) |
 
 认证：CKA 覆盖阶段 1、2 和阶段 4 的大部分内容；CKS 对应安全部分；CKAD 偏应用开发。见 [认证与 Kubestronaut](/appendix/ecosystem#8-认证与-kubestronaut)。

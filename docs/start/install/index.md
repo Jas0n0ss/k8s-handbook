@@ -15,8 +15,8 @@
 | [k3s](/start/install/k3s) | 单二进制，极轻量 | 内置 embedded etcd | 主流发行版、ARM | 边缘、树莓派、家用小主机 | 配置文件 + HA 步骤 |
 | [Talos Linux](/start/install/talos) | 专为 K8s 设计的不可变 OS，只能通过 API 管理 | 内置 VIP | 自带 OS | 追求不可变基础设施、少运维 | 配置生成 + VIP |
 | [Cluster API](/start/install/cluster-api) | 用 Kubernetes 管理 Kubernetes（声明式） | 由 provider 实现 | 由 provider 决定 | 多集群、云上或虚拟化平台批量交付 | 本地 Docker provider 实验 |
-| KubeKey | KubeSphere 出品的一键部署 | 内置 | 主流发行版 | 国内网络环境、配合 KubeSphere | 见下文 |
-| Sealos | 以镜像方式打包整个集群 | 内置 | 主流发行版 | 存量离线环境（集群镜像停在 v1.33） | 见下文 |
+| [KubeKey](/start/install/kubekey) | 单二进制 `kk`，inventory + config 两份 YAML，底层 kubeadm | 内置（local / kube-vip / haproxy） | 主流发行版 | 国内网络、离线交付、以后要上 KubeSphere | 完整 HA 步骤 + inventory/config |
+| [Sealos](/start/install/sealos) | 把整个集群打成 OCI 镜像，`sealos run` / `apply` | 内置（工作节点 lvscare，无需 VIP） | 主流发行版 | 存量集群维护、离线测试（集群镜像停在 v1.33） | Clusterfile 生成脚本 + HA 步骤 |
 
 各工具装出来的 Kubernetes 版本不同，跟着各页的版本说明走，不要混用：
 
@@ -24,6 +24,8 @@
 | --- | --- |
 | kubeadm | v1.37.3（`kubeadm-config.yaml` 里固定） |
 | Kubespray v2.32 / kubeasz 3.7.1 | 1.36 |
+| KubeKey v4.0.10 | v1.37.3（支持 v1.23–v1.37） |
+| Sealos v5.1.1 | v1.33.6（`labring/kubernetes` 最高版本，装不了 1.37） |
 | RKE2 / k3s | 安装脚本默认装当时最新的 stable（目前是 1.37）；要固定版本用 `INSTALL_RKE2_VERSION` / `INSTALL_K3S_VERSION` |
 | Talos v1.14 | 1.37 |
 | Cluster API 本地实验 | v1.37.0 |
@@ -38,7 +40,7 @@ flowchart TB
   q1("1 只是学原理？<br/>是 → kubeadm"):::security
   q2("2 批量交付很多集群？<br/>是 → Cluster API"):::security
   q3("3 边缘 / 小主机？<br/>是 → k3s"):::security
-  q4("4 国内网络、要中文文档？<br/>是 → kubeasz"):::security
+  q4("4 国内网络、要中文文档？<br/>是 → kubeasz / KubeKey"):::security
   q5("5 团队熟悉 Ansible？<br/>是 → Kubespray"):::security
   q6("6 要开箱加固？<br/>是 → RKE2<br/>否 → Talos"):::security
   q1 --> q2 --> q3 --> q4 --> q5 --> q6
@@ -48,7 +50,7 @@ flowchart TB
 
 建议的学习顺序：先用 kubeadm 手动搭一次（理解证书、etcd、静态 Pod、kubelet 的关系），再用 kubeasz、Kubespray 或 RKE2 做日常环境。
 
-如果主要障碍是网络：kubeasz 自带国内镜像和离线包，最省事；Kubespray 需要节点能访问 `registry.k8s.io` 和 `quay.io`，或者自己准备镜像仓库。
+如果主要障碍是网络：kubeasz 和 KubeKey 都自带国内源和离线包，最省事（KubeKey 能装 1.37，kubeasz 3.7.1 停在 1.36）；Kubespray 需要节点能访问 `registry.k8s.io` 和 `quay.io`，或者自己准备镜像仓库。
 
 ## 部署完成后的统一验收
 
@@ -99,27 +101,10 @@ flowchart TB
 | 安全 | RBAC 最小权限；Pod Security Admission 至少 `baseline`；审计日志 |
 | 恢复 | 应用数据备份（[Velero](/platform/velero)）+ 集群配置在 Git 中（[Argo CD](/tech/argocd-lab)） |
 
-## KubeKey 与 Sealos 速览
+## KubeKey 与 Sealos
 
-KubeKey（v4）：KubeSphere 出品，镜像源对国内网络友好，支持命令行和 Web 安装界面。
-
-```bash
-curl -sfL https://get-kk.kubesphere.io | sh -
-```
-
-```bash
-./kk create cluster
-```
-
-图形化安装（v4.0.0 起）：
-
-```bash
-./kk web --schema-path web-installer/schema --ui-path web-installer/dist
-```
-
-文档：https://github.com/kubesphere/kubekey
-
-Sealos：曾以「把整个集群打成镜像」的方式流行（`sealos run labring/kubernetes:<版本> ...`），但项目已转向桌面端应用交付，`labring/kubernetes` 集群镜像停留在 v1.33。新集群不建议再用它部署 Kubernetes 本身，存量离线环境可继续参考 https://sealos.io/docs 。
+- [KubeKey](/start/install/kubekey)：KubeSphere 社区维护，v4 用 `Inventory` + `Config` 两份 YAML 描述集群，一条 `kk create cluster` 装出 kubeadm 高可用集群，支持 `zone: cn` 国内源、离线包和 Web 安装界面。和 kubeasz 同样适合国内网络，并且能装 1.37。
+- [Sealos](/start/install/sealos)：把整个集群打成 OCI 镜像，离线交付体验最好；但 `labring/kubernetes` 集群镜像停在 v1.33，CLI 和组件镜像基本停更。只建议用于维护存量集群和离线测试。
 
 ## 本仓库的示例网络规划
 

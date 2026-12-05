@@ -6,7 +6,7 @@
 
 | 部分 | 内容 |
 | --- | --- |
-| 1 入门与集群 | 系统基础、学习路线、环境、kubeadm、部署工具对比（kubeadm HA、Kubespray、kubeasz、RKE2、k3s、Talos、Cluster API）、升级、etcd 备份、第一个应用 |
+| 1 入门与集群 | 系统基础、学习路线、环境、kubeadm、部署工具对比（kubeadm HA、Kubespray、kubeasz、KubeKey、Sealos、RKE2、k3s、Talos、Cluster API）、升级、etcd 备份、第一个应用 |
 | 2 核心与平台 | 架构、资源模型、Pod、工作负载、StatefulSet、配置、存储、网络、安全；调度、CNI、入口、存储、可观测、备份、Rancher/Harbor/Karmada |
 | 3 交付与实战 | Helm、Kustomize、Jenkins、GitLab、DevOps、GitOps、WordPress、Gitea、Ghost、Nextcloud、LunaTV、微服务、Spring Cloud Alibaba、生产级全链路、私有云、Homelab 自托管应用（20 组） |
 | 4 技术栈进阶 | 运行时、网络与 Service Mesh、存储与数据、可观测性与追踪、安全与策略、伸缩与平台工程、Serverless 与 AI、AKS / Terraform / Azure DevOps |

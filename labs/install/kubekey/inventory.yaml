@@ -1,0 +1,69 @@
+# KubeKey v4 inventory：3 控制面（etcd 同机）+ 2 工作节点
+# 在部署节点（cp-1）上执行：./kk create cluster -i inventory.yaml -c config.yaml
+apiVersion: kubekey.kubesphere.io/v1
+kind: Inventory
+metadata:
+  name: default
+spec:
+  hosts:
+    cp-1:
+      connector:
+        type: ssh
+        host: 192.168.2.11
+        port: 22
+        user: root
+        private_key: /root/.ssh/id_ed25519
+      internal_ipv4: 192.168.2.11
+    cp-2:
+      connector:
+        type: ssh
+        host: 192.168.2.12
+        port: 22
+        user: root
+        private_key: /root/.ssh/id_ed25519
+      internal_ipv4: 192.168.2.12
+    cp-3:
+      connector:
+        type: ssh
+        host: 192.168.2.13
+        port: 22
+        user: root
+        private_key: /root/.ssh/id_ed25519
+      internal_ipv4: 192.168.2.13
+    worker-1:
+      connector:
+        type: ssh
+        host: 192.168.2.21
+        port: 22
+        user: root
+        private_key: /root/.ssh/id_ed25519
+      internal_ipv4: 192.168.2.21
+    worker-2:
+      connector:
+        type: ssh
+        host: 192.168.2.22
+        port: 22
+        user: root
+        private_key: /root/.ssh/id_ed25519
+      internal_ipv4: 192.168.2.22
+  groups:
+    # 所有 Kubernetes 节点
+    k8s_cluster:
+      groups:
+        - kube_control_plane
+        - kube_worker
+    kube_control_plane:
+      hosts:
+        - cp-1
+        - cp-2
+        - cp-3
+    kube_worker:
+      hosts:
+        - worker-1
+        - worker-2
+    # etcd 与控制面同机（KubeKey 以 systemd 二进制方式安装）
+    etcd:
+      hosts:
+        - cp-1
+        - cp-2
+        - cp-3

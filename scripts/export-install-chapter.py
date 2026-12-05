@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = 'https://k8s.404x.io'
-PAGES = ['index', 'kubeadm', 'kubespray', 'kubeasz', 'rke2', 'k3s', 'talos', 'cluster-api']
+PAGES = ['index', 'kubeadm', 'kubespray', 'kubeasz', 'kubekey', 'sealos', 'rke2', 'k3s', 'talos', 'cluster-api']
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'exports' / 'k8s-cluster-install.md'
 
 CONTAINER_LABEL = {'info': '说明', 'tip': '提示', 'warning': '注意', 'danger': '警告', 'details': '详情'}

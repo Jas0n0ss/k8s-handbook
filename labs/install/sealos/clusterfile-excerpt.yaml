@@ -1,0 +1,34 @@
+# sealos gen 生成的 Clusterfile 中本文关心的片段（其余字段保持生成值）
+# gen-clusterfile.sh 会自动改好 podSubnet / serviceSubnet，这里供对照检查
+apiVersion: apps.sealos.io/v1beta1
+kind: Cluster
+metadata:
+  name: default
+spec:
+  hosts:
+    - ips: [192.168.2.11:22, 192.168.2.12:22, 192.168.2.13:22]
+      roles: [master, amd64]
+    - ips: [192.168.2.21:22, 192.168.2.22:22]
+      roles: [node, amd64]
+  image:
+    - docker.io/labring/kubernetes:v1.33.6
+    - docker.io/labring/helm:v3.19.2
+  ssh:
+    user: root
+    port: 22
+    passwd: ChangeMe-root
+---
+apiVersion: kubeadm.k8s.io/v1beta3   # apiVersion 以 sealos gen 生成的为准
+kind: ClusterConfiguration
+networking:
+  dnsDomain: cluster.local
+  podSubnet: 10.244.0.0/16
+  serviceSubnet: 10.96.0.0/12
+---
+apiVersion: kubeproxy.config.k8s.io/v1alpha1
+kind: KubeProxyConfiguration
+# Sealos 默认就是 IPVS，并把 lvscare 的 VIP 排除在 kube-proxy 的清理范围之外
+mode: ipvs
+ipvs:
+  excludeCIDRs:
+    - 10.103.97.2/32
