@@ -74,6 +74,15 @@ const newIdempotencyKey = () => (crypto.randomUUID
 const dot = document.querySelector('#dot');
 const statusText = document.querySelector('#status-text');
 
+// 浏览器只负责生成 W3C traceparent；真正的 span 由 web/order 上报。
+// 要连浏览器渲染、资源加载也纳入 trace，需要再接 OTel JS SDK。
+function newTraceparent() {
+  const b = new Uint8Array(24);
+  crypto.getRandomValues(b);
+  const hex = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return `00-${hex.slice(0, 32)}-${hex.slice(32, 48)}-01`;
+}
+
 function setStatus(kind, text) {
   dot.className = 'dot ' + kind;
   statusText.textContent = text;
@@ -96,7 +105,8 @@ async function submit(e) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Idempotency-Key': pendingKey
+        'Idempotency-Key': pendingKey,
+        traceparent: newTraceparent()
       },
       body: JSON.stringify(payload)
     });
@@ -117,7 +127,9 @@ async function submit(e) {
 async function refresh() {
   const tbody = document.querySelector('#orders');
   try {
-    const res = await fetch('/api/orders?limit=10');
+    const res = await fetch('/api/orders?limit=10', {
+      headers: { traceparent: newTraceparent() }
+    });
     const data = await res.json();
     const rows = data.items || data || [];
     if (!rows.length) {

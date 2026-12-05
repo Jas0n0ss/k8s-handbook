@@ -44,6 +44,12 @@ spec:
           env:
             - name: ORDER_SERVICE_URL
               value: http://order-service:8080
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.observability.svc.cluster.local:4318
+            - name: OTEL_SERVICE_NAME
+              value: web
+            - name: OTEL_TRACES_SAMPLER
+              value: parentbased_always_on
           resources:
             requests:
               cpu: 50m

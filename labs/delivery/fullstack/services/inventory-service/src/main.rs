@@ -3,11 +3,17 @@ mod otel;
 mod stock;
 mod store;
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Request, State};
 use axum::http::{StatusCode, header};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use opentelemetry::global;
+use opentelemetry::propagation::Extractor;
+use opentelemetry_sdk::propagation::TraceContextPropagator;
+use tracing::Instrument;
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 use prometheus::{Encoder, Histogram, HistogramOpts, IntCounterVec, Opts, Registry, TextEncoder};
 use serde::Serialize;
 use serde_json::json;
@@ -71,6 +77,8 @@ struct AppState {
 
 #[tokio::main]
 async fn main() {
+    // 即使没有 exporter，也要设置 W3C 传播器；这样本地/E2E 仍能验证 traceparent。
+    global::set_text_map_propagator(TraceContextPropagator::new());
     let provider = otel::init("inventory-service");
 
     let namespace = env("NACOS_NAMESPACE", "shop");
@@ -144,7 +152,8 @@ async fn main() {
         .route("/healthz", get(|| async { "ok" }))
         .route("/readyz", get(|| async { "ready" }))
         .route("/metrics", get(metrics))
-        .with_state(state);
+        .with_state(state)
+        .layer(middleware::from_fn(trace_http));
 
     let addr = format!("0.0.0.0:{}", env("PORT", "8080"));
     tracing::info!(%addr, "inventory-service listening");
@@ -163,6 +172,36 @@ async fn main() {
 struct ReserveRequest {
     sku: String,
     qty: i64,
+}
+
+struct HeaderExtractor<'a>(&'a axum::http::HeaderMap);
+
+impl Extractor for HeaderExtractor<'_> {
+    fn get(&self, key: &str) -> Option<&str> {
+        self.0.get(key).and_then(|v| v.to_str().ok())
+    }
+
+    fn keys(&self) -> Vec<&str> {
+        self.0.keys().map(|k| k.as_str()).collect()
+    }
+}
+
+/// 从入站请求提取 traceparent，创建 server span，并把 handler future 包进该 span。
+async fn trace_http(req: Request, next: Next) -> Response {
+    let parent = global::get_text_map_propagator(|p| p.extract(&HeaderExtractor(req.headers())));
+    let method = req.method().clone();
+    let path = req.uri().path().to_owned();
+    let span = tracing::info_span!(
+        "http.server",
+        http.method = %method,
+        http.target = %path,
+        http.status_code = tracing::field::Empty,
+        otel.kind = "server",
+    );
+    let _ = span.set_parent(parent);
+    let response = next.run(req).instrument(span.clone()).await;
+    span.record("http.status_code", response.status().as_u16());
+    response
 }
 
 async fn reserve(State(state): State<AppState>, Json(req): Json<ReserveRequest>) -> Response {

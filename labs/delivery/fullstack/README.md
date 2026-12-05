@@ -44,6 +44,7 @@ observability/
   loki/  tempo/       日志与链路后端
   grafana/             数据源与大盘
   alertmanager/        告警路由 + 飞书桥接
+  tracing/             全链路 trace 验证脚本（trace-demo.sh）
 scripts/               安装、验收、冒烟、清理
 ```
 

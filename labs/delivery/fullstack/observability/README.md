@@ -39,6 +39,13 @@ curl -s localhost:8889/metrics | head
 
 Grafana：`http://grafana.home.arpa`，`admin` / `values.yaml` 中的密码。打开「Shop 全链路」大盘。
 
+跨服务 trace 验证：
+
+```bash
+cd tracing
+SHOP_URL=http://shop.home.arpa ./trace-demo.sh
+```
+
 告警演练：
 
 ```bash

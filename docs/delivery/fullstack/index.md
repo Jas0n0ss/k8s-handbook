@@ -263,6 +263,7 @@ echo "192.168.2.220 shop.home.arpa argocd.home.arpa grafana.home.arpa nacos.home
 | [密钥与身份](secrets-oidc) | Secret 不进 Git，入口从共享 Key 升级到 OIDC | Vault 同步 Secret，OIDC 登录成功 |
 | [供应链签名与准入](supply-chain) | 镜像签名、SBOM 与 Kyverno 验签 | 未签名镜像被准入拒绝 |
 | [韧性验证](resilience) | Chaos Mesh、k6 与备份恢复 | 故障中不雪崩，恢复行数一致 |
+| [全链路追踪](tracing) | 浏览器 → 四服务 → Kafka 的同一 trace | Tempo 里四个服务 span 齐全 |
 
 ## 与现有章节的关系
 
@@ -272,7 +273,7 @@ echo "192.168.2.220 shop.home.arpa argocd.home.arpa grafana.home.arpa nacos.home
 
 ## 小结
 
-这套实战的产出一共有八样，缺一不可：
+这套实战的产出一共有九样，缺一不可：
 
 1. 一条从 `git push` 触发、带测试、扫描、签名与准入的流水线；
 2. 一个只记录期望状态、能被 Argo CD 收敛的部署仓库；
@@ -281,6 +282,7 @@ echo "192.168.2.220 shop.home.arpa argocd.home.arpa grafana.home.arpa nacos.home
 5. 一个从指标到飞书的告警闭环；
 6. 一套不进 Git 的密钥与可追溯的 OIDC 身份；
 7. 一条「构建 → 签名 → 验签准入」的供应链；
-8. 一组可重复的混沌、压测与恢复演练。
+8. 一组可重复的混沌、压测与恢复演练；
+9. 一条从浏览器到 Kafka 的完整 trace。
 
 下一章从代码仓库开始。先把「提交发生在哪里、谁触发流水线」定下来，后面的自动化才有起点。

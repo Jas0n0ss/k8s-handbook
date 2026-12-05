@@ -165,6 +165,7 @@ export const STRUCTURE: Part[] = [
           'delivery/fullstack/secrets-oidc',
           'delivery/fullstack/supply-chain',
           'delivery/fullstack/resilience',
+          'delivery/fullstack/tracing',
         ],
       },
       {

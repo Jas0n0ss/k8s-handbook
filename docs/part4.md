@@ -64,6 +64,7 @@
   - [密钥与身份](delivery/fullstack/secrets-oidc)
   - [供应链签名与准入](delivery/fullstack/supply-chain)
   - [韧性验证](delivery/fullstack/resilience)
+  - [全链路追踪](delivery/fullstack/tracing)
 - [传统应用](delivery/wordpress)
   - [LunaTV](delivery/lunatv)
 - [微服务](delivery/microservices)
