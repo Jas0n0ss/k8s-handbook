@@ -1,0 +1,39 @@
+# 生产环境：三个副本、固定 tag、更严的探针与资源
+replicaCount: 3
+image:
+  tag: "v1.1"
+logLevel: warn
+existingSecret: demo-secret
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+probes:
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 3
+  liveness:
+    path: /livez
+    initialDelaySeconds: 15
+    periodSeconds: 10
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+  hosts:
+    - host: demo.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: demo-tls
+      hosts:
+        - demo.home.arpa

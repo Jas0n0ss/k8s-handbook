@@ -1,0 +1,86 @@
+# 默认值：helm template / helm install 不传 -f 时使用
+replicaCount: 2
+
+image:
+  repository: ikubernetes/demoapp
+  tag: ""                       # 为空时回退到 Chart.yaml 的 appVersion
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# 应用配置：渲染进 ConfigMap，再由 Deployment 用 envFrom 注入
+logLevel: info
+publicUrl: ""                   # 为空时按 ingress 的第一个 host 推导
+
+serviceAccount:
+  create: true
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: traefik
+  annotations: {}
+  hosts:
+    - host: helm-demo.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+probes:
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 3
+    periodSeconds: 5
+  liveness:
+    path: /livez
+    initialDelaySeconds: 10
+    periodSeconds: 10
+
+env: []
+envFrom: []
+
+# 非空时，从外部 Secret 注入 SECRET_KEY（values 里不放密码）
+existingSecret: ""
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# 升级前的迁移 Job（helm.sh/hook: pre-install,pre-upgrade）
+maintenance:
+  enabled: true
+  image: busybox:1.36
+  command:
+    - sh
+    - -c
+    - 'echo "migrate schema at $(date -u +%FT%TZ)"'
+  backoffLimit: 1

@@ -1,0 +1,26 @@
+{{- if .Values.maintenance.enabled -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "demo.fullname" . }}-migrate
+  labels:
+    {{- include "demo.labels" . | nindent 4 }}
+  annotations:
+    # 安装前和升级前各跑一次；失败会阻塞本次发布
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.maintenance.backoffLimit }}
+  template:
+    metadata:
+      labels:
+        {{- include "demo.selectorLabels" . | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ .Values.maintenance.image | quote }}
+          command:
+            {{- toYaml .Values.maintenance.command | nindent 12 }}
+{{- end }}

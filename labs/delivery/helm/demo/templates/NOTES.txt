@@ -1,0 +1,13 @@
+{{ .Chart.Name }} {{ .Chart.Version }} 已安装到命名空间 {{ .Release.Namespace }}。
+
+访问地址：
+  {{ include "demo.publicUrl" . }}
+
+检查：
+  kubectl -n {{ .Release.Namespace }} get deploy,svc,ingress -l app.kubernetes.io/instance={{ .Release.Name }}
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+配置项：
+  replicas = {{ .Values.replicaCount }}
+  image    = {{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+  logLevel = {{ .Values.logLevel }}
