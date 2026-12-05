@@ -22,6 +22,7 @@ export const STRUCTURE: Part[] = [
         title: '集群安装',
         children: [
           'start/install/index',
+          'start/install/virtualization',
           'start/install/kubeadm',
           'start/install/kubespray',
           'start/install/kubeasz',
