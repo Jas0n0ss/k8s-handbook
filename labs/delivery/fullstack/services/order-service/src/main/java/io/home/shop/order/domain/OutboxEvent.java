@@ -44,15 +44,24 @@ public class OutboxEvent {
     @Column(name = "last_error", length = 512)
     private String lastError;
 
+    @Column(name = "trace_parent", length = 64)
+    private String traceParent;
+
     protected OutboxEvent() {
     }
 
     public OutboxEvent(String aggregateType, String aggregateId, String eventType, String payload) {
+        this(aggregateType, aggregateId, eventType, payload, null);
+    }
+
+    public OutboxEvent(String aggregateType, String aggregateId, String eventType, String payload,
+                       String traceParent) {
         this.id = UUID.randomUUID().toString();
         this.aggregateType = aggregateType;
         this.aggregateId = aggregateId;
         this.eventType = eventType;
         this.payload = payload;
+        this.traceParent = traceParent;
         this.attempts = 0;
         this.createdAt = LocalDateTime.now();
         this.nextAttemptAt = this.createdAt;
@@ -67,6 +76,10 @@ public class OutboxEvent {
         if (this.nextAttemptAt == null) {
             this.nextAttemptAt = now;
         }
+    }
+
+    public String getTraceParent() {
+        return traceParent;
     }
 
     public void markPublished() {

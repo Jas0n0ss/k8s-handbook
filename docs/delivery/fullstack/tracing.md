@@ -315,7 +315,7 @@ kubectl -n data run kafka-cli --rm -it --restart=Never \
 
 如果 Java Agent 的 Kafka instrumentation 生效，Tempo 里会看到一个 `order-service` 的 producer span，名称通常包含 `order-events publish` 或 `send`。它**不一定是**原 HTTP trace 的 child：outbox relay 是定时任务，正确建模是 Span Link。
 
-当前 demo 只做到「生产端可见」；如果要做完整的异步链路，按下一节改造。
+当前 demo 已经把订单 span 的 `traceparent` 落到 `outbox_events.trace_parent`，relay 会生成 `outbox.publish` 并 link 回原 trace，同时把上下文注入 Kafka header。demo 没有 Kafka 消费者，所以 trace 到生产端为止；消费者侧按下一节的方式 `extract` 即可续接。
 
 ## 异步 outbox 的 Span Link
 
@@ -367,7 +367,32 @@ W3CTraceContextPropagator.getInstance().inject(
     (carrier, key, value) -> carrier.add(key, value.getBytes(StandardCharsets.UTF_8)));
 ```
 
-这部分当前 demo 还没有落库 `trace_parent`，属于下一轮改造；先把同步链路跑通，再决定是否值得为异步链路增加一列和一次迁移。
+当前 demo 已用 Flyway `V4__outbox_trace_parent.sql` 落库 `trace_parent`，并在 [`OutboxService.java`](https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/delivery/fullstack/services/order-service/src/main/java/io/home/shop/order/service/OutboxService.java) 里创建 `outbox.publish` span、注入 Kafka header。消费者侧只需要：
+
+```java
+SpanContext remote = W3CTraceContextPropagator.getInstance()
+    .extract(Context.current(), record.headers(), new TextMapGetter<Headers>() {
+        @Override
+        public Iterable<String> keys(Headers carrier) {
+            return () -> java.util.stream.StreamSupport
+                .stream(carrier.spliterator(), false)
+                .map(Header::key).iterator();
+        }
+
+        @Override
+        public String get(Headers carrier, String key) {
+            Header header = carrier.lastHeader(key);
+            return header == null ? null : new String(header.value(), StandardCharsets.UTF_8);
+        }
+    });
+Span child = tracer.spanBuilder("consumer.process")
+    .setParent(Context.current().with(Span.wrap(remote)))
+    .startSpan();
+```
+
+`Header` 来自 `org.apache.kafka.common.header.Header`；`TextMapGetter` 来自 `io.opentelemetry.context.propagation.TextMapGetter`。
+
+Tempo 里会看到两条 trace：原 HTTP trace，以及以 Span Link 关联的 `outbox.publish` trace。
 
 ## 常见问题与排错
 
