@@ -10,6 +10,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -77,7 +86,8 @@ public class OutboxService {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("serialize order event failed", e);
         }
-        repository.save(new OutboxEvent("order", order.getId(), "order.confirmed", payload));
+        repository.save(new OutboxEvent(
+                "order", order.getId(), "order.confirmed", payload, TraceContext.currentTraceParent()));
     }
 
     /**
@@ -88,22 +98,56 @@ public class OutboxService {
     public int publishBatch() {
         List<OutboxEvent> events = repository.lockPending(batchSize);
         for (OutboxEvent event : events) {
+            Span publish = null;
             try {
-                kafka.send(TOPIC, event.getAggregateId(), event.getPayload())
-                        .get(3, TimeUnit.SECONDS);
+                SpanContext origin = TraceContext.parse(event.getTraceParent());
+                ProducerRecord<String, String> record =
+                        new ProducerRecord<>(TOPIC, event.getAggregateId(), event.getPayload());
+                if (origin.isValid()) {
+                    publish = GlobalOpenTelemetry.getTracer("order-service")
+                            .spanBuilder("outbox.publish")
+                            .addLink(origin)
+                            .startSpan();
+                }
+                try (Scope ignored = publish == null ? null : publish.makeCurrent()) {
+                    if (publish != null) {
+                        W3CTraceContextPropagator.getInstance().inject(
+                                Context.current(), record.headers(),
+                                (headers, key, value) ->
+                                        headers.add(key, value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                        kafka.send(record).get(3, TimeUnit.SECONDS);
+                    } else {
+                        kafka.send(TOPIC, event.getAggregateId(), event.getPayload())
+                                .get(3, TimeUnit.SECONDS);
+                    }
+                }
+                if (publish != null) {
+                    publish.setStatus(StatusCode.OK);
+                }
                 event.markPublished();
                 published.increment();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                if (publish != null) {
+                    publish.setStatus(StatusCode.ERROR, "interrupted");
+                }
                 event.markFailed("interrupted");
                 failed.increment();
                 log.warn("outbox publish interrupted for {}", event.getId());
                 break;
             } catch (Exception e) {
+                if (publish != null) {
+                    publish.recordException(e);
+                    publish.setStatus(StatusCode.ERROR, rootMessage(e));
+                }
                 event.markFailed(rootMessage(e));
                 failed.increment();
                 log.warn("outbox publish failed for {} attempt {}: {}",
                         event.getId(), event.getAttempts(), rootMessage(e));
+            } finally {
+                if (publish != null) {
+                    publish.end();
+                }
             }
         }
         repository.saveAll(events);
