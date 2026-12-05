@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# 在已创建的 Rocky 主机上装一个 k3s 集群（可选）。
+# 在已创建的 Rocky / Ubuntu / openEuler 主机上装一个 k3s 集群（可选）。
 # 用法：LAB_IPS="192.168.2.11 192.168.2.12 192.168.2.13" ./rocky-k3s.sh
+#       Ubuntu / openEuler 节点加 SSH_USER=ubuntu / SSH_USER=openeuler
 set -euo pipefail
 
 LAB_IPS="${LAB_IPS:?请设置 LAB_IPS，例如 \"192.168.2.11 192.168.2.12 192.168.2.13\"}"
@@ -24,6 +25,10 @@ command -v ssh >/dev/null || die "缺少 ssh"
 
 VERSION_ENV=""
 if [ -n "$K3S_VERSION" ]; then VERSION_ENV="INSTALL_K3S_VERSION='${K3S_VERSION}'"; fi
+# k3s-selinux 只发布了 RHEL/CentOS 系 RPM；openEuler 上跳过，避免安装脚本找不到对应仓库。
+if ssh_to "$FIRST" "test -f /etc/openEuler-release"; then
+  VERSION_ENV="${VERSION_ENV} INSTALL_K3S_SKIP_SELINUX_RPM=true"
+fi
 
 log "首节点 $FIRST 安装 k3s server"
 ssh_to "$FIRST" "curl -sfL https://get.k3s.io | ${VERSION_ENV} INSTALL_K3S_EXEC='${K3S_EXEC_SERVER}' sh -"

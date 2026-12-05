@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Proxmox VE：qm + cloud-init（Rocky）或 raw 磁盘（Talos）。
+# Proxmox VE：qm + cloud-init（Rocky / Ubuntu / openEuler）或 raw 磁盘（Talos）。
 # 在 PVE 宿主机上以 root 执行。
 
 PVE_STORAGE="${PVE_STORAGE:-local-lvm}"
@@ -8,10 +8,9 @@ PVE_IMAGE_DIR="${PVE_IMAGE_DIR:-/var/lib/vz/template/iso}"
 
 prepare_image() {
   mkdir -p "$PVE_IMAGE_DIR"
-  if [ "$GUEST" = "rocky" ]; then
-    ROCKY_IMAGE="$PVE_IMAGE_DIR/rocky-9-cloud.qcow2"
-    download "$ROCKY_IMAGE_URL" "$ROCKY_IMAGE"
-    IMAGE="$ROCKY_IMAGE"
+  if [ "$GUEST" != "talos" ]; then
+    cloud_image "$PVE_IMAGE_DIR" qemu-guest-agent
+    IMAGE="$CLOUD_IMAGE"
     IMAGE_FORMAT="qcow2"
   else
     local name="talos-${TALOS_VERSION:-custom}-metal-amd64.raw"
@@ -35,8 +34,8 @@ prepare_image() {
 
 wait_guest_ip() {
   local vmid="$1"
-  # Rocky 云镜像带 qemu-guest-agent 时可直接拿到地址；Talos 没有 agent。
-  if [ "$GUEST" = "rocky" ]; then
+  # cloud-init 系统带 qemu-guest-agent 时可直接拿到地址；Talos 没有 agent。
+  if [ "$GUEST" != "talos" ]; then
     if run qm guest cmd "$vmid" network-get-interfaces >/dev/null 2>&1; then
       run qm guest cmd "$vmid" network-get-interfaces
     else
@@ -86,15 +85,26 @@ provision() {
     fi
 
     run qm set "$vmid" --scsi0 "$volume" --boot order=scsi0
-    run qm set "$vmid" --serial0 socket --vga serial0
+    if [ "$GUEST" = "talos" ]; then
+      run qm set "$vmid" --serial0 socket --vga serial0
+    else
+      # 云镜像只有几 GB，按 --disk 扩容；cloud-init growpart 首次启动时扩分区。
+      run qm resize "$vmid" scsi0 "$VM_DISK" || warn "磁盘已不小于 $VM_DISK，保持原大小"
+      # openEuler 镜像的内核参数不一定带 ttyS0，保留默认 VGA 控制台。
+      if [ "$GUEST" = "openeuler" ]; then
+        run qm set "$vmid" --serial0 socket
+      else
+        run qm set "$vmid" --serial0 socket --vga serial0
+      fi
+    fi
 
-    if [ "$GUEST" = "rocky" ]; then
+    if [ "$GUEST" != "talos" ]; then
       check_ssh_key
       local ipconfig="ip=dhcp"
       if [ "$IP_MODE" = "static" ]; then ipconfig="ip=${ip}/${IP_CIDR},gw=${IP_GATEWAY}"; fi
       run qm set "$vmid" \
         --ide2 "${PVE_STORAGE}:cloudinit" \
-        --ciuser rocky \
+        --ciuser "$(guest_user)" \
         --sshkeys "$SSH_PUBLIC_KEY" \
         --ipconfig0 "$ipconfig" \
         --nameserver "$IP_DNS"
@@ -105,15 +115,15 @@ provision() {
     log "已启动 $name；配置："
     run qm config "$vmid" | sed -n '1,24p'
     wait_guest_ip "$vmid"
-    if [ "$GUEST" = "rocky" ] && [ "$IP_MODE" = "static" ]; then
-      log "静态地址：$ip（SSH: ssh rocky@$ip）"
+    if [ "$GUEST" != "talos" ] && [ "$IP_MODE" = "static" ]; then
+      log "静态地址：$ip（SSH: ssh $(guest_user)@$ip）"
     fi
   done
 
   cat <<EOF
 
 下一步：
-  Rocky: ssh rocky@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh
+  Rocky / Ubuntu / openEuler: ssh $(guest_user)@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh（SSH_USER=$(guest_user)）
   Talos: 用 talosctl 对每台节点 apply-config，再 bootstrap
   DHCP 环境请在路由器/PVE 里按 MAC 做地址保留，否则 Talos 的 IP 只能从租约查。
 

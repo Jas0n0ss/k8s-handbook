@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# VMware Workstation：qm 镜像转 vmdk，手写 .vmx，vmrun 启动。
+# VMware Workstation：云镜像 / Talos raw 转 vmdk，手写 .vmx，vmrun 启动。
 # 支持 Linux/macOS/Windows 的 vmrun；Windows 请在 WSL/Git Bash 里执行。
 
 WORKSTATION_DIR="${WORKSTATION_DIR:-$HOME/vmware/k8s-lab}"
 VMRUN="${VMRUN:-}"
+# openEuler 官方 x86_64 qcow2 按 BIOS 引导处理，其余默认 EFI；可用 WORKSTATION_FIRMWARE 覆盖。
+if [ "$GUEST" = "openeuler" ]; then WORKSTATION_FIRMWARE="${WORKSTATION_FIRMWARE:-bios}"; else WORKSTATION_FIRMWARE="${WORKSTATION_FIRMWARE:-efi}"; fi
+case "$GUEST" in
+  ubuntu) WORKSTATION_GUEST_OS="${WORKSTATION_GUEST_OS:-ubuntu-64}" ;;
+  openeuler|talos) WORKSTATION_GUEST_OS="${WORKSTATION_GUEST_OS:-other5xlinux-64}" ;;
+  *) WORKSTATION_GUEST_OS="${WORKSTATION_GUEST_OS:-rockylinux-64}" ;;
+esac
 
 find_vmrun() {
   if [ -n "$VMRUN" ] && [ -x "$VMRUN" ]; then return 0; fi
@@ -22,11 +29,12 @@ find_vmrun() {
 prepare_image() {
   mkdir -p "$WORKSTATION_DIR/images"
   require_cmd qemu-img
-  if [ "$GUEST" = "rocky" ]; then
-    local qcow="$WORKSTATION_DIR/images/rocky-9-cloud.qcow2"
-    download "$ROCKY_IMAGE_URL" "$qcow"
-    DISK_VMDK="$WORKSTATION_DIR/images/rocky-9-cloud.vmdk"
-    [ -s "$DISK_VMDK" ] || run qemu-img convert -f qcow2 -O vmdk -o subformat=monolithicSparse "$qcow" "$DISK_VMDK"
+  if [ "$GUEST" != "talos" ]; then
+    cloud_image "$WORKSTATION_DIR/images" open-vm-tools
+    local sized="${CLOUD_IMAGE%.qcow2}-${VM_DISK}.qcow2"
+    resized_copy "$CLOUD_IMAGE" "$sized"
+    DISK_VMDK="${sized%.qcow2}.vmdk"
+    [ -s "$DISK_VMDK" ] || run qemu-img convert -f qcow2 -O vmdk -o subformat=monolithicSparse "$sized" "$DISK_VMDK"
   else
     if [ -z "$TALOS_IMAGE_URL" ]; then
       TALOS_IMAGE_URL="https://github.com/siderolabs/talos/releases/download/${TALOS_VERSION}/metal-amd64.raw.xz"
@@ -50,8 +58,8 @@ write_vmx() {
 config.version = "8"
 virtualHW.version = "20"
 displayName = "${name}"
-guestOS = "rockylinux-64"
-firmware = "efi"
+guestOS = "${WORKSTATION_GUEST_OS}"
+firmware = "${WORKSTATION_FIRMWARE}"
 memsize = "${VM_MEMORY}"
 numvcpus = "${VM_CPU}"
 scsi0.present = "TRUE"
@@ -87,7 +95,7 @@ provision() {
     mkdir -p "$dir"
     run cp "$DISK_VMDK" "$dir/disk.vmdk"
 
-    if [ "$GUEST" = "rocky" ]; then
+    if [ "$GUEST" != "talos" ]; then
       check_ssh_key
       seed_iso "$dir" "$name" "$SSH_PUBLIC_KEY"
       seed="yes"
@@ -98,7 +106,7 @@ provision() {
       printf '+ %q -T ws start %q nogui\n' "$VMRUN" "$dir/$name.vmx"
     else
       "$VMRUN" -T ws start "$dir/$name.vmx" nogui
-      if [ "$GUEST" = "rocky" ]; then
+      if [ "$GUEST" != "talos" ]; then
         "$VMRUN" -T ws getGuestIPAddress "$dir/$name.vmx" -wait 2>/dev/null || warn "$name 暂无 VMware Tools IP；请在 DHCP 租约里查 MAC。"
       else
         warn "Talos 没有 VMware Tools；请在 DHCP 租约或 Workstation 控制台查 IP。"
@@ -109,7 +117,7 @@ provision() {
   cat <<EOF2
 
 下一步：
-  Rocky: ssh rocky@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh
+  Rocky / Ubuntu / openEuler: ssh $(guest_user)@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh（SSH_USER=$(guest_user)）
   Talos: 用 talosctl apply-config；Workstation 里用 VM → Power → 打开控制台查看维护模式 IP
   Workstation 的 DHCP 租约在虚拟网络编辑器 / 路由器里查 MAC。
 EOF2

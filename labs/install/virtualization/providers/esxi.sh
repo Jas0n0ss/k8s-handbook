@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
-# VMware ESXi：govc 创建 VM，Rocky 用 cloud-init seed ISO，Talos 用 raw 转 vmdk。
+# VMware ESXi：govc 创建 VM，Rocky / Ubuntu / openEuler 用 cloud-init seed ISO，Talos 用 raw 转 vmdk。
 
 ESXI_DATASTORE="${ESXI_DATASTORE:-datastore1}"
 ESXI_NETWORK="${ESXI_NETWORK:-VM Network}"
 ESXI_RESOURCE_POOL="${ESXI_RESOURCE_POOL:-/Resources}"
-ESXI_FIRMWARE="${ESXI_FIRMWARE:-efi}"
+# openEuler 官方 x86_64 qcow2 按 BIOS 引导处理，其余默认 EFI；可用 ESXI_FIRMWARE 覆盖。
+if [ "$GUEST" = "openeuler" ]; then ESXI_FIRMWARE="${ESXI_FIRMWARE:-bios}"; else ESXI_FIRMWARE="${ESXI_FIRMWARE:-efi}"; fi
+case "$GUEST" in
+  ubuntu) ESXI_GUEST_ID="${ESXI_GUEST_ID:-ubuntu64Guest}" ;;
+  openeuler) ESXI_GUEST_ID="${ESXI_GUEST_ID:-other5xLinux64Guest}" ;;
+  talos) ESXI_GUEST_ID="${ESXI_GUEST_ID:-other5xLinux64Guest}" ;;
+  *) ESXI_GUEST_ID="${ESXI_GUEST_ID:-rhel9_64Guest}" ;;
+esac
 ESXI_IMAGE_DIR="${ESXI_IMAGE_DIR:-$IMAGE_DIR/esxi}"
 
 prepare_image() {
   mkdir -p "$ESXI_IMAGE_DIR"
   require_cmd qemu-img
-  if [ "$GUEST" = "rocky" ]; then
-    local qcow="$ESXI_IMAGE_DIR/rocky-9-cloud.qcow2"
-    download "$ROCKY_IMAGE_URL" "$qcow"
-    DISK_VMDK="$ESXI_IMAGE_DIR/rocky-9-cloud.vmdk"
-    [ -s "$DISK_VMDK" ] || run qemu-img convert -f qcow2 -O vmdk -o subformat=streamOptimized "$qcow" "$DISK_VMDK"
+  if [ "$GUEST" != "talos" ]; then
+    cloud_image "$ESXI_IMAGE_DIR" open-vm-tools
+    local sized="${CLOUD_IMAGE%.qcow2}-${VM_DISK}.qcow2"
+    resized_copy "$CLOUD_IMAGE" "$sized"
+    DISK_VMDK="${sized%.qcow2}.vmdk"
+    [ -s "$DISK_VMDK" ] || run qemu-img convert -f qcow2 -O vmdk -o subformat=streamOptimized "$sized" "$DISK_VMDK"
   else
     if [ -z "$TALOS_IMAGE_URL" ]; then
       TALOS_IMAGE_URL="https://github.com/siderolabs/talos/releases/download/${TALOS_VERSION}/metal-amd64.raw.xz"
@@ -56,14 +64,14 @@ provision() {
       -net "$ESXI_NETWORK" \
       -net.adapter vmxnet3 \
       -firmware "$ESXI_FIRMWARE" \
-      -g rhel9_64Guest \
+      -g "$ESXI_GUEST_ID" \
       -m "$VM_MEMORY" \
       -c "$VM_CPU" \
       -disk "$ESXI_DATASTORE/$name/disk.vmdk" \
       -disk.controller pvscsi \
       -on=false "$name"
 
-    if [ "$GUEST" = "rocky" ]; then
+    if [ "$GUEST" != "talos" ]; then
       check_ssh_key
       seed="$ESXI_IMAGE_DIR/seed-${name}"
       seed_iso "$seed" "$name" "$SSH_PUBLIC_KEY"
@@ -75,7 +83,7 @@ provision() {
     run govc vm.power -on "$name"
     sleep 5
     govc device.info -vm "$name" 2>/dev/null | grep -E 'MAC Address|Summary' || true
-    if [ "$GUEST" = "rocky" ]; then
+    if [ "$GUEST" != "talos" ]; then
       govc guest.ip -vm "$name" 2>/dev/null || warn "$name 无 VMware Tools IP；请在 DHCP 租约里查 MAC。"
     else
       warn "Talos 没有 VMware Tools；请在 DHCP 租约或 ESXi 控制台查 IP。"
@@ -85,7 +93,7 @@ provision() {
   cat <<EOF2
 
 下一步：
-  Rocky: ssh rocky@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh
+  Rocky / Ubuntu / openEuler: ssh $(guest_user)@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh（SSH_USER=$(guest_user)）
   Talos: 用 talosctl apply-config；ESXi 需在 VM 选项里确认串口/EFI 与 ISO 一致
   ESXi 的 DHCP 租约在 "网络 → 端口组 → 虚拟机" 或路由器里查 MAC。
 EOF2
