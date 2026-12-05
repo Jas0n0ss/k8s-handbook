@@ -1,6 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="15" fill="#0A0F1C"/>
-  <path d="M21 17v30M21 32l14-15M21 32l15 15" fill="none" stroke="#5EEAD4" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="45.5" cy="16.5" r="4.2" fill="#FBBF24"/>
-  <circle cx="45.5" cy="47.5" r="4.2" fill="#60A5FA"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">K8s 学习手册</title>
+  <defs>
+    <linearGradient id="ring" x1="11" y1="7" x2="53" y2="57" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5EEAD4"/>
+      <stop offset="1" stop-color="#326CE5"/>
+    </linearGradient>
+    <radialGradient id="bg" cx="0.28" cy="0.18" r="0.95">
+      <stop stop-color="#13203A"/>
+      <stop offset="1" stop-color="#0A0F1C"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <path d="M32 7 53 19v26L32 57 11 45V19Z" fill="none" stroke="url(#ring)" stroke-width="4.6" stroke-linejoin="round"/>
+  <path d="M22 24l8.5 8-8.5 8" fill="none" stroke="#F8FAFC" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M36 40h10.5" fill="none" stroke="#FBBF24" stroke-width="4.4" stroke-linecap="round"/>
 </svg>
