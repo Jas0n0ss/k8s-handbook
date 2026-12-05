@@ -1,0 +1,26 @@
+# llm-d-router-gateway chart v1.1.0：创建 InferencePool + Endpoint Picker（EPP）。
+# 默认资源按生产（8 CPU / 8Gi）设置，kind 上调小。
+router:
+  modelServers:
+    matchLabels:
+      app: qwen-sim
+    targetPorts:
+      - number: 8000
+    protocol: http
+  inferencePool:
+    failureMode: FailOpen
+  epp:
+    replicas: 1
+    image:
+      tag: v1.1.0
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 200m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+provider:
+  name: none
+httpRoute:
+  create: false   # HTTPRoute 单独写在 httproute.yaml，便于看清楚 backendRefs

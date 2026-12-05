@@ -1,0 +1,38 @@
+# Kueue v0.21（只服务 kueue.x-k8s.io/v1beta2）。
+# 集群有 8 块模拟 GPU，但 team-a 的配额只给 4 块：超出部分排队，而不是 Pending 抢资源。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-a
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: mock-gpu
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: gpu-cq
+spec:
+  namespaceSelector: {}
+  queueingStrategy: BestEffortFIFO
+  resourceGroups:
+    - coveredResources: ["cpu", "memory", "example.com/gpu"]
+      flavors:
+        - name: mock-gpu
+          resources:
+            - name: "cpu"
+              nominalQuota: 8
+            - name: "memory"
+              nominalQuota: 16Gi
+            - name: "example.com/gpu"
+              nominalQuota: 4
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: gpu-queue
+  namespace: team-a
+spec:
+  clusterQueue: gpu-cq

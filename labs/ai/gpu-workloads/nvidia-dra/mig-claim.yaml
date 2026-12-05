@@ -1,0 +1,55 @@
+# 同一块 MIG GPU 上申请两个不同规格的切片（A100 40GB 规格名示例）。
+# constraints.matchAttribute 保证两个切片来自同一块物理卡。
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: mig-pair
+  namespace: nv-dra-lab
+spec:
+  spec:
+    devices:
+      requests:
+        - name: small
+          exactly:
+            deviceClassName: mig.nvidia.com
+            selectors:
+              - cel:
+                  expression: "device.attributes['gpu.nvidia.com'].profile == '1g.5gb'"
+        - name: medium
+          exactly:
+            deviceClassName: mig.nvidia.com
+            selectors:
+              - cel:
+                  expression: "device.attributes['gpu.nvidia.com'].profile == '3g.20gb'"
+      constraints:
+        - requests: []
+          matchAttribute: "gpu.nvidia.com/parentUUID"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mig-pair
+  namespace: nv-dra-lab
+spec:
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  resourceClaims:
+    - name: mig
+      resourceClaimTemplateName: mig-pair
+  containers:
+    - name: small
+      image: ubuntu:24.04
+      command: ["bash", "-c", "nvidia-smi -L; trap 'exit 0' TERM; sleep 9999 & wait"]
+      resources:
+        claims:
+          - name: mig
+            request: small
+    - name: medium
+      image: ubuntu:24.04
+      command: ["bash", "-c", "nvidia-smi -L; trap 'exit 0' TERM; sleep 9999 & wait"]
+      resources:
+        claims:
+          - name: mig
+            request: medium

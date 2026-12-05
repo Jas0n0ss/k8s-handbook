@@ -1,0 +1,26 @@
+# 每个 Job 2 个 Pod × 1 GPU = 2 GPU。连续提交 3 个，第 3 个会在 Kueue 里排队。
+# 用 generateName，所以请用 kubectl create 而不是 apply。
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: train-
+  namespace: team-a
+  labels:
+    kueue.x-k8s.io/queue-name: gpu-queue
+spec:
+  parallelism: 2
+  completions: 2
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: trainer
+          image: ubuntu:24.04
+          command: ["bash", "-c", "env | grep GPU_DEVICE; sleep 120"]
+          resources:
+            requests:
+              cpu: 500m
+              memory: 256Mi
+            limits:
+              example.com/gpu: 1

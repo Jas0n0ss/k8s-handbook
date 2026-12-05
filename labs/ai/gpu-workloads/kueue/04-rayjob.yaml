@@ -1,0 +1,56 @@
+# KubeRay v1.8 RayJob：CPU 即可运行，交给 Kueue 排队；跑完自动删除 RayCluster。
+apiVersion: ray.io/v1
+kind: RayJob
+metadata:
+  name: ray-pi
+  namespace: team-a
+  labels:
+    kueue.x-k8s.io/queue-name: gpu-queue
+spec:
+  entrypoint: |
+    python -c "
+    import ray, random
+    ray.init()
+    @ray.remote
+    def sample(n):
+        return sum(1 for _ in range(n) if random.random()**2 + random.random()**2 <= 1)
+    n = 200000
+    hits = sum(ray.get([sample.remote(n) for _ in range(8)]))
+    print('pi ~=', 4 * hits / (8 * n))
+    "
+  shutdownAfterJobFinishes: true
+  ttlSecondsAfterFinished: 60
+  rayClusterSpec:
+    rayVersion: "2.61.0"
+    headGroupSpec:
+      rayStartParams: {}
+      template:
+        spec:
+          containers:
+            - name: ray-head
+              image: rayproject/ray:2.61.0
+              resources:
+                requests:
+                  cpu: "1"
+                  memory: 2Gi
+                limits:
+                  cpu: "1"
+                  memory: 2Gi
+    workerGroupSpecs:
+      - groupName: cpu-workers
+        replicas: 1
+        minReplicas: 1
+        maxReplicas: 1
+        rayStartParams: {}
+        template:
+          spec:
+            containers:
+              - name: ray-worker
+                image: rayproject/ray:2.61.0
+                resources:
+                  requests:
+                    cpu: "1"
+                    memory: 1Gi
+                  limits:
+                    cpu: "1"
+                    memory: 1Gi

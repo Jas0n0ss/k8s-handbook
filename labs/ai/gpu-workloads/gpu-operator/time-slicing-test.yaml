@@ -1,0 +1,27 @@
+# 4 个副本各要 1 个 nvidia.com/gpu。开启 4 倍时间片后，单卡节点也能全部 Running。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: time-slicing-test
+  namespace: default
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: time-slicing-test
+  template:
+    metadata:
+      labels:
+        app: time-slicing-test
+    spec:
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: cuda
+          image: nvcr.io/nvidia/k8s/cuda-sample:vectoradd-cuda12.5.0-ubuntu22.04
+          command: ["bash", "-c", "while true; do /cuda-samples/vectorAdd; sleep 5; done"]
+          resources:
+            limits:
+              nvidia.com/gpu: 1

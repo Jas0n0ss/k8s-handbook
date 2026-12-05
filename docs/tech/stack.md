@@ -132,10 +132,11 @@ DevOps 不是某个工具链的名字，而是把 Plan → Code → Build → Te
 
 ## Serverless 与 AI
 
-→ 选型与上手：[Serverless 与 AI](serverless-ai)
+→ 选型与上手：[Serverless 与 AI](serverless-ai)、[AI/GPU 工作负载](ai-gpu)
 
 - **Serverless / 事件**：Knative、Dapr、Argo Events、NATS。
-- **AI / 模型服务**：Kubeflow、KServe、Ray、vLLM。
+- **AI / 模型服务**：Kubeflow、KServe、Ray、vLLM、llm-d、Gateway API Inference Extension。
+- **GPU 与批调度**：DRA、NVIDIA GPU Operator、Kueue、JobSet、LeaderWorkerSet。
 - **数据 / 工作流**：Spark on K8s、Airflow、JupyterHub、Temporal。
 
 AI 工作负载的关键约束是 GPU 调度、模型缓存、冷启动与成本；不要直接套用无状态 Web 服务的 HPA 策略。
