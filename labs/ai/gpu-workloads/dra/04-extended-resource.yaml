@@ -1,0 +1,17 @@
+# DRA 扩展资源（KEP-5004，1.37 GA）：Pod 仍写传统的 limits，
+# 调度器根据 DeviceClass.spec.extendedResourceName 自动生成 ResourceClaim。
+# 前提：驱动安装时设置了 deviceClass.extendedResourceName=example.com/gpu。
+apiVersion: v1
+kind: Pod
+metadata:
+  name: extended-demo
+  namespace: dra-lab
+spec:
+  containers:
+    - name: ctr
+      image: ubuntu:24.04
+      command: ["bash", "-c"]
+      args: ["env | grep GPU_DEVICE; trap 'exit 0' TERM; sleep 9999 & wait"]
+      resources:
+        limits:
+          example.com/gpu: 1

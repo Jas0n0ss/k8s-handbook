@@ -1,0 +1,26 @@
+# 故障演练：6 副本各要 1 块卡，而集群只剩 3 块，剩下的 Pod 会 Pending。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gpu-hog
+  namespace: dra-lab
+spec:
+  replicas: 6
+  selector:
+    matchLabels:
+      app: gpu-hog
+  template:
+    metadata:
+      labels:
+        app: gpu-hog
+    spec:
+      containers:
+        - name: ctr
+          image: ubuntu:24.04
+          command: ["bash", "-c", "trap 'exit 0' TERM; sleep 9999 & wait"]
+          resources:
+            claims:
+              - name: gpu
+      resourceClaims:
+        - name: gpu
+          resourceClaimTemplateName: single-gpu

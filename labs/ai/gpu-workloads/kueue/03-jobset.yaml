@@ -1,0 +1,44 @@
+# JobSet v0.13：一个 driver + 两个 worker 的分布式训练骨架，整体作为一个 Workload 入队。
+# worker 之间用 <jobset>-<replicatedJob>-<jobIndex>-<podIndex>.<subdomain> 互相发现。
+apiVersion: jobset.x-k8s.io/v1alpha2
+kind: JobSet
+metadata:
+  name: pytorch-demo
+  namespace: team-a
+  labels:
+    kueue.x-k8s.io/queue-name: gpu-queue
+spec:
+  network:
+    enableDNSHostnames: true
+  successPolicy:
+    operator: All
+    targetReplicatedJobs: ["workers"]
+  failurePolicy:
+    maxRestarts: 2
+  replicatedJobs:
+    - name: workers
+      replicas: 1
+      template:
+        spec:
+          parallelism: 2
+          completions: 2
+          backoffLimit: 0
+          template:
+            spec:
+              restartPolicy: Never
+              containers:
+                - name: worker
+                  image: ubuntu:24.04
+                  command:
+                    - bash
+                    - -c
+                    - |
+                      echo "rank=${JOB_COMPLETION_INDEX} master=pytorch-demo-workers-0-0.pytorch-demo"
+                      env | grep GPU_DEVICE
+                      sleep 60
+                  resources:
+                    requests:
+                      cpu: 500m
+                      memory: 256Mi
+                    limits:
+                      example.com/gpu: 1

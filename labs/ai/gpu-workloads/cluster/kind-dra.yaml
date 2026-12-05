@@ -1,0 +1,23 @@
+# kind 集群：1 控制面 + 2 worker，Kubernetes v1.37，开启 CDI。
+# DRA 核心 API（resource.k8s.io/v1）在 1.34 起 GA，1.37 无需再开 DRA 特性门控。
+# 下面两个门控只为「进阶挑战」里的 PodGroup 成组调度准备（Beta，默认关闭）。
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ai-lab
+featureGates:
+  GenericWorkload: true
+  DRAWorkloadResourceClaims: true
+runtimeConfig:
+  scheduling.k8s.io/v1beta1: "true"
+containerdConfigPatches:
+  # DRA 驱动通过 CDI 把设备注入容器
+  - |-
+    [plugins."io.containerd.grpc.v1.cri"]
+      enable_cdi = true
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0
+  - role: worker
+    image: kindest/node:v1.37.0
+  - role: worker
+    image: kindest/node:v1.37.0

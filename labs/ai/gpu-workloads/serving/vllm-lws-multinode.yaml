@@ -1,0 +1,88 @@
+# LeaderWorkerSet v1.1：一个「副本」= 1 leader + 1 worker 共 2 个 Pod，组内整体创建、整体重建。
+# 示例：2 节点 × 8 GPU 跑张量并行 8 + 流水线并行 2。需要真实多卡节点和 RDMA/NVLink 网络。
+apiVersion: leaderworkerset.x-k8s.io/v1
+kind: LeaderWorkerSet
+metadata:
+  name: vllm-big
+  namespace: llm
+spec:
+  replicas: 1
+  startupPolicy: LeaderCreated
+  leaderWorkerTemplate:
+    size: 2
+    restartPolicy: RecreateGroupOnPodRestart
+    leaderTemplate:
+      metadata:
+        labels:
+          role: leader
+      spec:
+        containers:
+          - name: vllm
+            image: vllm/vllm-openai:v0.34.0
+            command:
+              - vllm
+              - serve
+              - Qwen/Qwen3-235B-A22B
+              - --port=8080
+              - --tensor-parallel-size=8
+              - --pipeline-parallel-size=2
+              - --nnodes=$(LWS_GROUP_SIZE)
+              - --node-rank=$(LWS_WORKER_INDEX)
+              - --master-addr=$(LWS_LEADER_ADDRESS)
+            ports:
+              - containerPort: 8080
+            readinessProbe:
+              tcpSocket:
+                port: 8080
+              periodSeconds: 10
+            resources:
+              limits:
+                nvidia.com/gpu: "8"
+            volumeMounts:
+              - name: dshm
+                mountPath: /dev/shm
+        volumes:
+          - name: dshm
+            emptyDir:
+              medium: Memory
+              sizeLimit: 16Gi
+    workerTemplate:
+      spec:
+        containers:
+          - name: vllm
+            image: vllm/vllm-openai:v0.34.0
+            command:
+              - vllm
+              - serve
+              - Qwen/Qwen3-235B-A22B
+              - --tensor-parallel-size=8
+              - --pipeline-parallel-size=2
+              - --nnodes=$(LWS_GROUP_SIZE)
+              - --node-rank=$(LWS_WORKER_INDEX)
+              - --master-addr=$(LWS_LEADER_ADDRESS)
+              - --headless
+            resources:
+              limits:
+                nvidia.com/gpu: "8"
+            volumeMounts:
+              - name: dshm
+                mountPath: /dev/shm
+        volumes:
+          - name: dshm
+            emptyDir:
+              medium: Memory
+              sizeLimit: 16Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-big
+  namespace: llm
+spec:
+  selector:
+    leaderworkerset.sigs.k8s.io/name: vllm-big
+    role: leader
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

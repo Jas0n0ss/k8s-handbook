@@ -25,6 +25,7 @@ prereq: "Deployment、HPA、GPU/存储基础"
 ## 本篇章节
 
 - [Serverless 与 AI/数据栈：Knative、KServe、Ray 与 vLLM](serverless-ai-stack)
+- [AI/GPU 工作负载：DRA、GPU Operator、Kueue 与 LLM 推理](ai-gpu)
 
 ## 关联章节
 

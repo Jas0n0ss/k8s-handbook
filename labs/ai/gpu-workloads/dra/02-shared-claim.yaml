@@ -1,0 +1,48 @@
+# 一个显式 ResourceClaim 被两个 Pod 共享：两个 Pod 拿到的是同一块 GPU。
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata:
+  name: shared-gpu
+  namespace: dra-lab
+spec:
+  devices:
+    requests:
+      - name: gpu
+        exactly:
+          deviceClassName: gpu.example.com
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shared-a
+  namespace: dra-lab
+spec:
+  containers:
+    - name: ctr
+      image: ubuntu:24.04
+      command: ["bash", "-c"]
+      args: ["env | grep GPU_DEVICE; trap 'exit 0' TERM; sleep 9999 & wait"]
+      resources:
+        claims:
+          - name: gpu
+  resourceClaims:
+    - name: gpu
+      resourceClaimName: shared-gpu
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shared-b
+  namespace: dra-lab
+spec:
+  containers:
+    - name: ctr
+      image: ubuntu:24.04
+      command: ["bash", "-c"]
+      args: ["env | grep GPU_DEVICE; trap 'exit 0' TERM; sleep 9999 & wait"]
+      resources:
+        claims:
+          - name: gpu
+  resourceClaims:
+    - name: gpu
+      resourceClaimName: shared-gpu
