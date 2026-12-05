@@ -18,7 +18,7 @@
 - 按依赖顺序部署 WordPress 与微服务商城
 - 用 SkyWalking、Prometheus 与日志系统定位跨服务问题
 - 从 OpenStack 虚拟机开始搭建一套私有云实验环境
-- 在没有 Homelab 硬件的条件下，用 kind/k3s 或现有集群部署 20 个自托管应用，并用 Argo CD 管住它们
+- 在没有 Homelab 硬件的条件下，用 kind/k3s 或现有集群部署 20 组自托管应用，并用 Argo CD 管住它们
 
 ## 前置条件
 
@@ -68,6 +68,9 @@
   - [韧性验证](delivery/fullstack/resilience)
   - [全链路追踪](delivery/fullstack/tracing)
 - [传统应用](delivery/wordpress)
+  - [Gitea：把 Git 服务搬回集群](delivery/gitea)
+  - [Ghost：单容器博客与内容订阅](delivery/ghost)
+  - [Nextcloud：自建网盘、日历与协作](delivery/nextcloud)
   - [LunaTV](delivery/lunatv)
 - [Homelab 自托管](homelab/index)
   - [AI 与自动化](homelab/ai)

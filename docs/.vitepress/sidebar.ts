@@ -172,7 +172,12 @@ export const STRUCTURE: Part[] = [
       {
         page: 'delivery/wordpress',
         title: '传统应用',
-        children: ['delivery/lunatv'],
+        children: [
+          'delivery/gitea',
+          'delivery/ghost',
+          'delivery/nextcloud',
+          'delivery/lunatv',
+        ],
       },
       {
         page: 'homelab/index',

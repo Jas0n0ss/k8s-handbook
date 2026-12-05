@@ -114,7 +114,8 @@ flowchart TB
 | 组件 | 本仓库内容 |
 | --- | --- |
 | LunaTV | 应用 + Kvrocks 存储、NFS PV/PVC、IngressRoute（`tv.home.arpa`） |
-| Homelab 应用 | Immich、Jellyfin、Paperless、Vaultwarden、Authentik 等 20 个应用，见 [Homelab 自托管](/homelab/) |
+| Gitea / Ghost / Nextcloud | 自建 Git、博客与网盘，演示传统应用的数据库、PVC、Redis 与后台任务（[传统应用](/delivery/wordpress)） |
+| Homelab 应用 | Immich、Jellyfin、Paperless、Vaultwarden、Authentik 等 20 组应用，见 [Homelab 自托管](/homelab/) |
 
 ### 示例应用 Samples（上游收录）
 
@@ -163,6 +164,10 @@ flowchart TB
 | `tools.home.arpa` | IT-Tools | [homelab/toolbox](/homelab/toolbox) |
 | `pdf.home.arpa` | Stirling-PDF | [homelab/toolbox](/homelab/toolbox) |
 | `rss.home.arpa` | FreshRSS | [homelab/toolbox](/homelab/toolbox) |
+| `gitea.home.arpa` | Gitea HTTP | [delivery/gitea](/delivery/gitea) |
+| `git.home.arpa` | Gitea SSH（`:2222`） | [delivery/gitea](/delivery/gitea) |
+| `ghost.home.arpa` | Ghost | [delivery/ghost](/delivery/ghost) |
+| `cloud.home.arpa` | Nextcloud | [delivery/nextcloud](/delivery/nextcloud) |
 :::
 
 ```bash
