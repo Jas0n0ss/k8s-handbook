@@ -1,4 +1,4 @@
-# Kyverno Helm values（chart: kyverno/kyverno 3.x，Kyverno v1.20）
+# Kyverno Helm values（chart: kyverno/kyverno，Kyverno v1.20）
 # 安装：helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace -f values.yaml
 
 admissionController:

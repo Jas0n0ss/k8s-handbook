@@ -1,22 +1,30 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: verify-shop-images
 spec:
-  validationFailureAction: Audit
-  background: false
-  rules:
-    - name: verify-cosign-key
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      verifyImages:
-        - imageReferences:
-            - "harbor.home.arpa/shop/*"
-          attestors:
-            - count: 1
-              entries:
-                - keys:
-                    publicKeys: |-
-                      __PUBLIC_KEY__
+  validationActions: [Audit]   # 验证通过后改为 [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 15
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "harbor.home.arpa/shop/*"
+  attestors:
+    - name: cosign
+      cosign:
+        key:
+          data: |-
+            __PUBLIC_KEY__
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
+      message: "镜像没有通过 cosign 公钥签名校验。"

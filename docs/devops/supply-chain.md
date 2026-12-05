@@ -74,31 +74,36 @@ cosign verify --key cosign.pub ghcr.io/example/demoapp@sha256:<digest>
 ## 准入校验
 
 ```yaml [kyverno-verify-image.yaml]
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: verify-image-signature
 spec:
-  validationFailureAction: Enforce
-  rules:
-    - name: verify-cosign
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      verifyImages:
-        - imageReferences:
-            - "ghcr.io/example/*"
-          attestors:
-            - entries:
-                - keys:
-                    publicKeys: |-
-                      -----BEGIN PUBLIC KEY-----
-                      ...
-                      -----END PUBLIC KEY-----
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "ghcr.io/example/*"
+  attestors:
+    - name: cosign
+      cosign:
+        key:
+          data: |-
+            -----BEGIN PUBLIC KEY-----
+            ...
+            -----END PUBLIC KEY-----
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
+      message: "镜像未通过 cosign 签名校验"
 ```
 
-准入控制器要能访问 Rekor/Fulcio 或公钥；离线环境要提前同步。策略先 Audit，确认镜像覆盖率后再 Enforce，避免把存量应用全部拒绝。
+准入控制器要能访问 Rekor/Fulcio 或公钥；离线环境要提前同步。策略先用 `validationActions: [Audit]`，确认镜像覆盖率后再改成 `[Deny]`，避免把存量应用全部拒绝。
 
 ## SLSA 与 provenance
 
@@ -155,7 +160,7 @@ SLSA 等级描述构建过程的防篡改能力：
 
 - 供应链安全的核心是「来源可追溯、内容可验证、部署可阻断」。
 - SBOM、签名、provenance 要与 digest 绑定。
-- 准入策略先 Audit 后 Enforce，避免误伤存量。
+- 准入策略先 Audit 后 Deny，避免误伤存量。
 - 没有签名的镜像不应该进入生产。
 
 ## 延伸阅读

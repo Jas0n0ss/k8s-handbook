@@ -43,31 +43,28 @@ flowchart TD
 | 工具 | 模型 | 特点 |
 | --- | --- | --- |
 | Pod Security Admission | 内置、命名空间标签 | 最简单，覆盖基线/受限 |
-| Kyverno | YAML 策略、无 Rego | 易读，支持 mutate/validate/generate |
+| Kyverno | YAML + CEL 策略、无 Rego | 易读，支持 mutate/validate/generate |
 | OPA Gatekeeper | Rego + ConstraintTemplate | 表达力强，学习曲线陡 |
 | Kubescape | 扫描与合规 | 适合基线评估与 CI |
 
 先启用 PSA 的 `baseline`/`restricted`，再用 Kyverno/Gatekeeper 补组织策略。策略要进 Git、要测试、要有豁免流程；否则会被“临时放行”绕过。
 
 ```yaml [kyverno-disallow-latest.yaml]
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: disallow-latest
 spec:
-  validationFailureAction: Enforce
-  rules:
-    - name: require-image-tag
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      validate:
-        message: "镜像必须使用明确 tag，禁止 latest"
-        pattern:
-          spec:
-            containers:
-              - image: "!*:latest"
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: "object.spec.containers.all(c, !c.image.endsWith(':latest'))"
+      message: "镜像必须使用明确 tag，禁止 latest"
 ```
 
 ```bash
@@ -75,7 +72,7 @@ kubectl apply -f kyverno-disallow-latest.yaml
 kubectl run bad --image=nginx:latest
 ```
 
-`validationFailureAction: Audit` 用于观察，`Enforce` 才会拒绝。上线前先用 Audit 跑一周，确认没有误伤。
+`validationActions: [Audit]` 用于观察，`[Deny]` 才会拒绝。Kyverno v1.20 起只执行 `policies.kyverno.io` 下的 CEL 策略，旧的 `ClusterPolicy` 不再生效，见 [Kyverno 实验](kyverno-lab)。上线前先用 Audit 跑一周，确认没有误伤。
 
 ## 密钥管理
 
@@ -153,7 +150,7 @@ Falco 的告警需要落到 Slack/PagerDuty，并定期调参；否则会变成�
 ## 验证清单
 
 - [ ] 命名空间启用 PSA，违规 Pod 被拒绝。
-- [ ] Kyverno/Gatekeeper 至少一条 Enforce 策略生效。
+- [ ] Kyverno/Gatekeeper 至少一条 Deny 策略生效。
 - [ ] Secret 不进 Git，外部密钥能自动同步/轮换。
 - [ ] 镜像扫描、签名、准入校验链路可演示。
 - [ ] Falco/Tetragon 能捕获一次异常 `exec` 或文件写入。
@@ -163,7 +160,7 @@ Falco 的告警需要落到 Slack/PagerDuty，并定期调参；否则会变成�
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| Pod 被策略拒绝 | 策略 Enforce / 镜像 tag 不合规 | 看事件中的 policy 名称，修镜像或加豁免 |
+| Pod 被策略拒绝 | 策略为 Deny / 镜像 tag 不合规 | 看事件中的 policy 名称，修镜像或加豁免 |
 | ESO 不同步 | Vault 地址/Token/权限错误 | 看 ExternalSecret 状态与 ESO 日志 |
 | 签名校验失败 | 镜像 digest 变了 / 公钥不对 | 用 digest 部署，核对 cosign.pub |
 | Falco 没告警 | 驱动/规则未加载 | 检查 DaemonSet 与 `falcoctl` |
@@ -179,7 +176,7 @@ Falco 的告警需要落到 Slack/PagerDuty，并定期调参；否则会变成�
 ## 小结
 
 - 安全是分层防御：身份、准入、密钥、供应链、运行时缺一不可。
-- 策略要进 Git、先 Audit 后 Enforce、有豁免流程。
+- 策略要进 Git、先 Audit 后 Deny、有豁免流程。
 - 密钥尽量不落 etcd；必须落时开启静态加密与轮换。
 - 供应链安全的最小闭环是「扫描 + 签名 + 准入校验」。
 
