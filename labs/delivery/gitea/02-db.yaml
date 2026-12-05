@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gitea-db
+  namespace: gitea
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "ChangeMe-gitea-db"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: gitea-pg
+  namespace: gitea
+spec:
+  serviceName: gitea-pg
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitea-pg
+  template:
+    metadata:
+      labels:
+        app: gitea-pg
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - name: POSTGRES_DB
+              value: gitea
+            - name: POSTGRES_USER
+              value: gitea
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gitea-db
+                  key: POSTGRES_PASSWORD
+          ports:
+            - name: pg
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "gitea"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitea-pg
+  namespace: gitea
+spec:
+  selector:
+    app: gitea-pg
+  ports:
+    - port: 5432
+      targetPort: pg
