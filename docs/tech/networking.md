@@ -21,8 +21,6 @@ prereq: "Service、Ingress、NetworkPolicy"
 
 如果只需要域名和路径入口，Ingress 足够；需要多团队、多协议、角色分离时用 Gateway API。只有出现「mTLS、细粒度流量治理、跨语言可观测性」的硬需求时，才引入 Service Mesh。Cilium 用户可以先评估 Cilium Mesh，避免再叠一层 sidecar。
 
-## 本域文章
-
 ## 本篇章节
 
 - [Ingress 之后：Gateway API](gateway-api)

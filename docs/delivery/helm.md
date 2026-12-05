@@ -29,7 +29,7 @@ Helm 的定位是 Kubernetes 的包管理器：
 - **Release** 是一次安装的实例与版本记录，让回滚成为一条命令；
 - **Repository** 是分发渠道，HTTP 目录或 OCI 仓库都能存 Chart。
 
-Helm 3 移除了服务端组件 Tiller，CLI 直接用 kubeconfig 与 API Server 交互，权限模型回到 RBAC。Helm 4 延续了这套模型，主要变化在命令与默认值（例如 `--atomic` 改名为 `--rollback-on-failure`），概念没有变。
+Helm 3 移除了服务端组件 Tiller，CLI 直接用 kubeconfig 与 API Server 交互，权限模型回到 RBAC。Helm 4 延续了这套模型，主要变化在命令与默认值（例如 `--atomic` 改名为 `--rollback-on-failure`），概念没有变。Helm 3 的最后一个功能版本已于 2026-09-09 发布，安全补丁只维护到 2027-02-10，本章以 Helm 4 为基线。
 
 ## 核心概念
 
@@ -597,7 +597,7 @@ helm template demo . -n helm-demo -f values-dev.yaml --show-only templates/deplo
 
 **目标**：从零安装这个 Chart，完成升级、失败回滚、hooks、测试与打包分发。
 
-**环境**：1.27+ 集群；已装 [Traefik](../platform/loadbalancer)（Ingress 实验用）；Helm 4（Helm 3.14+ 也可，`--rollback-on-failure` 换成 `--atomic`）；清单位于 [`labs/delivery/helm/demo/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/helm/demo)。
+**环境**：1.27+ 集群；已装 [Traefik](../platform/loadbalancer)（Ingress 实验用）；Helm 4（Helm 3.14+ 也能跑，`--rollback-on-failure` 换成 `--atomic`；Helm 3 安全补丁 2027-02-10 截止，不建议新环境再用）；清单位于 [`labs/delivery/helm/demo/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/helm/demo)。
 
 <StepRows
   title="从源码到生产：Helm 的六个动作"

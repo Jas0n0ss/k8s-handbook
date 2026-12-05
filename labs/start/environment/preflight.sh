@@ -22,6 +22,7 @@ check "ip_forward=1" bash -c '[ "$(sysctl -n net.ipv4.ip_forward)" = "1" ]'
 check "bridge-nf-call-iptables=1" bash -c '[ "$(sysctl -n net.bridge.bridge-nf-call-iptables)" = "1" ]'
 check "主机名唯一且可解析" bash -c 'getent hosts "$(hostname)"'
 check "product_uuid 可读（每台必须不同）" test -r /sys/class/dmi/id/product_uuid
+check "cgroup v2（v1.35 起 kubelet 默认拒绝 cgroup v1）" bash -c '[ "$(stat -fc %T /sys/fs/cgroup)" = "cgroup2fs" ]'
 
 echo "== 运行时 =="
 check "containerd 运行中" systemctl is-active containerd

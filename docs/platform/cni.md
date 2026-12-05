@@ -38,9 +38,9 @@ CNI 是一个很薄的契约：容器运行时创建 network namespace 之后，
 
 一个常见的 calico conflist 会把 `calico` 与 `portmap` 串成链：前者负责分配 IP 与写路由，后者负责 hostPort 的 DNAT。Cilium 则只注册一个 `cilium-cni`，把大部分工作交给常驻的 agent，插件本身只是一次 gRPC 调用。排查 CNI 问题时，`ls /etc/cni/net.d/` 与 `crictl info` 比看 Pod 事件更快。
 
-::: tip v1.31 的运行时前提
+::: tip v1.37 的运行时前提
 
-v1.24 起 dockershim 已移除，kubelet 通过 CRI 调用 containerd 或 CRI-O，CNI 配置由运行时读取。仓库 README 的 kubeadm 示例写的是 `v1.29.2`，而 `ansible-k8s-install/install-k8s-*.yaml` 里的变量已经到 `v1.32.8`；本书统一按 v1.31 讲，CNI 接口与这些版本完全兼容，差异只在镜像 tag。
+v1.24 起 dockershim 已移除，kubelet 通过 CRI 调用 containerd 或 CRI-O，CNI 配置由运行时读取。仓库 README 的 kubeadm 示例写的是 `v1.29.2`，而 `ansible-k8s-install/install-k8s-*.yaml` 里的变量已经到 `v1.32.8`；本书统一按 v1.37 讲，CNI 接口与这些版本完全兼容，差异只在镜像 tag。
 :::
 
 ### Flannel：最简单的 VXLAN 数据平面

@@ -20,8 +20,6 @@ prereq: "PV/PVC、StorageClass、CSI"
 
 块存储适合数据库单写，文件存储适合共享读写，对象存储适合备份、日志与数据湖。自建分布式存储的运维成本很高；如果云盘能满足延迟与可用性，优先托管。数据服务不要只验证「Pod Running」，要验证备份恢复、主从切换和版本升级。
 
-## 本域文章
-
 ## 本篇章节
 
 - [有状态服务 Operator：PostgreSQL、Kafka 与 Redis](data-operators)

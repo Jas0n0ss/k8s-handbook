@@ -112,14 +112,14 @@ Prometheus 负责指标，日志侧二选一即可：
 
 | 组件 | 建议版本 | 说明 |
 | --- | --- | --- |
-| Kubernetes | v1.31.x | 仓库中的 kubeadm 示例基线 |
-| Helm | 3.16+ | 不再需要 Tiller |
-| Calico | 3.29+ | 与 K8s 1.31 兼容 |
+| Kubernetes | v1.37.x | 仓库中的 kubeadm 示例基线 |
+| Helm | 4.x | Helm 3 安全补丁到 2027-02-10 截止 |
+| Calico | 3.33+ | 仓库实验固定 v3.33.1 |
 | Cilium | 1.16+ | 使用 `cilium install` 管理 |
-| MetalLB | 0.14+ | v1beta1 API |
+| MetalLB | 0.16+ | 仓库实验固定 v0.16.2，v1beta1 API |
 | OpenEBS | 4.1+ | 4.x 与 3.x 差异很大 |
 | cert-manager | 1.17+ | v1 API |
-| Velero | 1.15+ | 注意 node-agent 与 CSI |
+| Velero | 1.18+ | 仓库实验用 v1.18.5，注意 node-agent 与 CSI |
 | Karmada | 1.13+ | 与成员集群版本保持兼容 |
 
 ::: tip 版本不是越新越好

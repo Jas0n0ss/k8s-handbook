@@ -147,9 +147,9 @@ kk get clusters
 
 ```text
 NAME      VERSION   MODE   READY   AGE
-member1   v1.33.1   Push   True    3m
-member2   v1.33.1   Push   True    3m
-member3   v1.33.1   Pull   True    2m
+member1   v1.37.0   Push   True    3m
+member2   v1.37.0   Push   True    3m
+member3   v1.37.0   Pull   True    2m
 ```
 
 `Push` 模式由控制面直接调用成员集群的 API；`Pull` 模式在成员集群里运行一个 agent 主动拉取，适合控制面无法直连成员集群的网络环境。
@@ -324,9 +324,9 @@ kk get clusters -w
 
 ```text
 NAME      VERSION   MODE   READY   AGE
-member1   v1.33.1   Push   True    20m
-member2   v1.33.1   Push   True    20m
-member2   v1.33.1   Push   False   21m
+member1   v1.37.0   Push   True    20m
+member2   v1.37.0   Push   True    20m
+member2   v1.37.0   Push   False   21m
 ```
 
 集群变为 `False` 后，Karmada 给它加上 `cluster.karmada.io/not-ready` 污点；策略里容忍 60 秒，之后副本被重新调度：

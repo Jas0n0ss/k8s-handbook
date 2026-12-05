@@ -79,7 +79,7 @@ prereq: "Linux 基础、网络基础"
 按 [平台能力总览](../platform/index) 的顺序推进，不要一次装完。每周选 2–3 个能力域：
 
 - 第 1 周：metrics-server、HPA、KEDA；Prometheus + Grafana
-- 第 2 周：CNI 深入、MetalLB、ingress-nginx、灰度发布
+- 第 2 周：CNI 深入、MetalLB、Traefik 或 Gateway API、灰度发布
 - 第 3 周：OpenEBS / NFS CSI、Loki 或 ELK、cert-manager、Velero、Karmada
 
 验收标准不是「Pod Running」，而是：

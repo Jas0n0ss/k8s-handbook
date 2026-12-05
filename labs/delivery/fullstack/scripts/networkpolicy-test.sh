@@ -38,7 +38,7 @@ kind export kubeconfig --name "$CLUSTER" --kubeconfig "$KC" >/dev/null
 export KUBECONFIG="$KC"
 
 log "安装 Calico"
-curl -fsSL https://raw.githubusercontent.com/projectcalico/calico/v3.30.3/manifests/calico.yaml \
+curl -fsSL https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/calico.yaml \
   | sed 's#192.168.0.0/16#10.244.0.0/16#g' \
   | kubectl apply -f - >/dev/null
 kubectl -n kube-system rollout status ds/calico-node --timeout=300s

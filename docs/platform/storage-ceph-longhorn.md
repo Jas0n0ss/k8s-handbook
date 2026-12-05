@@ -12,7 +12,7 @@ prereq: "PV/PVC、StorageClass 与 CSI 基础"
 ## 你将学到
 
 - Ceph 的 RBD 与 CephFS 在 Kubernetes 中各自解决什么问题，字段怎么落到 PV 上。
-- 为什么原书的 in-tree `rbd`/`cephfs` 清单在 v1.31 上跑不起来，CSI 写法长什么样。
+- 为什么原书的 in-tree `rbd`/`cephfs` 清单从 v1.31 起就跑不起来，CSI 写法长什么样。
 - Longhorn 的 manager、engine、replica 分工，以及副本、快照、动态供给的完整链路。
 - Ceph、Longhorn、OpenEBS、NFS CSI 的选型边界。
 
@@ -28,13 +28,13 @@ RBD 是块设备，挂进容器后是一个格式化成 xfs/ext4 的磁盘，只
 
 PV 里的关键字段对应关系是：`monitors` 指向 monitor 地址，`pool` 是存储池，`image` 是 RBD 块设备名，`user` + `keyring` 是认证凭据，`fsType` 决定挂载时格式化成什么文件系统。CephFS 多一个 `path`，指定挂载文件系统里的哪个子目录。
 
-### in-tree 已移除：v1.31 必须走 CSI
+### in-tree 已移除：v1.31 起必须走 CSI
 
 原书的 `pv-rbd-demo.yaml`、`volumes-rbd-demo.yaml`、`volumes-cephfs-demo.yaml`、`storageclass-rbd-demo.yaml` 全部使用 in-tree 插件（`rbd`、`cephfs`、`kubernetes.io/rbd`）。这两个插件在 Kubernetes v1.31 被移除，`rbd` 与 `cephfs` 卷类型随之失效，Pod 会卡在挂载阶段。
 
 替代方案是 [ceph-csi](https://github.com/ceph/ceph-csi)：controller 侧提供 `rbd.csi.ceph.com` 与 `cephfs.csi.ceph.com` 两个 provisioner，node 侧以 DaemonSet 常驻。认证不再依赖节点上的 keyring 文件，而是通过 Secret 传递，`clusterID` 用 Ceph 集群的 fsid。
 
-| 原书文件 | 内容 | v1.31 可用性 |
+| 原书文件 | 内容 | v1.37 可用性 |
 | --- | --- | --- |
 | `pv-rbd-demo.yaml` | in-tree RBD PV | 不可用，改 CSI PV |
 | `volumes-rbd-demo.yaml` | Pod 内联 `rbd` | 不可用 |

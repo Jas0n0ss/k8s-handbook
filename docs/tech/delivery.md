@@ -21,8 +21,6 @@ prereq: "Deployment、Helm、Kustomize"
 
 Helm 适合第三方组件和需要版本化分发的场景；Kustomize 适合自研应用的多环境覆盖。GitOps 的关键不是工具，而是「集群状态只从 Git 收敛」这条约束。渐进式发布必须绑定可观测指标，否则只是把发布风险换了个地方。
 
-## 本域文章
-
 ## 本篇章节
 
 - [GitOps 与渐进式发布：Argo CD、Flux 与 Rollouts](gitops)

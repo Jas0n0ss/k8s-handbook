@@ -42,7 +42,7 @@ flowchart TB
 
 `apiextensions.k8s.io/v1` 要求每个版本提供 structural schema：必须有 `type: object`，未知字段默认被裁剪，`x-kubernetes-preserve-unknown-fields` 只应在必要时使用。`v1beta1` 在 v1.22 已移除，旧清单必须迁移；`versions` 列表中只能有一个 `storage: true`，其余版本靠 conversion webhook 转换。
 
-`additionalPrinterColumns` 决定 `kubectl get` 的列，`subresources.status` 把 spec 与 status 分开：普通更新写 spec，控制器通过 `/status` 子资源写状态，两者不会互相覆盖。`subresources.scale` 还能让 HPA 和 `kubectl scale` 识别自定义资源；v1.31 支持用 CEL 的 `x-kubernetes-validations` 写跨字段校验。
+`additionalPrinterColumns` 决定 `kubectl get` 的列，`subresources.status` 把 spec 与 status 分开：普通更新写 spec，控制器通过 `/status` 子资源写状态，两者不会互相覆盖。`subresources.scale` 还能让 HPA 和 `kubectl scale` 识别自定义资源；v1.29 起（GA）支持用 CEL 的 `x-kubernetes-validations` 写跨字段校验。
 
 ## 控制器与 Operator
 

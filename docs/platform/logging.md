@@ -13,7 +13,7 @@ prereq: "Pod 与 Service、Helm 基础"
 
 - 理解 stdout/CRI 日志文件、`kubectl logs` 与节点 DaemonSet 采集三者的关系。
 - 画出 Loki 的 distributor、ingester、querier 读写路径，说明 MinIO 各 bucket 的作用。
-- 按 minio → loki → promtail → grafana 的顺序部署 Loki Stack，用 LogQL 查询日志。
+- 按 MinIO → Loki → Alloy → Grafana 的顺序部署 Loki Stack，用 LogQL 查询日志。
 - 用 ECK 部署 Elasticsearch、Kibana、Filebeat，获取密码并验证索引。
 
 ## 为什么需要它
@@ -58,7 +58,7 @@ Alloy 用组件管道表达同样的事：`discovery.kubernetes` 发现 Pod，`d
 
 部署顺序由依赖决定：**对象存储与 bucket → Loki → 采集器 → Grafana**，每一步都为下一步提供依赖。
 
-Loki 启动时就要连对象存储并校验 bucket，所以 MinIO 和 bucket 必须先就绪；Promtail 启动时就要推日志，所以 Loki gateway 必须先可用；Grafana 只是查询方，放最后。仓库 `Loki-Stack/kubernetes/` 正是按这个顺序组织的。
+Loki 启动时就要连对象存储并校验 bucket，所以 MinIO 和 bucket 必须先就绪；采集器（Alloy，原书是 Promtail）启动时就要推日志，所以 Loki gateway 必须先可用；Grafana 只是查询方，放最后。仓库 `Loki-Stack/kubernetes/` 正是按这个顺序组织的。
 
 ### LogQL 与 ECK
 
@@ -71,7 +71,7 @@ LogQL 分两类：日志查询以 `{label="value"}` 开头，后接 `|=`、`|~`�
 | JSON 字段过滤 | `{namespace="default"} \| json \| status >= 500` |
 | 每秒日志行数 | `sum by (namespace) (rate({namespace="default"}[5m]))` |
 
-ECK 是 Elastic 官方 Operator，用 CRD 管理 Elasticsearch、Kibana、Beat、Agent、Logstash；Elasticsearch/Kibana 的 API 是 `v1`，Beat 是 `v1beta1`，在 v1.31 上都是当前版本。Elasticsearch 的 HTTP 入口是 `<name>-es-http`，自动生成的 `elastic` 密码在 `<name>-es-elastic-user` Secret 的 `elastic` 键；Kibana 入口是 `<name>-kb-http`。Filebeat 的 Beat CR 以 DaemonSet 运行，通过 autodiscover 读取容器日志，写入 data stream，索引名形如 `.ds-filebeat-8.14.0-YYYY.MM.DD-000001`。
+ECK 是 Elastic 官方 Operator，用 CRD 管理 Elasticsearch、Kibana、Beat、Agent、Logstash；Elasticsearch/Kibana 的 API 是 `v1`，Beat 是 `v1beta1`，在 v1.37 上都是当前版本。Elasticsearch 的 HTTP 入口是 `<name>-es-http`，自动生成的 `elastic` 密码在 `<name>-es-elastic-user` Secret 的 `elastic` 键；Kibana 入口是 `<name>-kb-http`。Filebeat 的 Beat CR 以 DaemonSet 运行，通过 autodiscover 读取容器日志，写入 data stream，索引名形如 `.ds-filebeat-8.14.0-YYYY.MM.DD-000001`。
 
 仓库有两处版本不一致：`eck-operator/README.md` 写 Elasticsearch 8.11.3、20Gi、`nfs-csi`，YAML 却是 8.14.0、5Gi、`openebs-hostpath`；Filebeat 的 README 写 8.11.3，YAML 是 8.14.0。以 YAML 为准。
 
@@ -498,7 +498,7 @@ helm uninstall grafana alloy loki -n loki && kubectl delete namespace loki
 
 - [ ] MinIO Tenant 就绪，`chunks`、`ruler`、`admin` 三个 bucket 存在。
 - [ ] Loki 的 read/write/backend Pod 均 Running，gateway Service 可访问。
-- [ ] Promtail DaemonSet 的 DESIRED 等于节点数，Pod 全部 Ready。
+- [ ] Alloy Pod Ready，`kubectl -n loki logs deploy/alloy` 中没有 push 报错。
 - [ ] 带 `X-Scope-OrgID: tenant1` 的 LogQL 查询能返回日志行。
 - [ ] ECK 的 Elasticsearch 为 green，`myes-es-elastic-user` 能解出密码。
 
@@ -506,16 +506,16 @@ helm uninstall grafana alloy loki -n loki && kubectl delete namespace loki
 
 | 现象 | 可能原因 | 处理方式 |
 | --- | --- | --- |
-| Promtail 报 `401 no org id` | 请求没带租户头 | clients 加 `tenant_id`，Grafana 数据源加 `X-Scope-OrgID` |
+| Alloy 日志里出现 `401 no org id` | 请求没带租户头 | `loki.write` 的 `endpoint` 加 `tenant_id`，Grafana 数据源加 `X-Scope-OrgID` |
 | Loki 报 `x509: certificate signed by unknown authority` | MinIO 开了 TLS，Loki 却按 HTTP 连 | 关闭 `requestAutoCert`，或给 Loki 配正确 CA |
 | Loki 报 `NoSuchBucket` | bucket 没创建，或 endpoint 少了端口 | 先建 chunks/ruler/admin，endpoint 写 `:9000` |
-| Promtail CrashLoop，提示 positions | positions 目录不可写或 hostPath 权限不对 | 挂载可写的 `/run/promtail`，检查 securityContext |
+| Alloy 报 `pods/log` forbidden | `loki.source.kubernetes` 通过 API 读日志，缺 RBAC | 保持 chart 的 `rbac.create: true`，或给 ServiceAccount 补 `pods/log` 的 get 权限 |
 | Elasticsearch Pod Pending | StorageClass 不存在或容量不足 | `kubectl describe pvc` 看事件，换可用 StorageClass |
 | Filebeat 没有生成索引 | `kibanaRef` 指向不存在的 Kibana，或 RBAC 不足 | 先部署 Kibana，确认 Beat Pod 日志无连接错误 |
 
 ## 进阶挑战
 
-1. 给 Promtail 增加 `json` 与 `labels` 阶段，把 `level` 和 `status` 提成标签，比较查询性能与基数变化。
+1. 给 Alloy 加一个 `loki.process`，用 `stage.json` 与 `stage.labels`，把 `level` 和 `status` 提成标签，比较查询性能与基数变化。
 2. 用 Loki Ruler 配置“5 分钟内 error 超过 100 行”的告警，并接入 Alertmanager。
 
 ## 小结

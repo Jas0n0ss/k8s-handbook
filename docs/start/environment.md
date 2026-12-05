@@ -67,6 +67,16 @@ flowchart TD
 本手册的脚本和示例以 Debian / Ubuntu 为基线。RHEL / Rocky / AlmaLinux 也可以，对应脚本见 [kubeadm 高可用](./install/kubeadm) 中的 `prepare-node.sh`。
 :::
 
+::: warning 节点必须是 cgroup v2
+从 v1.35 起，kubelet 在 cgroup v1 节点上默认拒绝启动（`failCgroupV1: true`），社区已计划在后续版本移除 cgroup v1 支持。Ubuntu 22.04+、RHEL 9+ 默认就是 cgroup v2；老系统或手动改过内核参数的机器先确认：
+
+```bash
+stat -fc %T /sys/fs/cgroup/
+```
+
+输出 `cgroup2fs` 即为 v2；输出 `tmpfs` 说明还是 v1，需要升级系统或改用 cgroup v2 启动参数后再装集群。
+:::
+
 ## 节点规划
 
 全手册统一使用这一套地址（完整约定见 [实验环境约定](/appendix/lab-environment)）：
@@ -477,6 +487,7 @@ sudo ./preflight.sh
   [OK]   bridge-nf-call-iptables=1
   [OK]   主机名唯一且可解析
   [OK]   product_uuid 可读（每台必须不同）
+  [OK]   cgroup v2（v1.35 起 kubelet 默认拒绝 cgroup v1）
 == 运行时 ==
   [OK]   containerd 运行中
   [OK]   SystemdCgroup = true
@@ -531,6 +542,7 @@ bash 用户把 `zsh` 换成 `bash`，`compdef` 一句换成 `complete -o default
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
 | `kubeadm init` 报 swap | swap 未关闭 | 第 2 步，并确认 `/etc/fstab` 已注释 |
+| kubelet 启动即退出，日志提到 cgroup v1 | 节点仍是 cgroup v1，v1.35 起默认拒绝 | 见「硬件与系统」中的 cgroup v2 检查，升级系统或切到 cgroup v2 |
 | kubelet 反复重启、控制面 Pod 起不来 | cgroup 驱动不一致 | 第 7.1 步，`SystemdCgroup = true` 后重启 containerd |
 | `crictl` 报 `unknown service runtime.v1.RuntimeService` | containerd 配置禁用了 CRI | 第 7.1 步重新生成默认配置 |
 | `ImagePullBackOff` / 预拉取失败 | 镜像仓库不可达 | 第 7.3 步配置镜像加速 |
