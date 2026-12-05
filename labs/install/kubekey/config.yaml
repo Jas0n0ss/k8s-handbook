@@ -1,0 +1,54 @@
+# KubeKey v4 集群配置：在 `kk create config --with-kubernetes v1.37.3` 生成的文件基础上
+# 只改动了下面带注释的字段；未写出的字段沿用 KubeKey 内置默认值
+apiVersion: kubekey.kubesphere.io/v1
+kind: Config
+spec:
+  # 国内网络：二进制、镜像优先走国内源；能直连 GitHub / registry.k8s.io 时改回 ""
+  zone: "cn"
+  kubernetes:
+    kube_version: v1.37.3
+    cluster_name: k8s-01
+    apiserver:
+      # 证书里加上 VIP 和内网域名，以后从集群外访问不会报 x509 错误
+      certSANs:
+        - 192.168.2.100
+        - k8s-api.home.arpa
+    # 保持 IPVS（KubeKey 默认值），与本手册其他章节一致
+    kube_proxy:
+      mode: ipvs
+    control_plane_endpoint:
+      host: lb.kubesphere.local
+      # 用 kube-vip 在 3 台控制面之间漂移 VIP 192.168.2.100
+      type: kube-vip
+      kube_vip:
+        address: 192.168.2.100
+        mode: ARP
+        # env 整组写出，避免只写一项时覆盖掉其余默认值
+        env:
+          port: "6443"
+          vip_cidr: "32"
+          cp_enable: "true"
+          cp_namespace: kube-system
+          vip_ddns: "false"
+          # LoadBalancer Service 交给 MetalLB，kube-vip 只管 API Server 的 VIP
+          svc_enable: "false"
+          lb_enable: "true"
+          lb_port: "6443"
+  etcd:
+    etcd_version: v3.7.0
+  cri:
+    container_manager: containerd
+  cni:
+    type: calico
+    # 与实验环境约定一致（KubeKey 默认是 10.233.64.0/18 与 10.233.0.0/18）
+    pod_cidr: 10.244.0.0/16
+    service_cidr: 10.96.0.0/12
+  storage_class:
+    local:
+      enabled: true
+      default: true
+    nfs:
+      enabled: false
+  dns:
+    nodelocaldns:
+      enabled: true
