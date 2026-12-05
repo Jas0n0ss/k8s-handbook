@@ -38,15 +38,15 @@ flowchart TB
     nacos("Nacos 3 副本"):::cloud
     mysql[("MySQL")]:::database
   end
-  hg -- 明文 --> web
-  web -- mTLS --> ord
-  ord -- mTLS --> pay
-  ord -- mTLS --> inv
-  istiod -. xDS .-> web & ord & pay & inv
+  hg -->|"明文"| web
+  web -->|"mTLS"| ord
+  ord -->|"mTLS"| pay
+  ord -->|"mTLS"| inv
+  istiod -.->|"xDS"| web & ord & pay & inv
   nacos --> mysql
-  ord -. 注册/配置 .-> nacos
-  pay -. 注册/配置 .-> nacos
-  inv -. 注册/配置 .-> nacos
+  ord -.->|"注册/配置"| nacos
+  pay -.->|"注册/配置"| nacos
+  inv -.->|"注册/配置"| nacos
 ```
 
 > 图：Higress 自带一个 Istiod，只服务网关；`shop` 的 sidecar 由另一个 istiod 管理。两个控制面互不干扰，这是刻意的隔离。

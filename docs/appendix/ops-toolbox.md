@@ -10,8 +10,8 @@ flowchart TB
   k8s("Kubernetes 集群<br/>API Server · etcd · kubelet"):::security
   rt("运行时与插件<br/>containerd · CNI · CSI"):::backend
   ops("运维与安全<br/>监控 · 策略 · 备份"):::cloud
-  dev -- GitOps 同步 --> k8s
-  iac -- 创建集群 --> k8s
+  dev -->|"GitOps 同步"| k8s
+  iac -->|"创建集群"| k8s
   k8s --> rt
   k8s --> ops
 ```

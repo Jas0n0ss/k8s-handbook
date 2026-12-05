@@ -36,11 +36,11 @@ flowchart TB
   end
   lh[("Longhorn")]:::cloud
   ord --> mysql
-  ord -- 事件 --> kafka
+  ord -->|"事件"| kafka
   pay --> redis
   inv --> redis
-  inv -. 未来扩展 .-> mysql
-  rabbit -. 延迟任务 .-> ord
+  inv -.->|"未来扩展"| mysql
+  rabbit -.->|"延迟任务"| ord
   mysql & redis & kafka & rabbit --> lh
 ```
 

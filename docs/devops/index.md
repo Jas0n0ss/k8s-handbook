@@ -13,7 +13,7 @@ prereq: "Git、容器、Kubernetes 基础"
 %% title: DevOps 闭环
 flowchart TB
   p("计划与编码<br/>需求 · 分支 · 评审"):::external --> b("构建与测试<br/>制品 · 扫描"):::backend --> r("发布与部署<br/>审批 · GitOps · 灰度"):::cloud --> o("运行与观测<br/>值班 · 指标 · 日志 · 链路"):::security --> f("反馈<br/>复盘与改进"):::frontend
-  f -. 下一轮 .-> p
+  f -.->|"下一轮"| p
 ```
 
 > 图：DevOps 是一个反馈闭环，而不是一条单向流水线。任何一段断开，交付都会退化成手工操作。

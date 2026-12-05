@@ -30,7 +30,7 @@ flowchart TB
   end
   u --> authn
   adm --> etcd[("持久化<br/>etcd")]:::database
-  apis -. 每个阶段都记录 .-> audit("审计日志"):::messagebus
+  apis -.->|"每个阶段都记录"| audit("审计日志"):::messagebus
 ```
 
 > 图：API Server 的请求处理链。任何一层拒绝，请求都不会落库。

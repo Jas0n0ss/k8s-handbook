@@ -15,7 +15,7 @@ prereq: "核心对象、网络、存储"
 %% title: 排障五步法
 flowchart TB
   a("① 定义现象"):::external --> b("② 确定边界"):::security --> c("③ 收集证据"):::cloud --> d("④ 提出假设"):::backend --> e("⑤ 验证并修复"):::cloud
-  e -. 未解决 .-> c
+  e -.->|"未解决"| c
 ```
 
 > 图：不要跳过「确定边界」。同一个 502，可能是 Pod、Service、Ingress、CNI 或外部 LB 的问题。

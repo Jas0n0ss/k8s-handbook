@@ -70,9 +70,9 @@ PrometheusRule 里的 `alert` 规则在 `expr` 为真并持续 `for` 指定时�
 ```mermaid
 %% title: kube-prometheus-stack 数据流
 flowchart TB
-  src("指标来源<br/>demoapp · kube-state-metrics<br/>node-exporter"):::frontend -- ServiceMonitor 等 --> p[("Prometheus")]:::database
-  p -- 告警 --> am("Alertmanager"):::security
-  p -- PromQL --> g("Grafana"):::frontend
+  src("指标来源<br/>demoapp · kube-state-metrics<br/>node-exporter"):::frontend -->|"ServiceMonitor 等"| p[("Prometheus")]:::database
+  p -->|"告警"| am("Alertmanager"):::security
+  p -->|"PromQL"| g("Grafana"):::frontend
   p --> ad("adapter → HPA"):::cloud
 ```
 

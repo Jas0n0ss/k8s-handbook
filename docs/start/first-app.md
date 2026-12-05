@@ -66,8 +66,8 @@ flowchart TD
   u("客户端"):::external --> ing("Ingress<br/>demo.home.arpa"):::frontend --> svc("Service<br/>demoapp"):::messagebus
   svc --> p1("Pod v1"):::backend
   svc --> p2("Pod v1"):::backend
-  d("Deployment<br/>replicas: 2"):::cloud -. 管理 .-> p1
-  d -. 管理 .-> p2
+  d("Deployment<br/>replicas: 2"):::cloud -.->|"管理"| p1
+  d -.->|"管理"| p2
 ```
 
 > 图：外部请求经 Ingress → Service → Pod 的路径。

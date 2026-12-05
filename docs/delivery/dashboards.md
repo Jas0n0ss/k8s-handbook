@@ -54,8 +54,8 @@ flowchart TB
   b("浏览器"):::external --> ing("Traefik Ingress<br/>*.home.arpa"):::frontend
   ing --> hl("Headlamp<br/>用登录 Token 的身份"):::frontend
   ing --> kb("Kuboard<br/>用导入集群时的身份"):::backend
-  hl -- Bearer Token --> api("kube-apiserver<br/>RBAC 鉴权"):::security
-  kb -- 长期 Token --> api
+  hl -->|"Bearer Token"| api("kube-apiserver<br/>RBAC 鉴权"):::security
+  kb -->|"长期 Token"| api
   api --> v("ClusterRole view<br/>全集群只读"):::security
   api --> e("RoleBinding edit<br/>仅 dev 命名空间"):::security
 ```

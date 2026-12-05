@@ -33,9 +33,9 @@ spec:
 flowchart TB
   spec("期望状态<br/>spec"):::frontend --> cmp{{"控制器<br/>比较"}}:::security
   status[("实际状态<br/>status")]:::database --> cmp
-  cmp -- 一致 --> noop("什么都不做"):::external
-  cmp -- 不一致 --> act("采取行动<br/>创建 / 删除 / 更新"):::backend
-  act -. 改变现实 .-> status
+  cmp -->|"一致"| noop("什么都不做"):::external
+  cmp -->|"不一致"| act("采取行动<br/>创建 / 删除 / 更新"):::backend
+  act -.->|"改变现实"| status
 ```
 
 > 图：控制器是「水平触发」的：它不关心事件本身，只关心当前状态与期望状态的差异。

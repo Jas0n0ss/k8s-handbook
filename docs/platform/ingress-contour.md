@@ -54,7 +54,7 @@ Contour 由两部分组成。控制平面是 `projectcontour/contour` Deployment
 %% title: Contour：控制面与 Envoy 数据面
 flowchart TB
   u("客户端<br/>访问入口"):::external --> e("Envoy<br/>:80 / :443"):::frontend
-  c("contour 控制器<br/>watch Ingress · 读证书"):::security -- "xDS :8001" --> e
+  c("contour 控制器<br/>watch Ingress · 读证书"):::security -->|""xDS :8001""| e
   e --> s("Service demoapp"):::backend
 ```
 

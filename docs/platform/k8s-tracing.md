@@ -51,8 +51,8 @@ v1.37 集群里 API Server 与 kubelet 的 tracing 都是 GA 功能，不需要�
 flowchart TB
   cp("控制面节点<br/>apiserver → etcd · webhook"):::security
   wk("工作节点<br/>kubelet → containerd"):::backend
-  cp -. OTLP .-> a1("agent<br/>127.0.0.1:4317"):::messagebus
-  wk -. OTLP .-> a2("agent<br/>127.0.0.1:4317"):::messagebus
+  cp -.->|"OTLP"| a1("agent<br/>127.0.0.1:4317"):::messagebus
+  wk -.->|"OTLP"| a2("agent<br/>127.0.0.1:4317"):::messagebus
   a1 --> j[("Jaeger / Tempo")]:::database
   a2 --> j
 ```

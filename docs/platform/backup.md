@@ -46,9 +46,9 @@ Velero 的定位就是这些局部场景：用 CRD 描述一次备份（Backup�
 flowchart TB
   srv("velero server<br/>导出清单 · 请求快照"):::backend
   na("node-agent<br/>读取卷 · Kopia 上传"):::backend
-  srv -- 资源清单 --> s3[("SeaweedFS S3")]:::database
-  na -- 卷数据 --> s3
-  srv -- CSI 快照 --> snap("快照<br/>恢复时建新 PVC"):::messagebus
+  srv -->|"资源清单"| s3[("SeaweedFS S3")]:::database
+  na -->|"卷数据"| s3
+  srv -->|"CSI 快照"| snap("快照<br/>恢复时建新 PVC"):::messagebus
 ```
 
 > 图：server 只管对象与编排，真正搬数据的是每个节点上的 node-agent。
