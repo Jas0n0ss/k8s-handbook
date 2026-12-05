@@ -1,0 +1,17 @@
+# Piraeus Operator 的 LINSTOR 集群与存储池。
+# 前置：每个节点加载 DRBD 内核模块，并准备一个 LVM 卷组（示例为 vg1）。
+apiVersion: piraeus.io/v1
+kind: LinstorCluster
+metadata:
+  name: linstorcluster
+spec: {}
+---
+apiVersion: piraeus.io/v1
+kind: LinstorSatelliteConfiguration
+metadata:
+  name: pool1
+spec:
+  storagePools:
+    - name: pool1
+      lvmPool:
+        volumeGroup: vg1

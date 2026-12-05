@@ -88,6 +88,7 @@ export const STRUCTURE: Part[] = [
           'platform/local-path',
           'platform/nfs-provisioner',
           'platform/storage-ceph-longhorn',
+          'platform/distributed-block-storage',
           'platform/longhorn',
         ],
       },
