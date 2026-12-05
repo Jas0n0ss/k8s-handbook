@@ -7,7 +7,7 @@ prereq: "Deployment、Service、Ingress、PVC"
 
 # Jenkins 流水线
 
-> Jenkins 的老问题不是「不会写 Pipeline」，而是「构建环境不可复现」：一台机器上装三个 JDK、Maven 版本互冲突、并发一高就互相踩。把它搬到 Kubernetes 上，controller 只负责调度，每个构建都用一个全新的 agent Pod，环境由镜像定义。
+> Jenkins 的老问题在于「构建环境不可复现」，不在 Pipeline 语法：一台机器上装三个 JDK、Maven 版本互冲突、并发一高就互相踩。把它搬到 Kubernetes 上，controller 只负责调度，每个构建都用一个全新的 agent Pod，环境由镜像定义。
 
 ## 你将学到
 

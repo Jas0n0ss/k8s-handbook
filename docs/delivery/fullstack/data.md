@@ -7,7 +7,7 @@ prereq: "StatefulSet、PVC、StorageClass、Operator 基础"
 
 # 数据与存储：MySQL、Redis、Kafka 与 Longhorn
 
-> 应用可以随时重建，数据不行。这一章把四类有状态组件放到位：事务库 MySQL、缓存/库存/幂等 Redis、事件流 Kafka、队列 RabbitMQ，底座是 Longhorn。重点不是「装起来」，而是搞清楚每个 Operator 创建了哪些 Service、持久化边界在哪、丢一个 Pod 会怎样、备份怎么验证。
+> 应用可以随时重建，数据不行。这一章把四类有状态组件放到位：事务库 MySQL、缓存/库存/幂等 Redis、事件流 Kafka、队列 RabbitMQ，底座是 Longhorn。重点在搞清楚每个 Operator 创建了哪些 Service、持久化边界在哪、丢一个 Pod 会怎样、备份怎么验证。
 
 ## 你将学到
 
@@ -377,4 +377,4 @@ topic 的副本数大于 broker 数，或 `min.insync.replicas` 大于可用副�
 
 ## 小结
 
-数据层的关键不是「组件多」，而是「连接地址、持久化边界、故障切换时间」三件事清楚。下一章把应用和数据产生的指标、日志、链路收上来，并在异常时把人叫醒。
+数据层的关键是「连接地址、持久化边界、故障切换时间」三件事清楚，组件多并不重要。下一章把应用和数据产生的指标、日志、链路收上来，并在异常时把人叫醒。

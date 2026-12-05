@@ -1,0 +1,50 @@
+# 镜像策略：先卡 tag，再用 ConfigMap 参数卡仓库前缀。
+# allowed-registries 的 paramKind 指向 ConfigMap，具体参数在 binding 的 paramRef 里给。
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: deny-latest-tag
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+  validations:
+    - expression: |
+        variables.allContainers.all(c,
+          !c.image.endsWith(':latest') && c.image.matches('^.+:[^/]+$'))
+      message: "镜像必须带明确版本标签，不能用 latest，也不能省略标签。"
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: allowed-registries
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: v1
+    kind: ConfigMap
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+  validations:
+    - expression: |
+        variables.allContainers.all(c,
+          params.data['allowedRegistries'].split(',').exists(p, c.image.startsWith(p)))
+      message: "镜像不在白名单仓库内，可用前缀见 policy-lab/policy-params 的 allowedRegistries。"
+      reason: Forbidden

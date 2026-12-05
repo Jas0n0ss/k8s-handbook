@@ -256,7 +256,7 @@ kubectl delete -k labs/delivery/nextcloud
 
 - Nextcloud 的复杂度来自四个依赖：PostgreSQL、Redis、PVC、cron；缺一个就会在某个功能上出问题。
 - 备份要覆盖数据库、`config` 和 `data`，恢复顺序不能反。
-- Redis 文件锁不是性能优化，而是数据安全的一部分。
+- Redis 文件锁属于数据安全的一部分，不是性能优化。
 - 大版本升级必须走 `occ upgrade`，升级前先进入维护模式并备份。
 
 ## 延伸阅读

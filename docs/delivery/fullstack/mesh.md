@@ -324,7 +324,7 @@ inventory.low_stock_threshold=10
 inventory.chaos_fail_rate=0
 ```
 
-Java 用 YAML，Go/Rust 用 properties：不是偏好，而是实现成本。Spring Cloud Alibaba 原生支持 YAML；Go/Rust 的极简客户端用 `key=value` 解析最稳。
+Java 用 YAML，Go/Rust 用 properties：这是实现成本，不是偏好。Spring Cloud Alibaba 原生支持 YAML；Go/Rust 的极简客户端用 `key=value` 解析最稳。
 
 ### 三种语言的接入
 

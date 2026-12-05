@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# VMware Workstation：qm 镜像转 vmdk，手写 .vmx，vmrun 启动。
+# VMware Workstation：qcow2 转 vmdk，手写 .vmx，vmrun 启动。
 # 支持 Linux/macOS/Windows 的 vmrun；Windows 请在 WSL/Git Bash 里执行。
 
 WORKSTATION_DIR="${WORKSTATION_DIR:-$HOME/vmware/k8s-lab}"
@@ -20,14 +20,9 @@ find_vmrun() {
 }
 
 prepare_image() {
-  mkdir -p "$WORKSTATION_DIR/images"
+  run mkdir -p "$WORKSTATION_DIR/images"
   require_cmd qemu-img
-  if [ "$GUEST" = "rocky" ]; then
-    local qcow="$WORKSTATION_DIR/images/rocky-9-cloud.qcow2"
-    download "$ROCKY_IMAGE_URL" "$qcow"
-    DISK_VMDK="$WORKSTATION_DIR/images/rocky-9-cloud.vmdk"
-    [ -s "$DISK_VMDK" ] || run qemu-img convert -f qcow2 -O vmdk -o subformat=monolithicSparse "$qcow" "$DISK_VMDK"
-  else
+  if [ "$GUEST" = "talos" ]; then
     if [ -z "$TALOS_IMAGE_URL" ]; then
       TALOS_IMAGE_URL="https://github.com/siderolabs/talos/releases/download/${TALOS_VERSION}/metal-amd64.raw.xz"
     fi
@@ -36,21 +31,33 @@ prepare_image() {
     download "$TALOS_IMAGE_URL" "$xz"
     if [ ! -s "$raw" ]; then
       require_cmd xz
-      if [ "$DRY_RUN" = "1" ]; then printf '+ xz -dk %q\n' "$xz"; else xz -dk "$xz"; fi
+      run xz -dkf "$xz"
     fi
     DISK_VMDK="$WORKSTATION_DIR/images/talos-metal-amd64.vmdk"
-    [ -s "$DISK_VMDK" ] || run qemu-img convert -f raw -O vmdk -o subformat=monolithicSparse "$raw" "$DISK_VMDK"
+    if [ ! -s "$DISK_VMDK" ]; then
+      run qemu-img convert -f raw -O vmdk -o subformat=monolithicSparse "$raw" "$DISK_VMDK"
+    fi
+  else
+    prepare_guest_qcow "$WORKSTATION_DIR/images"
+    local name
+    name="$(basename "$QCOW_IMAGE" .qcow2)"
+    DISK_VMDK="$WORKSTATION_DIR/images/${name}.vmdk"
+    if [ ! -s "$DISK_VMDK" ]; then
+      run qemu-img convert -f qcow2 -O vmdk -o subformat=monolithicSparse "$QCOW_IMAGE" "$DISK_VMDK"
+    fi
   fi
 }
 
 write_vmx() {
   local dir="$1" name="$2" seed="$3" vmx="$1/$2.vmx"
+  local guestos
+  guestos="$(guest_vmx_guestos)"
   cat >"$vmx" <<VMX
 .encoding = "UTF-8"
 config.version = "8"
 virtualHW.version = "20"
 displayName = "${name}"
-guestOS = "rockylinux-64"
+guestOS = "${guestos}"
 firmware = "efi"
 memsize = "${VM_MEMORY}"
 numvcpus = "${VM_CPU}"
@@ -73,9 +80,9 @@ VMX
 }
 
 provision() {
-  find_vmrun || die "找不到 vmrun；请设置 VMRUN 指向 VMware Workstation/Fusion 的 vmrun"
+  [ "$DRY_RUN" = "1" ] || find_vmrun || die "找不到 vmrun；请设置 VMRUN 指向 VMware Workstation/Fusion 的 vmrun"
   require_cmd qemu-img
-  [ "$IP_MODE" = "dhcp" ] || warn "Workstation 默认使用 DHCP；静态地址请在路由器做 DHCP 保留。"
+  [ "$IP_MODE" = "dhcp" ] || warn "Workstation 使用 DHCP；静态地址请在路由器做 DHCP 保留。"
 
   prepare_image
   local i name dir seed
@@ -87,9 +94,9 @@ provision() {
     mkdir -p "$dir"
     run cp "$DISK_VMDK" "$dir/disk.vmdk"
 
-    if [ "$GUEST" = "rocky" ]; then
+    if [ "$GUEST" != "talos" ]; then
       check_ssh_key
-      seed_iso "$dir" "$name" "$SSH_PUBLIC_KEY"
+      seed_iso "$dir" "$name" "$SSH_PUBLIC_KEY" "$GUEST_USER"
       seed="yes"
     fi
     write_vmx "$dir" "$name" "$seed"
@@ -98,10 +105,10 @@ provision() {
       printf '+ %q -T ws start %q nogui\n' "$VMRUN" "$dir/$name.vmx"
     else
       "$VMRUN" -T ws start "$dir/$name.vmx" nogui
-      if [ "$GUEST" = "rocky" ]; then
-        "$VMRUN" -T ws getGuestIPAddress "$dir/$name.vmx" -wait 2>/dev/null || warn "$name 暂无 VMware Tools IP；请在 DHCP 租约里查 MAC。"
-      else
+      if [ "$GUEST" = "talos" ]; then
         warn "Talos 没有 VMware Tools；请在 DHCP 租约或 Workstation 控制台查 IP。"
+      else
+        "$VMRUN" -T ws getGuestIPAddress "$dir/$name.vmx" -wait 2>/dev/null || warn "$name 暂无 VMware Tools IP；请在 DHCP 租约里查 MAC。"
       fi
     fi
   done
@@ -109,8 +116,8 @@ provision() {
   cat <<EOF2
 
 下一步：
-  Rocky: ssh rocky@<IP>；需要 K8s 时运行 bootstrap/rocky-k3s.sh
-  Talos: 用 talosctl apply-config；Workstation 里用 VM → Power → 打开控制台查看维护模式 IP
+  $(if [ "$GUEST" = "talos" ]; then echo "Talos: 用 talosctl apply-config；Workstation 里用 VM → Power → 打开控制台查看维护模式 IP"; else echo "登录：ssh ${GUEST_USER}@<IP>；装 k3s 用 bootstrap/node-k3s.sh"; fi)
   Workstation 的 DHCP 租约在虚拟网络编辑器 / 路由器里查 MAC。
+
 EOF2
 }

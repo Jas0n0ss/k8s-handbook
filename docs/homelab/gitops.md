@@ -7,7 +7,7 @@ prereq: "Argo CD 基础、Helm values、Git"
 
 # 用 GitOps 管住 20 个应用
 
-> 装到第 10 个应用时，你会开始忘记每个 release 用了哪份 values、改过哪个参数、为什么当时要加那个 annotation。GitOps 解决的不是「自动部署」，而是「让集群状态可解释、可回滚、可重建」。
+> 装到第 10 个应用时，你会开始忘记每个 release 用了哪份 values、改过哪个参数、为什么当时要加那个 annotation。GitOps 解决的是「让集群状态可解释、可回滚、可重建」，自动部署只是结果。
 
 ```mermaid
 %% title: Homelab 的 GitOps 结构

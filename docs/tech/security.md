@@ -16,6 +16,7 @@ prereq: "RBAC、Pod Security、镜像基础"
 - **密钥管理**：External Secrets Operator、Vault、Sealed Secrets、SOPS。
 - **证书**：cert-manager。
 - **镜像 / 供应链**：Trivy、Grype、Cosign/Sigstore、SLSA。
+- **原生准入**：ValidatingAdmissionPolicy、MutatingAdmissionPolicy（CEL）。
 - **运行时安全**：Falco、Tetragon、AppArmor/SELinux。
 
 ## 选型要点
@@ -25,8 +26,10 @@ prereq: "RBAC、Pod Security、镜像基础"
 ## 本篇章节
 
 - [策略、密钥与供应链安全](policy-secrets)
+- [原生准入策略：ValidatingAdmissionPolicy 与 CEL](admission-policy)
 - [Kyverno：策略即代码](kyverno-lab)
 - [Trivy Operator：持续安全扫描](trivy-operator)
+- [运行时安全：seccomp、AppArmor 与 eBPF 检测](runtime-security)
 
 ## 关联章节
 

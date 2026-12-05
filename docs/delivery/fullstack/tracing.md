@@ -431,7 +431,7 @@ Tempo 里会看到两条 trace：原 HTTP trace，以及以 Span Link 关联的 
 
 ## 小结
 
-一条完整 trace 的验收标准不是「Tempo 里有数据」，而是：
+验收一条完整 trace，Tempo 里有数据只是起点，还要看：
 
 - 同一个 trace ID 能从 web 查到 inventory；
 - 每个服务的 span 有正确的 parent；

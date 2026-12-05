@@ -24,7 +24,7 @@ prereq: "Terraform 基础、AKS 基本概念、Azure 订阅"
 
 ## 为什么需要它
 
-AKS 的 Day-0 参数（网络插件、Pod CIDR、API Server 访问方式）大多 `ForceNew`。这意味着一次错误的 `terraform apply` 不是改配置，而是删集群重建。Terraform 在这里的价值不是「少点几次门户」，而是把「哪些变更会重建」提前暴露在 plan 里，让评审在变更发生前介入。
+AKS 的 Day-0 参数（网络插件、Pod CIDR、API Server 访问方式）大多 `ForceNew`。这意味着一次错误的 `terraform apply` 动的不只是配置，它会把集群删掉重建。Terraform 在这里的价值在于把「哪些变更会重建」提前暴露在 plan 里，让评审在变更发生前介入，而不只是少点几次门户。
 
 另一个理由是权限：Terraform 会创建角色分配、托管身份、Key Vault 权限。散落在门户里很难审计，写成代码后可以用 `grep` 查「谁有 AcrPull」。代价是必须认真管理 state 与凭据，否则代码只是另一份会漂移的文档。
 

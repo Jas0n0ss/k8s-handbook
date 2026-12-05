@@ -1,0 +1,30 @@
+# allowed-registries 需要参数：paramRef 指向 policy-lab 里的 ConfigMap。
+# parameterNotFoundAction: Deny 表示参数缺失时直接拒绝，避免策略静默失效。
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: allowed-registries-binding
+spec:
+  policyName: allowed-registries
+  validationActions: ["Deny"]
+  paramRef:
+    name: policy-params
+    namespace: policy-lab
+    parameterNotFoundAction: Deny
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: policy-lab
+---
+# deny-latest-tag 与 allowed-registries 是两条独立策略，各自需要 binding。
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: deny-latest-tag-binding
+spec:
+  policyName: deny-latest-tag
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: policy-lab

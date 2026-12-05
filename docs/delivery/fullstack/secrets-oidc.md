@@ -240,7 +240,7 @@ Dex 的 `redirectURIs` 必须与 Higress 的 `redirect_url` 完全一致，包�
 
 ## 小结
 
-密钥与身份的目标不是「多装两个组件」，而是三个可验证的结果：
+密钥与身份要拿到三个可验证的结果，装几个组件并不重要：
 
 - Git 里没有明文 Secret，只有引用；
 - Secret 由 Operator 同步，漂移可发现；

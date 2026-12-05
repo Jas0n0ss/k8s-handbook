@@ -1,0 +1,20 @@
+# 两个对照命名空间：
+# runtime-lab 允许危险 Pod，用来演示"攻击者拿到的起点"以及 seccomp 安装器、dmesg 查看器；
+# runtime-hardened 启用 restricted，用来验证同样的工作负载被加固后长什么样。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: runtime-lab
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: runtime-hardened
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
