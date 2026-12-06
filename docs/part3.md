@@ -46,6 +46,8 @@
 - [DevOps 工程体系](devops/)
   - [CI/CD 流水线](devops/ci-cd)
   - [基础设施即代码](devops/iac)
+  - [Terraform 工程实践](devops/terraform)
+  - [Ansible 配置管理](devops/ansible)
   - [发布与变更](devops/release)
   - [SRE 与事件响应](devops/sre)
   - [供应链安全](devops/supply-chain)

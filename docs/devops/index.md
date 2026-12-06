@@ -57,6 +57,8 @@ DevOps 关注「团队如何协作交付」，平台工程关注「把重复的�
 
 - [CI/CD 流水线](ci-cd)
 - [基础设施即代码：Terraform、Cluster API 与 Crossplane](iac)
+- [Terraform 工程实践](terraform)
+- [Ansible 配置管理](ansible)
 - [发布与变更：灰度、特性开关与回滚](release)
 - [SRE 与事件响应：SLO、值班、复盘与混沌](sre)
 - [供应链安全：SBOM、签名与准入](supply-chain)

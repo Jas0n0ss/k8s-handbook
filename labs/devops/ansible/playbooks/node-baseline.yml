@@ -1,0 +1,8 @@
+- name: Prepare Kubernetes nodes
+  hosts: k8s_nodes
+  become: true
+  # 滚动执行：一次改 2 台，任何一台失败就停，不会把整个集群一起改坏
+  serial: 2
+  max_fail_percentage: 0
+  roles:
+    - node_baseline

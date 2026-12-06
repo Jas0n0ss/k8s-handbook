@@ -1,0 +1,6 @@
+# ansible-galaxy collection install -r collections/requirements.yml
+collections:
+  - name: kubernetes.core
+    version: 6.6.0
+  - name: community.docker  # 只在本地用容器测试 role 时需要
+    version: 5.4.1

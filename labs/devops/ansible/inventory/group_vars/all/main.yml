@@ -1,0 +1,2 @@
+# 与仓库根目录 versions.json 的 kubernetes.version 保持一致
+node_baseline_kubernetes_version: "1.37.3"

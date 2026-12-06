@@ -1,0 +1,60 @@
+# 在 kubeconfig 所指的集群上部署集群级组件与一个示例应用
+# 用法：ansible-playbook playbooks/k8s-apps.yml -e app_replicas=3
+- name: Deploy cluster add-ons and demo app
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    app_namespace: demo
+    app_replicas: 2
+    app_image: traefik/whoami:v1.11.0
+    metrics_server_chart_version: "3.14.0"  # 与 versions.json 一致
+  tasks:
+    - name: Add metrics-server chart repo
+      kubernetes.core.helm_repository:
+        name: metrics-server
+        repo_url: https://kubernetes-sigs.github.io/metrics-server
+
+    - name: Install metrics-server
+      kubernetes.core.helm:
+        name: metrics-server
+        chart_ref: metrics-server/metrics-server
+        chart_version: "{{ metrics_server_chart_version }}"
+        release_namespace: kube-system
+        wait: true
+        values:
+          args:
+            - --kubelet-insecure-tls  # 仅 kind/自签证书集群需要
+
+    - name: Create namespace
+      kubernetes.core.k8s:
+        api_version: v1
+        kind: Namespace
+        name: "{{ app_namespace }}"
+        state: present
+
+    - name: Deploy demo app
+      kubernetes.core.k8s:
+        state: present
+        namespace: "{{ app_namespace }}"
+        template: templates/whoami.yaml.j2
+        apply: true
+        wait: true
+        wait_condition:
+          type: Available
+          status: "True"
+        wait_timeout: 180
+
+    - name: Read deployment status
+      kubernetes.core.k8s_info:
+        kind: Deployment
+        namespace: "{{ app_namespace }}"
+        name: whoami
+      register: whoami_info
+
+    - name: Assert all replicas are ready
+      ansible.builtin.assert:
+        that:
+          - whoami_info.resources[0].status.readyReplicas | default(0) == app_replicas | int
+        success_msg: "whoami {{ app_replicas }}/{{ app_replicas }} ready"
+        fail_msg: "whoami 就绪副本数不对：{{ whoami_info.resources[0].status.readyReplicas | default(0) }}"

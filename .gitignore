@@ -40,3 +40,12 @@ GEMINI.md
 .impeccable/
 .playwright-mcp/
 .playwright-cli/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+terraform.tfvars

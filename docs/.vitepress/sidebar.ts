@@ -141,6 +141,8 @@ export const STRUCTURE: Part[] = [
         children: [
           'devops/ci-cd',
           'devops/iac',
+          'devops/terraform',
+          'devops/ansible',
           'devops/release',
           'devops/sre',
           'devops/supply-chain',
@@ -249,6 +251,11 @@ export const STRUCTURE: Part[] = [
         page: 'tech/azure',
         title: 'Azure 与 Terraform',
         children: ['tech/terraform-aks', 'tech/aks', 'tech/azure-devops'],
+      },
+      {
+        page: 'tech/aws',
+        title: 'AWS 与 EKS',
+        children: ['tech/terraform-eks', 'tech/eks', 'tech/eks-github-actions'],
       },
     ],
   },

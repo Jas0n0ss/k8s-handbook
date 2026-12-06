@@ -1,0 +1,14 @@
+# 本地测试：用 Ubuntu 容器模拟节点，不需要 SSH 和虚拟机
+# 容器里没有 systemd 和内核权限，所以关闭内核与服务相关的步骤
+all:
+  children:
+    k8s_nodes:
+      hosts:
+        node-a:
+        node-b:
+      vars:
+        ansible_connection: community.docker.docker
+        ansible_become: false  # 容器里本来就是 root，也没有 sudo
+        node_baseline_manage_kernel: false
+        node_baseline_manage_services: false
+        node_baseline_install_kube_packages: false

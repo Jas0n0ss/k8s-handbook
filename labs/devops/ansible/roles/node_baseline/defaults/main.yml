@@ -1,0 +1,31 @@
+# Kubernetes 补丁版本，kubelet/kubeadm/kubectl 固定到这个版本并 hold
+node_baseline_kubernetes_version: "1.37.3"
+
+# 加载内核模块、写 sysctl 并立即生效；容器测试时关闭
+node_baseline_manage_kernel: true
+
+# 管理 systemd 服务（containerd 重启、kubelet 开机启动）；容器测试时关闭
+node_baseline_manage_services: true
+
+# 添加 pkgs.k8s.io 仓库并安装 kubelet/kubeadm/kubectl
+node_baseline_install_kube_packages: true
+
+node_baseline_packages:
+  - containerd
+  - conntrack
+  - socat
+  - ipvsadm
+  - ca-certificates
+  - curl
+  - gpg
+
+node_baseline_kernel_modules:
+  - overlay
+  - br_netfilter
+
+node_baseline_sysctl:
+  net.bridge.bridge-nf-call-iptables: 1
+  net.bridge.bridge-nf-call-ip6tables: 1
+  net.ipv4.ip_forward: 1
+  fs.inotify.max_user_instances: 8192
+  fs.inotify.max_user_watches: 524288

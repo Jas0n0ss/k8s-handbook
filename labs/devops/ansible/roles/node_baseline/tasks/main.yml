@@ -1,0 +1,85 @@
+- name: Check supported platform
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_major_version'] is version('24', '>=')
+    fail_msg: "node_baseline 只支持 Ubuntu 24.04+，当前是 {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ node_baseline_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure config directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/modules-load.d
+    - /etc/sysctl.d
+    - /etc/containerd
+
+- name: Persist kernel modules
+  ansible.builtin.template:
+    src: k8s-modules.conf.j2
+    dest: /etc/modules-load.d/k8s.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Load kernel modules now
+  ansible.builtin.command: modprobe {{ item }}
+  loop: "{{ node_baseline_kernel_modules }}"
+  when: node_baseline_manage_kernel | bool
+  changed_when: false
+
+- name: Persist sysctl settings
+  ansible.builtin.template:
+    src: k8s-sysctl.conf.j2
+    dest: /etc/sysctl.d/99-kubernetes.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply sysctl
+
+- name: Disable swap in fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#].*\sswap\s.*)$'
+    replace: '# \1'
+
+- name: Turn off swap now
+  ansible.builtin.command: swapoff -a
+  when:
+    - node_baseline_manage_kernel | bool
+    - ansible_facts['swaptotal_mb'] | int > 0
+  changed_when: true
+
+- name: Generate default containerd config
+  ansible.builtin.shell: containerd config default > /etc/containerd/config.toml
+  args:
+    creates: /etc/containerd/config.toml
+  notify: Restart containerd
+
+- name: Use systemd cgroup driver for runc
+  ansible.builtin.replace:
+    path: /etc/containerd/config.toml
+    regexp: '(\s+)SystemdCgroup = false'
+    replace: '\1SystemdCgroup = true'
+  notify: Restart containerd
+
+- name: Enable containerd
+  ansible.builtin.systemd_service:
+    name: containerd
+    enabled: true
+    state: started
+  when: node_baseline_manage_services | bool
+
+- name: Install Kubernetes packages
+  ansible.builtin.include_tasks: kube-packages.yml
+  when: node_baseline_install_kube_packages | bool

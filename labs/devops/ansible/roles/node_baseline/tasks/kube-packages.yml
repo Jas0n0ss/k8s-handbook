@@ -1,0 +1,39 @@
+- name: Derive minor version
+  ansible.builtin.set_fact:
+    node_baseline_kube_minor: "{{ node_baseline_kubernetes_version.split('.')[:2] | join('.') }}"
+
+- name: Create apt keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Add pkgs.k8s.io repository
+  ansible.builtin.deb822_repository:
+    name: kubernetes
+    types: deb
+    uris: "https://pkgs.k8s.io/core:/stable:/v{{ node_baseline_kube_minor }}/deb/"
+    suites: /
+    signed_by: "https://pkgs.k8s.io/core:/stable:/v{{ node_baseline_kube_minor }}/deb/Release.key"
+
+- name: Install pinned kubelet, kubeadm and kubectl
+  ansible.builtin.apt:
+    name:
+      - "kubelet={{ node_baseline_kubernetes_version }}-*"
+      - "kubeadm={{ node_baseline_kubernetes_version }}-*"
+      - "kubectl={{ node_baseline_kubernetes_version }}-*"
+    state: present
+    update_cache: true
+    allow_change_held_packages: true
+
+- name: Hold Kubernetes packages
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: [kubelet, kubeadm, kubectl]
+
+- name: Enable kubelet
+  ansible.builtin.systemd_service:
+    name: kubelet
+    enabled: true
+  when: node_baseline_manage_services | bool
