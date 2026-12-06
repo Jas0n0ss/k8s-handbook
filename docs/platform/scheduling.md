@@ -144,7 +144,7 @@ spec:
     spec:
       containers:
       - name: demoapp
-        image: registry.k8s.io/hpa-example
+        image: registry.k8s.io/hpa-example   # 上游只发布 latest 一个 tag
         resources:
           requests: {cpu: 100m, memory: 128Mi}
           limits: {cpu: 500m, memory: 256Mi}

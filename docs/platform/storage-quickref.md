@@ -51,7 +51,7 @@ metadata:
 spec:
   containers:
     - name: app
-      image: nginx
+      image: nginx:1.27
       volumeMounts:
         - mountPath: /cache
           name: cache-volume
@@ -73,7 +73,7 @@ metadata:
 spec:
   containers:
     - name: app
-      image: busybox
+      image: busybox:1.37
       command: ["sh", "-c", "sleep 3600"]
       volumeMounts:
         - mountPath: /data
@@ -123,7 +123,7 @@ spec:
         claimName: nfs-pvc
   containers:
     - name: app
-      image: busybox
+      image: busybox:1.37
       command: ["sh", "-c", "sleep 3600"]
       volumeMounts:
         - name: nfs-storage

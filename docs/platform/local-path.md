@@ -246,7 +246,7 @@ data:
           effect: NoSchedule
       containers:
       - name: helper-pod
-        image: busybox
+        image: busybox:1.37
         imagePullPolicy: IfNotPresent
 ````
 
