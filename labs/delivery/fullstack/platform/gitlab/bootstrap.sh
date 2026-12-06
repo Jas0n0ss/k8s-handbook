@@ -105,9 +105,18 @@ for repo in order-service payment-service inventory-service web; do
   for hid in $(api "${GITLAB_URL}/api/v4/projects/${pid}/hooks" | jq -r --arg u "$LISTENER" '.[] | select(.url == $u) | .id'); do
     api -X DELETE "${GITLAB_URL}/api/v4/projects/${pid}/hooks/${hid}" >/dev/null
   done
-  api -X POST "${GITLAB_URL}/api/v4/projects/${pid}/hooks" \
-    --data-urlencode "url=${LISTENER}" --data-urlencode "token=${WEBHOOK_TOKEN}" \
-    --data "push_events=true&push_events_branch_filter=main&enable_ssl_verification=false" >/dev/null
+  # 应用设置在每个 Puma worker 里有缓存，刚放行内网地址后的一两分钟内偶尔仍返回 422，重试即可
+  for attempt in $(seq 1 12); do
+    if out=$(curl -sS -w '\n%{http_code}' -H "PRIVATE-TOKEN: ${ROOT_TOKEN}" -X POST \
+          "${GITLAB_URL}/api/v4/projects/${pid}/hooks" \
+          --data-urlencode "url=${LISTENER}" --data-urlencode "token=${WEBHOOK_TOKEN}" \
+          --data "push_events=true&push_events_branch_filter=main&enable_ssl_verification=false") \
+       && [[ "${out##*$'\n'}" == 201 ]]; then
+      break
+    fi
+    (( attempt < 12 )) || { echo "!! 创建 webhook 失败：${out%$'\n'*}"; exit 1; }
+    sleep 10
+  done
   echo "==> ${repo} -> EventListener"
 done
 
