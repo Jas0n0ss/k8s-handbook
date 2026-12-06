@@ -4,7 +4,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CLUSTER="${CLUSTER:-shop-local}"
-ROOT="$(pwd)"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 need() { command -v "$1" >/dev/null || { echo "缺少 $1"; exit 1; }; }

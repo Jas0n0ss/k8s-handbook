@@ -4,11 +4,13 @@ on:
   push:
     paths:
       - "labs/delivery/fullstack/**"
+      - "labs/**/*.sh"
       - "labs/install/virtualization/**"
       - ".github/workflows/lab.yml"
   pull_request:
     paths:
       - "labs/delivery/fullstack/**"
+      - "labs/**/*.sh"
       - "labs/install/virtualization/**"
       - ".github/workflows/lab.yml"
   workflow_dispatch:
@@ -72,6 +74,18 @@ jobs:
           PVE_IMAGE_DIR=/tmp/lab-images TALOS_VERSION=v1.14.0 ./deploy.sh --platform pve --guest talos --count 1 --dry-run
           ESXI_IMAGE_DIR=/tmp/lab-images ESXI_URL=https://example.invalid ESXI_USER=root ESXI_PASSWORD=ChangeMe ./deploy.sh --platform esxi --guest ubuntu --count 1 --dry-run
           WORKSTATION_DIR=/tmp/lab-workstation ./deploy.sh --platform workstation --guest openeuler --count 1 --dry-run
+
+  shell:
+    name: labs 脚本 shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: shellcheck
+        run: |
+          mapfile -t files < <(find labs -name '*.sh' -not -path 'labs/install/virtualization/*' | sort)
+          bash -n "${files[@]}"
+          shellcheck -x -S warning "${files[@]}"
 
   java:
     name: Java order-service
