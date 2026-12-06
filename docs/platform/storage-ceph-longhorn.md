@@ -162,7 +162,7 @@ cephObjectStores: []
 ```
 
 ```bash
-helm upgrade --install rook-ceph-cluster rook-release/rook-ceph-cluster -n rook-ceph --version 1.21.3 -f rook-cluster-values.yaml
+helm upgrade --install rook-ceph-cluster rook-release/rook-ceph-cluster -n rook-ceph --version v1.21.3 -f rook-cluster-values.yaml
 ```
 
 Operator 会依次启动 mon、mgr，再为每块空闲磁盘创建一个 OSD，整个过程约 5～10 分钟：

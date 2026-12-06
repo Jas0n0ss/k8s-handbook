@@ -1,0 +1,49 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Shanghai",
+  "schedule": ["before 9am on monday"],
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 5,
+  "kubernetes": {
+    "managerFilePatterns": ["/^labs/.+\\.ya?ml$/"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "versions.json 里的 Helm chart（HTTP 仓库）",
+      "managerFilePatterns": ["/^versions\\.json$/"],
+      "matchStrings": [
+        "\"chart\": \"(?<packageName>[^\"]+)\", \"registry\": \"(?<registryUrl>[^\"]+)\", \"version\": \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "helm",
+      "depNameTemplate": "{{{packageName}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "versions.json 里的 Helm chart（OCI 仓库）",
+      "managerFilePatterns": ["/^versions\\.json$/"],
+      "matchStrings": [
+        "\"oci\": \"(?<depName>[^\"]+)\", \"version\": \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "chart 升级合并成一个 PR；合并前运行 npm run versions:fix 同步正文",
+      "matchFileNames": ["versions.json"],
+      "groupName": "helm charts"
+    },
+    {
+      "description": "labs 镜像按周合并",
+      "matchManagers": ["kubernetes"],
+      "groupName": "lab images"
+    },
+    {
+      "description": "示例应用依赖交给专门的流水线验证，不在这里自动升级",
+      "matchFileNames": ["labs/delivery/fullstack/services/**", "labs/delivery/alibaba-microservices/services/**"],
+      "enabled": false
+    }
+  ]
+}

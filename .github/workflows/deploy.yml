@@ -38,6 +38,7 @@ jobs:
           npm run -s lint:tables
           npm run -s lint:mermaid -- --strict
           npm run -s lint:ai
+          npm run -s lint:versions
 
       # VitePress 遇到失效的站内链接会直接构建失败
       - name: Build

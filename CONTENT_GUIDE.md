@@ -11,6 +11,15 @@
 
 新文章要同时加入 `sidebar.ts` 和所属部分页面的「本篇章节」列表。
 
+## 版本
+
+根目录的 `versions.json` 是全书版本的单一来源：Kubernetes 版本、kind 节点镜像，以及每个 Helm chart 的版本。
+
+- 写 `helm install` / `helm upgrade` 时必须带 `--version`，值与 `versions.json` 一致；新 chart 先登记再写正文。
+- 升级版本时只改 `versions.json`，再运行 `npm run versions:fix` 同步正文与 labs。
+- `npm run lint:versions` 检查漂移，CI 会跑。有意使用其他版本的位置（升级章节的起始版本等）登记在 `exceptions` 里。
+- Renovate 每周检查 chart 新版本并修改 `versions.json`，`versions-sync` 工作流把新版本同步到正文。
+
 ## 章节骨架
 
 ```markdown

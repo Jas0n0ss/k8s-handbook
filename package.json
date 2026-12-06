@@ -9,7 +9,9 @@
     "build": "npm run changelog && vitepress build docs",
     "preview": "vitepress preview docs",
     "lint:tables": "node scripts/check-tables.mjs",
-    "lint:ai": "node scripts/lint-ai-traces.mjs"
+    "lint:ai": "node scripts/lint-ai-traces.mjs",
+    "lint:versions": "node scripts/check-versions.mjs",
+    "versions:fix": "node scripts/check-versions.mjs --fix"
   },
   "devDependencies": {
     "mermaid": "^12.4.1",
