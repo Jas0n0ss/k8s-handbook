@@ -1,0 +1,74 @@
+# 站长账号，部署前修改
+apiVersion: v1
+kind: Secret
+metadata:
+  name: moontv-auth
+  namespace: moontv
+type: Opaque
+stringData:
+  USERNAME: admin
+  PASSWORD: ChangeMe-moontv
+  # 保护 /api/cron 定时任务端点
+  CRON_PASSWORD: ChangeMe-moontv-cron
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: moontvplus
+  namespace: moontv
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: moontvplus
+  template:
+    metadata:
+      labels:
+        app: moontvplus
+    spec:
+      containers:
+        - name: moontvplus
+          # 上游每次发布同时推送 vX.Y.Z 与 latest 两个 tag，这里固定版本
+          image: ghcr.io/mtvpls/moontvplus:v227.2.0
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - secretRef:
+                name: moontv-auth
+          env:
+            - name: NEXT_PUBLIC_STORAGE_TYPE
+              value: kvrocks
+            - name: KVROCKS_URL
+              value: redis://kvrocks:6666
+            - name: NEXT_PUBLIC_SITE_NAME
+              value: MoonTV
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: moontvplus
+  namespace: moontv
+spec:
+  selector:
+    app: moontvplus
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

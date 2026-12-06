@@ -82,7 +82,7 @@ kubectl get policyreport -A
 kubectl get policyreport -n apps -o jsonpath='{range .items[*].results[?(@.result=="fail")]}{.policy}{"\t"}{.resources[0].name}{"\t"}{.message}{"\n"}{end}'
 ```
 
-本仓库的 LunaTV 使用了 `:latest` 镜像，安装策略后会在 `apps` 命名空间的报告里看到对应的 `fail` 记录，这正是 Audit 模式的用途：先发现问题，再决定是否强制。
+如果集群里还有用 `:latest` 或不带 tag 的镜像，安装策略后会在对应命名空间的报告里看到 `fail` 记录，这正是 Audit 模式的用途：先发现问题，再决定是否强制。
 
 ## 试一下 Deny
 

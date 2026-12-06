@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: moontvplus
+  namespace: moontv
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: tv.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: moontvplus
+                port:
+                  number: 3000

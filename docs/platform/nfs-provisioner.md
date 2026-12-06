@@ -73,7 +73,7 @@ helm repo add nfs-subdir-external-provisioner https://kubernetes-sigs.github.io/
 helm upgrade --install nfs-provisioner nfs-subdir-external-provisioner/nfs-subdir-external-provisioner --version 4.0.18 -n kube-system --set nfs.server=192.168.2.101 --set nfs.path=/nfs
 ```
 
-chart 会创建名为 `nfs-client` 的 StorageClass，本仓库的 Harbor、Prometheus、LunaTV 都引用这个名字。
+chart 会创建名为 `nfs-client` 的 StorageClass，本仓库的 Harbor、Prometheus 等都引用这个名字。
 
 ## 3. 验证
 

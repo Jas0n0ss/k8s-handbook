@@ -1,0 +1,65 @@
+# Kvrocks：兼容 Redis 协议、数据落盘到 RocksDB，MoonTV Plus 用它保存用户、播放记录与配置。
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kvrocks
+  namespace: moontv
+spec:
+  serviceName: kvrocks
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kvrocks
+  template:
+    metadata:
+      labels:
+        app: kvrocks
+    spec:
+      initContainers:
+        # kvrocks 镜像以非 root 用户运行；上游要求数据目录可写，NFS 等不支持 fsGroup 的存储上先放开权限
+        - name: fix-perm
+          image: busybox:1.37
+          command: ["sh", "-c", "chmod 777 /var/lib/kvrocks/db"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/kvrocks/db
+      containers:
+        - name: kvrocks
+          image: apache/kvrocks:2.17.0
+          ports:
+            - name: redis
+              containerPort: 6666
+          readinessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/kvrocks/db
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kvrocks
+  namespace: moontv
+spec:
+  selector:
+    app: kvrocks
+  ports:
+    - name: redis
+      port: 6666
+      targetPort: redis

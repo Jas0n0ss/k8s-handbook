@@ -71,7 +71,7 @@
   - [Gitea：把 Git 服务搬回集群](delivery/gitea)
   - [Ghost：单容器博客与内容订阅](delivery/ghost)
   - [Nextcloud：自建网盘、日历与协作](delivery/nextcloud)
-  - [LunaTV](delivery/lunatv)
+  - [MoonTV Plus：自托管影视聚合](delivery/moontvplus)
 - [Homelab 自托管](homelab/index)
   - [AI 与自动化](homelab/ai)
   - [影音、相册与文档](homelab/media)

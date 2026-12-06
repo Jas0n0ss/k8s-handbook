@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - 01-namespace.yaml
+  - 02-kvrocks.yaml
+  - 03-moontvplus.yaml
+  - 04-ingress.yaml
