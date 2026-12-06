@@ -1,0 +1,101 @@
+# 放到业务仓库 .github/workflows/terraform.yml
+# PR：fmt / validate / plan，并把 plan 贴到 PR；合并到 main：用同一份 plan apply（需要 production 审批）
+name: terraform
+
+on:
+  pull_request:
+    paths: ["infra/aws/**"]
+  push:
+    branches: [main]
+    paths: ["infra/aws/**"]
+
+permissions:
+  contents: read
+  id-token: write       # OIDC 换取 AWS 短期凭据
+  pull-requests: write  # 往 PR 写 plan 评论
+
+concurrency:
+  group: terraform-aws-prod
+  cancel-in-progress: false  # 不能中途取消 apply
+
+env:
+  TF_IN_AUTOMATION: "true"
+  AWS_REGION: us-west-2
+  WORKDIR: infra/aws
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.WORKDIR }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_TF_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - run: terraform fmt -check -recursive
+      - run: terraform init -input=false
+      - run: terraform validate
+      - run: terraform plan -input=false -no-color -out=tfplan
+      - run: terraform show -no-color tfplan > plan.txt
+
+      - name: Comment plan on PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo '<details><summary>terraform plan</summary>'
+            echo
+            echo '```text'
+            tail -c 60000 plan.txt
+            echo '```'
+            echo '</details>'
+          } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md
+
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: tfplan
+          path: ${{ env.WORKDIR }}/tfplan
+          retention-days: 5
+
+  apply:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: production  # 在仓库设置里给 production 配审批人
+    defaults:
+      run:
+        working-directory: ${{ env.WORKDIR }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_TF_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tfplan
+          path: ${{ env.WORKDIR }}
+
+      - run: terraform init -input=false
+      # 只执行审批过的那份 plan；state 已变化时 Terraform 会拒绝（Saved plan is stale）
+      - run: terraform apply -input=false tfplan

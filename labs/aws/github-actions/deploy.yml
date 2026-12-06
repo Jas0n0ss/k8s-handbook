@@ -1,0 +1,77 @@
+# 放到业务仓库 .github/workflows/deploy.yml
+# main 分支：构建镜像 -> 推 ECR（不可变 tag = commit SHA）-> 部署 shop 命名空间 -> 冒烟
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "deploy/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-shop-prod
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-west-2
+  CLUSTER_NAME: shop-prod
+  ECR_REPOSITORY: shop-prod/web
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    # OIDC 信任策略只接受 environment:production 的 token
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: app
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: azure/setup-kubectl@v5
+        with:
+          version: v1.37.3
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --region "$AWS_REGION" --name "$CLUSTER_NAME"
+
+      - name: Deploy
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+        run: |
+          kubectl -n shop apply -f deploy/
+          kubectl -n shop set image deployment/web web="$IMAGE"
+          kubectl -n shop rollout status deployment/web --timeout=300s
+
+      - name: Smoke test
+        run: |
+          host=$(kubectl -n shop get ingress web -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://$host/" || true)
+            [ "$code" = "200" ] && echo "smoke ok: $host" && exit 0
+            sleep 10
+          done
+          echo "smoke failed: last status $code"; exit 1
+
+      - name: Roll back on failure
+        if: failure()
+        run: kubectl -n shop rollout undo deployment/web

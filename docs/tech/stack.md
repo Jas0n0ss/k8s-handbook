@@ -145,7 +145,7 @@ AI 工作负载的关键约束是 GPU 调度、模型缓存、冷启动与成本
 
 ## 云平台与 IaC
 
-→ 选型与上手：[Azure 与 Terraform](azure)
+→ 选型与上手：[Azure 与 Terraform](azure)、[AWS 与 EKS](aws)
 
 - **托管 Kubernetes**：AKS、EKS、GKE，控制面 SLA 与网络/身份模型是主要差异。
 - **基础设施即代码**：Terraform / OpenTofu 管资源生命周期，Bicep 管 Azure 原生资源。
@@ -189,4 +189,5 @@ AI 工作负载的关键约束是 GPU 调度、模型缓存、冷启动与成本
 - [伸缩与平台工程](scaling-platform)
 - [Serverless 与 AI](serverless-ai)
 - [Azure 与 Terraform](azure)
+- [AWS 与 EKS](aws)
 - [CNCF Landscape](https://landscape.cncf.io/)

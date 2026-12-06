@@ -1,0 +1,19 @@
+# helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version 1.15.3 -n kube-system -f karpenter-values.yaml
+# CLUSTER_NAME / QUEUE_NAME 用 envsubst 替换，值来自 terraform output
+settings:
+  clusterName: ${CLUSTER_NAME}
+  interruptionQueue: ${QUEUE_NAME}
+
+# Karpenter 只跑在系统节点组上，不能跑在自己管理的节点上
+nodeSelector:
+  karpenter.sh/controller: "true"
+
+replicas: 2
+
+controller:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      memory: 512Mi

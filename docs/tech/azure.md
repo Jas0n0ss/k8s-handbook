@@ -190,6 +190,8 @@ Azure 上的 Kubernetes 要围绕身份、网络、密钥和交付四条主线�
 ## 延伸阅读
 
 - [基础设施即代码：Terraform、Cluster API 与 Crossplane](../devops/iac)：Terraform 的通用概念与漂移处理。
+- [AWS 与 EKS](aws)：同一套思路在 AWS 上的实现。
+- [Terraform 工程实践](../devops/terraform)：模块测试、state 与 CI 的通用做法。
 - [生产级集群部署工具](../start/install/index)：自建集群的安装路径，用来对照托管的边界。
 - [入口与网关](../platform/loadbalancer)：Ingress、Gateway API 的通用选型。
 - [Gateway API](gateway-api)：Gateway/HTTPRoute 的资源模型。

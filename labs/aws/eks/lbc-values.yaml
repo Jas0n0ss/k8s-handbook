@@ -1,0 +1,13 @@
+# helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller --version 3.7.1 -n kube-system -f lbc-values.yaml
+# ServiceAccount 由 chart 创建；IAM 权限来自 Terraform 建好的 Pod Identity 关联，不需要 IRSA 注解
+clusterName: ${CLUSTER_NAME}
+region: ${AWS_REGION}
+vpcId: ${VPC_ID}
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+
+replicaCount: 2
+nodeSelector:
+  node-role: system

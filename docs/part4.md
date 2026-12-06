@@ -18,6 +18,7 @@
 - 用 HPA、KEDA、Karpenter 做弹性伸缩，开发一个可升级的 Operator
 - 用 DRA、GPU Operator、Kueue 调度 AI/GPU 工作负载
 - 用 Terraform 管理 AKS，并接入 Azure DevOps 流水线
+- 用 Terraform 管理 EKS，配置 Karpenter、ALB 入口与 Pod Identity，并用 GitHub Actions + OIDC 交付
 
 ## 前置条件
 
@@ -54,3 +55,7 @@
   - [用 Terraform 管理 AKS](tech/terraform-aks)
   - [AKS 生产化](tech/aks)
   - [Azure DevOps 实战](tech/azure-devops)
+- [AWS 与 EKS](tech/aws)
+  - [用 Terraform 管理 EKS](tech/terraform-eks)
+  - [EKS 生产化](tech/eks)
+  - [GitHub Actions 交付到 EKS](tech/eks-github-actions)

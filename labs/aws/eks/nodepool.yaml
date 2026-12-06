@@ -1,0 +1,64 @@
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: default
+spec:
+  # 实验用 latest；生产固定到具体 AMI 版本，例如 al2023@v20261201，升级时改这里
+  amiSelectorTerms:
+    - alias: al2023@latest
+  role: shop-prod-karpenter-node
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: shop-prod
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: shop-prod
+  metadataOptions:
+    httpTokens: required
+    httpPutResponseHopLimit: 1
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs:
+        volumeSize: 50Gi
+        volumeType: gp3
+        encrypted: true
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: general
+spec:
+  template:
+    spec:
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: default
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64", "arm64"]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["spot", "on-demand"]
+        - key: karpenter.k8s.aws/instance-category
+          operator: In
+          values: ["c", "m", "r"]
+        - key: karpenter.k8s.aws/instance-generation
+          operator: Gt
+          values: ["5"]
+      # 节点最长活 30 天，到期滚动替换，顺带完成 AMI 升级
+      expireAfter: 720h
+  limits:
+    cpu: "200"
+    memory: 800Gi
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 1m
+    budgets:
+      # 平时最多同时打断 10% 的节点；工作日白天不做主动整合
+      - nodes: "10%"
+      - nodes: "0"
+        schedule: "0 1 * * mon-fri"
+        duration: 10h
+        reasons: ["Underutilized"]

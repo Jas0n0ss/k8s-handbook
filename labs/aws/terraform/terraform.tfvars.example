@@ -1,0 +1,17 @@
+region      = "us-west-2"
+name        = "shop-prod"
+environment = "prod"
+
+kubernetes_version = "1.37"
+vpc_cidr           = "10.40.0.0/16"
+
+# 生产环境收敛到办公网出口
+endpoint_public_access_cidrs = ["203.0.113.0/24"]
+
+# 运维 SSO 角色，执行 terraform 的身份会自动获得管理员权限
+admin_principal_arns = [
+  "arn:aws:iam::111122223333:role/AWSReservedSSO_PlatformAdmin_0123456789abcdef",
+]
+
+# 可选：GitHub Actions 通过 OIDC 部署
+github_repository = "your-org/shop"

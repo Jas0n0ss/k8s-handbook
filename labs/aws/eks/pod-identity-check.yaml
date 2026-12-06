@@ -1,0 +1,26 @@
+# 用 web 这个 ServiceAccount 跑一次 aws-cli，确认拿到的是 Pod Identity 角色
+# BUCKET 用 envsubst 替换为 terraform output -raw assets_bucket
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: pod-identity-check
+  namespace: shop
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      serviceAccountName: web
+      restartPolicy: Never
+      containers:
+        - name: aws
+          image: public.ecr.aws/aws-cli/aws-cli:2.32.0
+          command: ["sh", "-c"]
+          args:
+            - |
+              aws sts get-caller-identity --query Arn --output text
+              echo hello > /tmp/hello.txt
+              aws s3 cp /tmp/hello.txt s3://${BUCKET}/hello.txt
+              aws s3 ls s3://${BUCKET}/
+              # 越权：应当 AccessDenied
+              aws s3 ls || echo "list-all-buckets denied as expected"
