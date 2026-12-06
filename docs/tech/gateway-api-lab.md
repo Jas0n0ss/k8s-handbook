@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "Traefik、Gateway API 概念"
+---
+
 # Gateway API（Traefik 实现）
 
 ::: info 本文清单

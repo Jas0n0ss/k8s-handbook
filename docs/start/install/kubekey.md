@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "进阶"
+duration: "100 分钟"
+prereq: "kubeadm 部署流程"
+---
+
 # KubeKey：KubeSphere 的一键部署工具
 
 ::: info 本文清单

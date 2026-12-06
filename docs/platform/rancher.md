@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "Traefik、cert-manager、Helm"
+---
+
 # Rancher
 
 ::: info 本文清单

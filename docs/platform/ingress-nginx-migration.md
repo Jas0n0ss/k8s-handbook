@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "45 分钟"
+prereq: "Ingress、MetalLB、Gateway API 概念"
+---
+
 # ingress-nginx
 
 ::: info 本文清单

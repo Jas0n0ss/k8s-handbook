@@ -1,3 +1,10 @@
+---
+level: "L4 · 实战"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "Helm、Kustomize、GitOps 原理"
+---
+
 # Argo CD：用 Git 管理集群
 
 ::: info 本文清单

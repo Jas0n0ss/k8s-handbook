@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "Prometheus 监控体系、Helm、StorageClass"
+---
+
 # kube-prometheus-stack
 
 ::: info 本文清单

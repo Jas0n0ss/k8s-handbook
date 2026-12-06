@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "入门"
+duration: "30 分钟"
+prereq: "环境与工具"
+---
+
 # 生产级集群部署工具
 
 > 还没有机器？先在 [PVE / ESXi / Workstation 一键创建实验 VM](virtualization) 里把 Rocky、Ubuntu、openEuler 或 Talos 节点拉起来。

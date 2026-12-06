@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "75 分钟"
+prereq: "备份与恢复原理、CSI 快照、对象存储"
+---
+
 # Velero + SeaweedFS：备份与恢复
 
 ::: info 本文清单

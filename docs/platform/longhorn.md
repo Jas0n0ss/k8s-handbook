@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "50 分钟"
+prereq: "PV/PVC、StorageClass 与 CSI"
+---
+
 # Longhorn：分布式块存储
 
 ::: info 本文清单

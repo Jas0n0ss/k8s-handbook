@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "入门"
+duration: "40 分钟"
+prereq: "Service 类型、二层网络基础"
+---
+
 # MetalLB
 
 ::: info 本文清单

@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "环境与工具"
+---
+
 # RKE2：开箱即加固的发行版
 
 ::: info 本文清单

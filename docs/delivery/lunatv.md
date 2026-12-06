@@ -1,3 +1,10 @@
+---
+level: "L4 · 实战"
+difficulty: "入门"
+duration: "60 分钟"
+prereq: "Deployment、Secret、Traefik IngressRoute"
+---
+
 # LunaTV
 
 ::: info 本文清单

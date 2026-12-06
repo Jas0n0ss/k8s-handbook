@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "进阶"
+duration: "75 分钟"
+prereq: "环境与工具、kubeadm 部署流程"
+---
+
 # Talos Linux：不可变的 Kubernetes 操作系统
 
 ::: info 本文清单

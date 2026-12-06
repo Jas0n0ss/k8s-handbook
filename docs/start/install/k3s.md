@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "入门"
+duration: "45 分钟"
+prereq: "环境与工具"
+---
+
 # k3s：轻量级 Kubernetes
 
 ::: info 本文清单

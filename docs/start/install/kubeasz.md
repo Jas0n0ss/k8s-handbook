@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "进阶"
+duration: "90 分钟"
+prereq: "kubeadm 部署流程、Ansible 基础"
+---
+
 # kubeasz：用 Ansible 一键部署高可用集群
 
 ::: info 本文清单

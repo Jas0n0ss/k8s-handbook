@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "入门到进阶"
+duration: "60 分钟"
+prereq: "Service 与网络基础"
+---
+
 # Kubernetes 网络指南
 
 本指南涵盖 Kubernetes 网络方案、官方文档、安装步骤、使用场景以及快速部署 YAML 示例。

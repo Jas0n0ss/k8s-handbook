@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "入门"
+duration: "45 分钟"
+prereq: "PV/PVC 与 StorageClass"
+---
+
 # Kubernetes 存储指南
 
 本仓库的实操目录：[local-path](/platform/local-path) · [NFS](/platform/nfs-provisioner) · [Longhorn](/platform/longhorn)。备份见 [Velero](/platform/velero)。

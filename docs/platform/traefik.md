@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "120 分钟"
+prereq: "MetalLB、Service 与 Ingress、cert-manager"
+---
+
 # Traefik
 
 ::: info 本文清单

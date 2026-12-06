@@ -1,3 +1,10 @@
+---
+level: "L4 · 技术栈"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "准入控制、原生准入策略与 CEL"
+---
+
 # Kyverno：策略即代码
 
 ::: info 本文清单

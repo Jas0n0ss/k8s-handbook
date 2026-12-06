@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "进阶"
+duration: "50 分钟"
+prereq: "kube-prometheus-stack、StorageClass"
+---
+
 # Loki + Alloy：集群日志
 
 ::: info 本文清单

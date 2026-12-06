@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "kubeadm 部署集群、etcd 基础"
+---
+
 # etcd 备份与恢复
 
 ::: info 本文清单

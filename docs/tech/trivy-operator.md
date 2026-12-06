@@ -1,3 +1,10 @@
+---
+level: "L4 · 技术栈"
+difficulty: "入门"
+duration: "30 分钟"
+prereq: "Helm、镜像与 CVE 基础"
+---
+
 # Trivy Operator：持续安全扫描
 
 ::: info 本文清单

@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "入门"
+duration: "45 分钟"
+prereq: "PV/PVC 与 StorageClass"
+---
+
 # local-path-provisioner
 
 ::: info 本文清单

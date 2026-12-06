@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "进阶"
+duration: "90 分钟"
+prereq: "kubeadm 部署流程、容器镜像基础"
+---
+
 # Sealos：用集群镜像部署 Kubernetes
 
 ::: info 本文清单

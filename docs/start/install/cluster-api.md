@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "进阶"
+duration: "60 分钟"
+prereq: "kind、kubeadm 部署流程、CRD 基础"
+---
+
 # Cluster API：用 Kubernetes 管理 Kubernetes
 
 ::: info 本文清单

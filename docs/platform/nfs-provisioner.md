@@ -1,3 +1,10 @@
+---
+level: "L3 · 平台"
+difficulty: "入门"
+duration: "40 分钟"
+prereq: "PV/PVC 与 StorageClass、Linux NFS 基础"
+---
+
 # NFS subdir external provisioner
 
 ::: info 本文清单

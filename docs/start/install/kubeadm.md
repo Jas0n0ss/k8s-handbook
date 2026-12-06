@@ -1,3 +1,10 @@
+---
+level: "L1 · 入门"
+difficulty: "进阶"
+duration: "120 分钟"
+prereq: "环境与工具、Linux 网络基础"
+---
+
 # kubeadm：手动搭建高可用集群
 
 ::: info 本文清单
