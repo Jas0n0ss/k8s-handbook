@@ -26,4 +26,5 @@ patch_key harbor-username "${HARBOR_USERNAME:-}"
 patch_key harbor-password "${HARBOR_PASSWORD:-}"
 patch_key git-token "${GIT_TOKEN:-}"
 
-kubectl -n "$NS" get secret ci-secrets -o jsonpath='{.data}' | tr ',' '\n'
+# 只列出已有的键，不打印值
+echo "==> ci-secrets 现有键：$(kubectl -n "$NS" get secret ci-secrets -o go-template='{{range $k, $v := .data}}{{$k}} {{end}}')"

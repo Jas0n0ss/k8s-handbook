@@ -12,27 +12,14 @@ metadata:
   name: tekton-triggers-sa
   namespace: tekton-pipelines
 ---
-# 触发器只需要创建 PipelineRun，不授予任何集群级写权限。
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: tekton-triggers-create
-  namespace: tekton-pipelines
-rules:
-  - apiGroups: ["tekton.dev"]
-    resources: ["pipelineruns", "taskruns"]
-    verbs: ["create", "get", "list", "watch", "patch"]
-  - apiGroups: ["triggers.tekton.dev"]
-    resources: ["eventlisteners", "triggerbindings", "triggertemplates", "triggers", "interceptors"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: [""]
-    resources: ["configmaps", "secrets", "serviceaccounts"]
-    verbs: ["get", "list", "watch"]
----
+# EventListener 用 Tekton Triggers 自带的两个 ClusterRole：
+# - tekton-triggers-eventlistener-roles：本命名空间内读触发器对象、创建 PipelineRun
+# - tekton-triggers-eventlistener-clusterroles：只读集群级的 ClusterTriggerBinding 与 ClusterInterceptor
+#   （gitlab、cel 拦截器都是 ClusterInterceptor，缺这条 EventListener 会一直 CrashLoopBackOff）
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: tekton-triggers-create
+  name: tekton-triggers-eventlistener
   namespace: tekton-pipelines
 subjects:
   - kind: ServiceAccount
@@ -40,8 +27,21 @@ subjects:
     namespace: tekton-pipelines
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: tekton-triggers-create
+  kind: ClusterRole
+  name: tekton-triggers-eventlistener-roles
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: shop-tekton-triggers-eventlistener
+subjects:
+  - kind: ServiceAccount
+    name: tekton-triggers-sa
+    namespace: tekton-pipelines
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: tekton-triggers-eventlistener-clusterroles
 ---
 # 构建出来的镜像要能拉到 shop 命名空间；镜像仓库凭证由 shop 自己管理。
 apiVersion: rbac.authorization.k8s.io/v1
