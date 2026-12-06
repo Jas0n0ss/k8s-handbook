@@ -1,6 +1,6 @@
 # 每个节点（含控制面）一个 Collector agent，监听 127.0.0.1:4317，
 # 接收 kube-apiserver / etcd / kubelet / containerd 发出的 trace，转发给 Jaeger。
-# helm install otel-agent open-telemetry/opentelemetry-collector --version 0.184.1 \
+# helm install otel-agent open-telemetry/opentelemetry-collector --version 0.184.3 \
 #   -n observability -f agent-values.yaml
 fullnameOverride: otel-agent
 mode: daemonset

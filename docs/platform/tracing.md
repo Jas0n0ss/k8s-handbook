@@ -282,7 +282,7 @@ service:
 ```bash
 helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
 helm repo update
-helm install otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 \
+helm install otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 \
   -n observability -f collector-values.yaml
 kubectl -n observability rollout status deploy/otel-collector
 kubectl -n observability get svc otel-collector

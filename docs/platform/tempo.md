@@ -216,7 +216,7 @@ service:
 同一个 `otlp` 接收器可以被多条 pipeline 引用，每条 pipeline 拿到一份完整副本。pipeline 名用 `traces/<后缀>` 区分。
 
 ```bash
-helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 \
+helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 \
   -n observability -f collector-values.yaml
 kubectl -n observability rollout status deploy/otel-collector
 ```
@@ -391,7 +391,7 @@ kubectl -n demo-tracing set env deploy/backend ERROR_RATE=0
 
 ```bash
 kubectl -n demo-tracing set env deploy/backend ERROR_RATE=0.3
-helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 -n observability \
+helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 -n observability \
   -f collector-values.yaml \
   --set 'alternateConfig.service.pipelines.traces/all.processors={memory_limiter,attributes/scrub,tail_sampling,batch}'
 sleep 120
@@ -406,7 +406,7 @@ sum(rate(traces_spanmetrics_calls_total{service="backend", span_name="GET /price
 错误率从约 0.3 升到 0.6 以上：错误 trace 被 100% 保留，正常 trace 只留 20%，分母被压小了。这就是要把全量数据交给 metrics-generator 的原因。改回来：
 
 ```bash
-helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 -n observability -f collector-values.yaml
+helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 -n observability -f collector-values.yaml
 kubectl -n demo-tracing set env deploy/backend ERROR_RATE=0
 ```
 
@@ -416,7 +416,7 @@ kubectl -n demo-tracing set env deploy/backend ERROR_RATE=0
 kubectl delete -f grafana-datasources.yaml
 helm -n observability uninstall tempo
 kubectl -n observability delete pvc -l app.kubernetes.io/name=tempo
-helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 \
+helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 \
   -n observability -f ../basics/collector-values.yaml
 ```
 

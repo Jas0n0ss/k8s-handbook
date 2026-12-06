@@ -178,7 +178,7 @@ config:
 
 ```bash
 helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
-helm upgrade --install otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 \
+helm upgrade --install otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 \
   -n observability -f otel-values.yaml
 kubectl -n observability logs deploy/otel-collector --tail=20
 ```

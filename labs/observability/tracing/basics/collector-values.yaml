@@ -1,4 +1,4 @@
-# helm install otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 \
+# helm install otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 \
 #   -n observability -f collector-values.yaml
 # 网关模式：所有应用把 OTLP 发到这里，由它做 k8s 元数据补全、脱敏、尾部采样，再转发给 Jaeger
 fullnameOverride: otel-collector

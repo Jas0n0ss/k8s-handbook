@@ -1,5 +1,5 @@
 # 在 basics/collector-values.yaml 基础上增加 Tempo 导出器：同一份数据扇出给 Jaeger 和 Tempo
-# helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 \
+# helm upgrade otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 \
 #   -n observability -f collector-values.yaml
 fullnameOverride: otel-collector
 mode: deployment
