@@ -27,4 +27,5 @@ patch_key harbor-password "${HARBOR_PASSWORD:-}"
 patch_key git-token "${GIT_TOKEN:-}"
 
 # 只列出已有的键，不打印值
+# shellcheck disable=SC2016 # go-template 本来就要原样传给 kubectl
 echo "==> ci-secrets 现有键：$(kubectl -n "$NS" get secret ci-secrets -o go-template='{{range $k, $v := .data}}{{$k}} {{end}}')"
