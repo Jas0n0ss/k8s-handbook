@@ -1,4 +1,4 @@
-# helm upgrade --install tempo grafana/tempo --version 1.24.4 -n observability -f values.yaml
+# helm upgrade --install tempo grafana-community/tempo --version 3.2.1 -n observability -f values.yaml
 tempo:
   retention: 24h
   reportingEnabled: false
@@ -10,6 +10,8 @@ tempo:
       wal:
         path: /var/tempo/wal
   receivers:
+    # chart 默认还会打开 jaeger 各协议接收器，写 null 删掉默认值
+    jaeger: null
     otlp:
       protocols:
         grpc:

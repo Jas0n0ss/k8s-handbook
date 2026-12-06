@@ -91,7 +91,7 @@ cd k8s-handbook/labs/platform/logging
 ```
 
 ```bash
-helm repo add grafana https://grafana.github.io/helm-charts && helm repo add elastic https://helm.elastic.co && helm repo update
+helm repo add grafana https://grafana.github.io/helm-charts && helm repo add grafana-community https://grafana-community.github.io/helm-charts && helm repo add elastic https://helm.elastic.co && helm repo update
 ```
 
 ### 实验一：SimpleScalable 模式的 Loki
@@ -389,7 +389,7 @@ datasources:
 ```
 
 ```bash
-helm upgrade --install grafana grafana/grafana --version 10.5.15 -n loki -f grafana-values.yaml
+helm upgrade --install grafana grafana-community/grafana --version 14.7.1 -n loki -f grafana-values.yaml
 ```
 
 ```bash

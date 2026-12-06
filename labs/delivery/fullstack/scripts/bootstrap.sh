@@ -236,10 +236,11 @@ nacos() {
 observability() {
   log "Loki / Tempo / Prometheus"
   helm repo add grafana https://grafana.github.io/helm-charts >/dev/null 2>&1 || true
+  helm repo add grafana-community https://grafana-community.github.io/helm-charts >/dev/null 2>&1 || true
   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
   helm repo update >/dev/null
   helm upgrade --install loki grafana/loki --version 7.7.0 -n observability --create-namespace -f observability/loki/values.yaml --wait --timeout 10m
-  helm upgrade --install tempo grafana/tempo --version 1.24.4 -n observability -f observability/tempo/values.yaml --wait --timeout 10m
+  helm upgrade --install tempo grafana-community/tempo --version 3.2.1 -n observability -f observability/tempo/values.yaml --wait --timeout 10m
   helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 -n observability \
     -f observability/prometheus/values.yaml --wait --timeout 15m
 

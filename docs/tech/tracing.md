@@ -121,13 +121,19 @@ Pyrra 生成的规则带 `slo:demo-api-availability` 等标签，Alertmanager �
 
 **步骤 1 · 安装 Tempo 与 Grafana**
 
+Tempo 与 Grafana 的 Helm chart 已从 `grafana/helm-charts` 迁到社区维护的 `grafana-community/helm-charts`，旧仓库停在 Tempo 2.9 与 Grafana 12.3，新环境直接用社区仓库。
+
 ```yaml [tempo-values.yaml]
 tempo:
+  reportingEnabled: false
   storage:
     trace:
       backend: local
       local: {path: /var/tempo/traces}
+      wal: {path: /var/tempo/wal}
   receivers:
+    # chart 默认还会打开 Jaeger 的四个接收器，本实验只用 OTLP；写 null 才能删掉默认值
+    jaeger: null
     otlp:
       protocols:
         grpc: {endpoint: 0.0.0.0:4317}
@@ -136,10 +142,11 @@ persistence: {enabled: false}
 ```
 
 ```bash
-helm repo add grafana https://grafana.github.io/helm-charts
-helm upgrade --install tempo grafana/tempo --version 1.24.4 -n observability --create-namespace -f tempo-values.yaml
-helm upgrade --install grafana grafana/grafana --version 10.5.15 -n observability \
-  --set adminPassword=admin
+helm repo add grafana-community https://grafana-community.github.io/helm-charts
+helm upgrade --install tempo grafana-community/tempo --version 3.2.1 -n observability --create-namespace -f tempo-values.yaml
+helm upgrade --install grafana grafana-community/grafana --version 14.7.1 -n observability \
+  --set adminPassword=ChangeMe-grafana
+kubectl -n observability rollout status statefulset/tempo
 kubectl -n observability get svc tempo
 ```
 

@@ -3,8 +3,9 @@
 tempo:
   retention: 72h
   reportingEnabled: false
-  # 只开 OTLP，关掉 chart 默认的 jaeger 各协议接收器
+  # 只开 OTLP；chart 默认还会打开 jaeger 各协议接收器，写 null 才能删掉默认值
   receivers:
+    jaeger: null
     otlp:
       protocols:
         grpc:
