@@ -30,7 +30,7 @@ variable "resource_group_name" {
 variable "kubernetes_version" {
   description = "AKS 控制面版本。默认用一个已 GA 的保守版本，升级前用 az aks get-versions 确认区域支持情况。"
   type        = string
-  default     = "1.32"
+  default     = "1.36"
 }
 
 variable "system_node_vm_size" {

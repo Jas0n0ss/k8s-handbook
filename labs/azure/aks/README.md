@@ -237,13 +237,13 @@ az aks nodepool list -g "$RG" --cluster-name "$CLUSTER" -o table
 
 ```bash
 az aks upgrade -g "$RG" -n "$CLUSTER" \
-  --kubernetes-version 1.33 --control-plane-only
+  --kubernetes-version 1.37 --control-plane-only
 
 az aks nodepool update -g "$RG" --cluster-name "$CLUSTER" -n system \
   --max-surge 33%
 
 az aks nodepool upgrade -g "$RG" --cluster-name "$CLUSTER" -n system \
-  --kubernetes-version 1.33 --max-surge 33%
+  --kubernetes-version 1.37 --max-surge 33%
 ```
 
 配置维护窗口（`aksManagedAutoUpgradeSchedule` 是控制面自动升级的内置配置名）：

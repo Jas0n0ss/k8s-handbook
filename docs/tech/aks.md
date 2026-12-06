@@ -229,10 +229,10 @@ kubectl get pdb -A -o json | jq -r '.items[] | "\(.metadata.namespace)/\(.metada
 
 ```bash
 az aks get-upgrades -g "$RG" -n "$CLUSTER" -o table
-az aks upgrade -g "$RG" -n "$CLUSTER" --kubernetes-version 1.33 --control-plane-only
+az aks upgrade -g "$RG" -n "$CLUSTER" --kubernetes-version 1.37 --control-plane-only
 az aks nodepool update -g "$RG" --cluster-name "$CLUSTER" -n system --max-surge 33%
 az aks nodepool upgrade -g "$RG" --cluster-name "$CLUSTER" -n system \
-  --kubernetes-version 1.33 --max-surge 33%
+  --kubernetes-version 1.37 --max-surge 33%
 ```
 
 版本号以 `az aks get-upgrades` 的输出为准。配置维护窗口，避免升级落在业务高峰：

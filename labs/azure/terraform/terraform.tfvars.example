@@ -3,7 +3,7 @@ prefix           = "shop"
 location         = "swedencentral"
 subscription_id  = "00000000-0000-0000-0000-000000000000"
 
-kubernetes_version  = "1.32"
+kubernetes_version  = "1.36"
 system_node_vm_size = "Standard_D4s_v5"
 system_node_count   = 3
 system_node_min     = 3

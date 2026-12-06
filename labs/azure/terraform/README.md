@@ -119,7 +119,7 @@ azurerm 5.x 对 AKS 资源做了参数重命名，本目录使用的是 5.x 名�
 - **入口与 GitOps 不在本目录**：App Routing、Gateway API、Istio、Argo CD 属于集群内 Day-1 配置，见 [AKS 生产化](https://k8s.404x.io/tech/aks) 与 `labs/azure/aks/`。
 - **Entra RBAC 的集群访问**：代码开启了 `azure_rbac_enabled = true`，执行 `kubectl` 的用户还需要在集群上被授予 `Azure Kubernetes Service RBAC Cluster Admin`（或对应命名空间的 `Azure Kubernetes Service RBAC Writer`），否则 `az aks get-credentials` 之后仍然 403。本地实验可临时用 `--admin` 取管理员 kubeconfig，但不要把它交给 CI。
 - **Defender、Azure Policy、维护窗口**：为控制实验成本未启用，生产基线见 AKS 文章的「安全基线」一节。
-- **Kubernetes 版本**：默认 `1.32` 是保守值，不代表当前区域一定支持。执行前用 `az aks get-versions -l <region> -o table` 确认，或把 `kubernetes_version` 设为 `null` 让 AKS 选择默认版本。
+- **Kubernetes 版本**：默认 `1.36`（AKS 标准支持到 2027 年 6 月，2026 年 12 月时受支持的是 1.35、1.36、1.37），不代表当前区域一定支持。执行前用 `az aks get-versions -l <region> -o table` 确认，或把 `kubernetes_version` 设为 `null` 让 AKS 选择默认版本。
 
 ## 成本与销毁
 
