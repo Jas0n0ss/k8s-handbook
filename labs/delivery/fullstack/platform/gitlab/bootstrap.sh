@@ -125,8 +125,12 @@ echo "==> 创建 shop-deploy 访问令牌"
 DEPLOY_ID=$(project_id shop-deploy)
 EXPIRES=$(date -u -d '+365 days' +%F 2>/dev/null || date -u -v+365d +%F)
 new_token() {
-  api -X POST "${GITLAB_URL}/api/v4/projects/${DEPLOY_ID}/access_tokens" \
-    --data-urlencode "name=$1" --data "scopes[]=$2&access_level=$3&expires_at=${EXPIRES}" | jq -r '.token'
+  local body tok
+  body=$(curl -sS -H "PRIVATE-TOKEN: ${ROOT_TOKEN}" -X POST "${GITLAB_URL}/api/v4/projects/${DEPLOY_ID}/access_tokens" \
+    --data-urlencode "name=$1" --data "scopes[]=$2&access_level=$3&expires_at=${EXPIRES}")
+  tok=$(jq -r '.token // empty' <<<"$body" 2>/dev/null || true)
+  [[ -n "$tok" ]] || { echo "!! 创建项目访问令牌 $1 失败：$(jq -c 'del(.token)' <<<"$body" 2>/dev/null || echo "$body")" >&2; exit 1; }
+  printf '%s' "$tok"
 }
 GIT_TOKEN=$(new_token tekton-ci write_repository 40)
 ARGO_TOKEN=$(new_token argocd read_repository 20)

@@ -68,8 +68,9 @@ up() {
   # ---------- 断言 1：仓库与令牌 ----------
   GIT_TOKEN=$(kubectl -n tekton-pipelines get secret ci-secrets -o jsonpath='{.data.git-token}' | base64 -d)
   [[ -n "$GIT_TOKEN" ]] || fail "ci-secrets/git-token 为空"
-  git ls-remote "http://oauth2:${GIT_TOKEN}@127.0.0.1:${PF_PORT}/shop/shop-deploy.git" refs/heads/main | grep -q main \
-    || fail "CI 令牌读不到 shop-deploy"
+  # 项目访问令牌的机器人成员是异步加入项目的，刚创建时可能短暂 401
+  wait_for 120 "CI 令牌读取 shop-deploy" \
+    git ls-remote --exit-code "http://oauth2:${GIT_TOKEN}@127.0.0.1:${PF_PORT}/shop/shop-deploy.git" refs/heads/main
   pass "shop-deploy 已推送，CI 令牌可访问"
   if git ls-remote "http://oauth2:${GIT_TOKEN}@127.0.0.1:${PF_PORT}/shop/order-service.git" >/dev/null 2>&1; then
     fail "CI 令牌不应能访问 order-service（权限应只限 shop-deploy）"
