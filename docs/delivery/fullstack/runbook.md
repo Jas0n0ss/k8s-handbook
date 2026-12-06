@@ -31,7 +31,7 @@ kubectl get sc
 
 - Kubernetes 1.30+，至少 3 个节点（完整平台）
 - 默认 StorageClass（Longhorn 或 local-path）
-- 节点能访问 `harbor.home.arpa`、`gitea.home.arpa`
+- 节点能访问 `harbor.home.arpa`、`gitlab.home.arpa`
 - `/etc/hosts` 已把域名指向 `192.168.2.220`
 
 ```bash
@@ -52,7 +52,7 @@ cd labs/delivery/fullstack
 flowchart TB
   base("0 集群 + CNI + StorageClass"):::external --> plat("1 MetalLB · cert-manager"):::frontend
   plat --> mesh("2 Istio · Higress"):::security
-  plat --> repo("3 Gitea · Harbor<br/>ArgoCD · Tekton"):::cloud
+  plat --> repo("3 GitLab · Harbor<br/>ArgoCD · Tekton"):::cloud
   mesh --> obs("4 Prometheus<br/>Loki · Tempo"):::backend
   repo --> data[("5 MySQL · Redis · Kafka")]:::database
   data --> nacos("6 Nacos 集群<br/>+ 配置"):::cloud
@@ -155,10 +155,10 @@ kubectl -n higress-system get secret home-arpa-tls -o jsonpath='{.data.tls\.crt}
 ```bash
 ./scripts/bootstrap.sh ci
 kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
-kubectl -n tekton-pipelines get secret ci-secrets harbor-push sonar-auth
+kubectl -n tekton-pipelines get secret ci-secrets harbor-push sonar-auth gitlab-webhook
 ```
 
-四个 Secret 都应由前面的 bootstrap 自动创建。没有 `git-token` 时，Gitea 那一步会打印手工命令。
+这些 Secret 都应由前面的 bootstrap 自动创建。缺 `git-token` 或 `gitlab-webhook` 时，重新运行 `platform/gitlab/bootstrap.sh`。
 
 ### 步骤 8 · 应用
 
@@ -432,7 +432,7 @@ kafka 收到订单 <uuid> 的事件
 - `outbox_events.published_at` 被写入；
 - 用 `kafka-console-consumer` 从 `order-events` 读到该订单事件。
 
-不覆盖 Harbor、Gitea、Tekton、Argo CD、Istio、Higress：这些控制面不在一次下单的数据路径上，硬塞进单 runner 只会拖长构建时间，并不能证明业务代码正确。它们的清单由 Kustomize 渲染和独立章节的实测覆盖。
+不覆盖 Harbor、GitLab、Tekton、Argo CD、Istio、Higress：这些控制面不在一次下单的数据路径上，硬塞进单 runner 只会拖长构建时间，并不能证明业务代码正确。它们的清单由 Kustomize 渲染和独立章节的实测覆盖。
 
 本地等价命令：
 
@@ -522,9 +522,9 @@ curl -k -s https://shop.home.arpa/api/orders?limit=1 | jq
 ./scripts/bootstrap.sh --delete data
 ```
 
-平台组件（Harbor、Gitea、Argo CD、Higress、Istio）默认保留：
+平台组件（Harbor、GitLab、Argo CD、Higress、Istio）默认保留：
 
-- Harbor 里有镜像，Gitea 里有代码，误删代价高；
+- Harbor 里有镜像，GitLab 里有代码，误删代价高；
 - CRD 删除会连带删除自定义资源，确认后再删。
 
 检查残留：

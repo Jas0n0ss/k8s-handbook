@@ -43,7 +43,7 @@ preflight() {
 
 namespaces() {
   kubectl create namespace shop --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  for ns in argocd data nacos observability gitea harbor tekton-pipelines sonar istio-system higress-system; do
+  for ns in argocd data nacos observability gitlab harbor tekton-pipelines sonar istio-system higress-system; do
     kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   done
 }
@@ -78,11 +78,10 @@ platform() {
   helm upgrade --install higress higress.io/higress --version 2.2.8 -n higress-system --create-namespace \
     -f platform/higress/values.yaml --wait --timeout 10m
 
-  log "Gitea"
-  helm repo add gitea-charts https://dl.gitea.com/charts/ >/dev/null 2>&1 || true
-  helm repo update >/dev/null
-  helm upgrade --install gitea gitea-charts/gitea -n gitea --create-namespace \
-    -f platform/gitea/values.yaml --wait --timeout 10m
+  log "GitLab"
+  kubectl apply -k platform/gitlab
+  # Omnibus 首次启动要初始化 PostgreSQL 与 Rails，通常 5 到 10 分钟
+  kubectl -n gitlab rollout status statefulset/gitlab --timeout=20m
 
   log "Harbor"
   helm repo add harbor https://helm.goharbor.io >/dev/null 2>&1 || true
@@ -112,8 +111,8 @@ platform() {
   log "Harbor 项目与机器人账号"
   HARBOR_URL=http://harbor-core.harbor.svc.cluster.local bash platform/harbor/bootstrap.sh
 
-  log "Gitea 仓库、Webhook 与 CI token"
-  GITEA_URL=http://gitea-http.gitea.svc.cluster.local:3000 bash platform/gitea/bootstrap.sh
+  log "GitLab 仓库、Webhook 与访问令牌"
+  GITLAB_URL=http://gitlab.gitlab.svc.cluster.local bash platform/gitlab/bootstrap.sh
 }
 
 data() {
@@ -187,7 +186,7 @@ ci() {
     bash hardening/supply-chain/generate-keys.sh || warn "Cosign 密钥生成失败，流水线签名步骤会失败"
   fi
   if ! kubectl -n tekton-pipelines get secret ci-secrets >/dev/null 2>&1; then
-    warn "ci-secrets 未创建；执行 platform/harbor/bootstrap.sh 与 platform/gitea/bootstrap.sh 会自动写入"
+    warn "ci-secrets 未创建；执行 platform/harbor/bootstrap.sh 与 platform/gitlab/bootstrap.sh 会自动写入"
   fi
   kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
 }

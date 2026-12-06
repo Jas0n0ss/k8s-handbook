@@ -39,7 +39,7 @@ prereq: "Helm、Kustomize、Ingress、Prometheus、Git 基础"
 %% title: 交付链：从 git push 到集群
 flowchart TD
   dev(["开发者<br/>git push"]):::external
-  gitea["Gitea / GitLab<br/>代码仓库"]:::backend
+  gitlab["GitLab<br/>代码仓库"]:::backend
   tekton["Tekton<br/>测试 · Sonar · 构建"]:::cloud
   trivy["Trivy<br/>漏洞 / SBOM"]:::security
   harbor[("Harbor<br/>镜像 + digest")]:::database
@@ -47,8 +47,8 @@ flowchart TD
   argo["Argo CD<br/>App of Apps"]:::cloud
   k8s["Kubernetes<br/>shop 命名空间"]:::cloud
 
-  dev -->|"git push"| gitea
-  gitea -->|"webhook"| tekton
+  dev -->|"git push"| gitlab
+  gitlab -->|"webhook"| tekton
   tekton --> trivy
   tekton --> harbor
   tekton -->|"更新 tag"| deploy
@@ -136,7 +136,7 @@ flowchart TD
 
 | 层 | 组件 | 本文版本 | 作用 |
 | --- | --- | --- | --- |
-| 代码 | Gitea（或 GitLab） | chart 最新 | 仓库、Webhook、评审 |
+| 代码 | GitLab CE（Omnibus） | 19.5 | 仓库、Webhook、评审 |
 | CI | Tekton Pipelines / Triggers | v1（latest） | 任务编排、事件触发 |
 | 质量 | SonarQube Community | 25.x | 质量门禁 |
 | 安全 | Trivy | 0.77.0 | 镜像漏洞与 SBOM |
@@ -181,7 +181,8 @@ curl -X POST http://shop.home.arpa/api/orders \
 
 | 组件 | 请求 | 说明 |
 | --- | --- | --- |
-| Harbor + Gitea + Tekton + Sonar | 4C / 8G | GitLab 会翻倍，建议独立节点 |
+| Harbor + Tekton + Sonar | 4C / 8G | 构建时峰值更高 |
+| GitLab | 4C / 8G | Omnibus 自带 PostgreSQL、Redis，建议独立节点 |
 | Argo CD + Rollouts | 1C / 2G | 单副本即可 |
 | Istio + Higress | 2C / 3G | 两个控制面，注意别混淆 |
 | Nacos 3 副本 | 1.5C / 3G | JVM 堆 768M |
@@ -227,7 +228,7 @@ labs/delivery/fullstack/
 ├── services/       四个服务源码与 Dockerfile
 ├── ci/             Tekton / GitLab CI / Sonar / 更新部署仓库脚本
 ├── gitops/         Argo CD 应用与 shop-deploy（Kustomize）
-├── platform/       MetalLB / Higress / Istio / Nacos / Gitea / Harbor
+├── platform/       MetalLB / Higress / Istio / Nacos / GitLab / Harbor
 ├── data/           MySQL / Redis / Kafka / RabbitMQ / Longhorn
 ├── observability/  OTel / Prometheus / Loki / Tempo / Grafana / 告警
 ├── local/          kind 精简栈
@@ -238,14 +239,14 @@ labs/delivery/fullstack/
 | --- | --- |
 | 节点 | `192.168.2.11-13`，Kubernetes 1.30+ |
 | MetalLB | `192.168.2.220-230`，Higress 固定 `.220` |
-| 域名 | `shop`、`argocd`、`grafana`、`nacos`、`harbor`、`gitea`、`sonar`.home.arpa |
+| 域名 | `shop`、`argocd`、`grafana`、`nacos`、`harbor`、`gitlab`、`sonar`.home.arpa |
 | 镜像 | `harbor.home.arpa/shop/<service>:<git-sha>` |
 | 命名空间 | `shop`、`nacos`、`data`、`observability`、`argocd`、`tekton-pipelines` 等 |
 
 域名先写进 `/etc/hosts`：
 
 ```bash
-echo "192.168.2.220 shop.home.arpa argocd.home.arpa grafana.home.arpa nacos.home.arpa harbor.home.arpa gitea.home.arpa sonar.home.arpa" | sudo tee -a /etc/hosts
+echo "192.168.2.220 shop.home.arpa argocd.home.arpa grafana.home.arpa nacos.home.arpa harbor.home.arpa gitlab.home.arpa sonar.home.arpa" | sudo tee -a /etc/hosts
 ```
 
 ## 章节地图

@@ -2,7 +2,7 @@
 level: "L4 · 实战"
 difficulty: "实战"
 duration: "70 分钟"
-prereq: "Tekton 基础、Dockerfile、Harbor、Gitea"
+prereq: "Tekton 基础、Dockerfile、Harbor、GitLab"
 ---
 
 # CI 流水线：测试、扫描、构建与制品晋级
@@ -71,7 +71,7 @@ kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
 
 ## 前置：凭证与工作区
 
-`bootstrap.sh platform` 会执行 Harbor 与 Gitea 的 bootstrap，自动完成：
+`bootstrap.sh platform` 会执行 Harbor 与 GitLab 的 bootstrap，自动完成：
 
 - `tekton-pipelines/ci-secrets`：`harbor-username`、`harbor-password`、`git-token`
 - `tekton-pipelines/harbor-push`：Buildah 的 `--authfile`
@@ -83,7 +83,7 @@ kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
 kubectl -n tekton-pipelines create secret generic ci-secrets \
   --from-literal=harbor-username='robot$ci' \
   --from-literal=harbor-password='<harbor secret>' \
-  --from-literal=git-token='<gitea token>'
+  --from-literal=git-token='<shop-deploy 的 GitLab 项目访问令牌>'
 ```
 
 ```bash
@@ -297,7 +297,7 @@ git push origin "HEAD:$(params.branch)"
 
 ```bash
 ./ci/scripts/update-deploy-repo.sh \
-  --repo http://gitea.home.arpa/shop/shop-deploy.git \
+  --repo http://gitlab.home.arpa/shop/shop-deploy.git \
   --overlay dev \
   --image harbor.home.arpa/shop/order-service \
   --tag 9f2c1d0e
@@ -307,13 +307,13 @@ git push origin "HEAD:$(params.branch)"
 
 ```bash
 tkn pipeline start shop-ci -n tekton-pipelines \
-  --param repo-url=http://gitea-http.gitea.svc.cluster.local:3000/shop/order-service.git \
+  --param repo-url=http://gitlab.gitlab.svc.cluster.local/shop/order-service.git \
   --param revision=main \
   --param service=order-service \
   --param language=java \
   --param image=harbor.home.arpa/shop/order-service \
   --param tag=manual-$(date +%s) \
-  --param deploy-repo=http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git \
+  --param deploy-repo=http://gitlab.gitlab.svc.cluster.local/shop/shop-deploy.git \
   --workspace name=source,volumeClaimTemplateFile=ci/tekton/workspace-template.yaml \
   --workspace name=dockerconfig,secret=harbor-push \
   --showlog

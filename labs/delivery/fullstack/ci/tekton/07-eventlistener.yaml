@@ -10,21 +10,31 @@ spec:
     # 比在 webhook 里猜路径可读得多。
     - name: order-service
       interceptors:
+        # gitlab 拦截器：校验 X-Gitlab-Token 与 webhook 令牌一致，只放行 Push Hook
+        - ref:
+            name: gitlab
+            kind: ClusterInterceptor
+          params:
+            - name: secretRef
+              value:
+                secretName: gitlab-webhook
+                secretKey: token
+            - name: eventTypes
+              value: ["Push Hook"]
         - ref:
             name: cel
             kind: ClusterInterceptor
           params:
             - name: filter
               value: >-
-                header.match('X-Gitea-Event', 'push') &&
-                body.repository.name == 'order-service' &&
+                body.project.path == 'order-service' &&
                 body.ref == 'refs/heads/main'
       bindings:
-        - ref: gitea-push
+        - ref: gitlab-push
         - spec:
             params:
               - name: repo-url
-                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/order-service.git
+                value: http://gitlab.gitlab.svc.cluster.local/shop/order-service.git
               - name: service
                 value: order-service
               - name: language
@@ -34,7 +44,7 @@ spec:
               - name: sonar-project
                 value: shop-order-service
               - name: deploy-repo
-                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+                value: http://gitlab.gitlab.svc.cluster.local/shop/shop-deploy.git
               - name: overlay
                 value: dev
       template:
@@ -42,21 +52,31 @@ spec:
 
     - name: payment-service
       interceptors:
+        # gitlab 拦截器：校验 X-Gitlab-Token 与 webhook 令牌一致，只放行 Push Hook
+        - ref:
+            name: gitlab
+            kind: ClusterInterceptor
+          params:
+            - name: secretRef
+              value:
+                secretName: gitlab-webhook
+                secretKey: token
+            - name: eventTypes
+              value: ["Push Hook"]
         - ref:
             name: cel
             kind: ClusterInterceptor
           params:
             - name: filter
               value: >-
-                header.match('X-Gitea-Event', 'push') &&
-                body.repository.name == 'payment-service' &&
+                body.project.path == 'payment-service' &&
                 body.ref == 'refs/heads/main'
       bindings:
-        - ref: gitea-push
+        - ref: gitlab-push
         - spec:
             params:
               - name: repo-url
-                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/payment-service.git
+                value: http://gitlab.gitlab.svc.cluster.local/shop/payment-service.git
               - name: service
                 value: payment-service
               - name: language
@@ -66,7 +86,7 @@ spec:
               - name: sonar-project
                 value: shop-payment-service
               - name: deploy-repo
-                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+                value: http://gitlab.gitlab.svc.cluster.local/shop/shop-deploy.git
               - name: overlay
                 value: dev
       template:
@@ -74,21 +94,31 @@ spec:
 
     - name: inventory-service
       interceptors:
+        # gitlab 拦截器：校验 X-Gitlab-Token 与 webhook 令牌一致，只放行 Push Hook
+        - ref:
+            name: gitlab
+            kind: ClusterInterceptor
+          params:
+            - name: secretRef
+              value:
+                secretName: gitlab-webhook
+                secretKey: token
+            - name: eventTypes
+              value: ["Push Hook"]
         - ref:
             name: cel
             kind: ClusterInterceptor
           params:
             - name: filter
               value: >-
-                header.match('X-Gitea-Event', 'push') &&
-                body.repository.name == 'inventory-service' &&
+                body.project.path == 'inventory-service' &&
                 body.ref == 'refs/heads/main'
       bindings:
-        - ref: gitea-push
+        - ref: gitlab-push
         - spec:
             params:
               - name: repo-url
-                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/inventory-service.git
+                value: http://gitlab.gitlab.svc.cluster.local/shop/inventory-service.git
               - name: service
                 value: inventory-service
               - name: language
@@ -98,7 +128,7 @@ spec:
               - name: sonar-project
                 value: ""
               - name: deploy-repo
-                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+                value: http://gitlab.gitlab.svc.cluster.local/shop/shop-deploy.git
               - name: overlay
                 value: dev
       template:
@@ -106,21 +136,31 @@ spec:
 
     - name: web
       interceptors:
+        # gitlab 拦截器：校验 X-Gitlab-Token 与 webhook 令牌一致，只放行 Push Hook
+        - ref:
+            name: gitlab
+            kind: ClusterInterceptor
+          params:
+            - name: secretRef
+              value:
+                secretName: gitlab-webhook
+                secretKey: token
+            - name: eventTypes
+              value: ["Push Hook"]
         - ref:
             name: cel
             kind: ClusterInterceptor
           params:
             - name: filter
               value: >-
-                header.match('X-Gitea-Event', 'push') &&
-                body.repository.name == 'web' &&
+                body.project.path == 'web' &&
                 body.ref == 'refs/heads/main'
       bindings:
-        - ref: gitea-push
+        - ref: gitlab-push
         - spec:
             params:
               - name: repo-url
-                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/web.git
+                value: http://gitlab.gitlab.svc.cluster.local/shop/web.git
               - name: service
                 value: web
               - name: language
@@ -130,7 +170,7 @@ spec:
               - name: sonar-project
                 value: shop-web
               - name: deploy-repo
-                value: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+                value: http://gitlab.gitlab.svc.cluster.local/shop/shop-deploy.git
               - name: overlay
                 value: dev
       template:

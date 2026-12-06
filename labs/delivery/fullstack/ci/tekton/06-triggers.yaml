@@ -1,10 +1,11 @@
 apiVersion: triggers.tekton.dev/v1beta1
 kind: TriggerBinding
 metadata:
-  name: gitea-push
+  name: gitlab-push
   namespace: tekton-pipelines
 spec:
   params:
+    # GitLab push 事件里 after 是推送后的最新提交 SHA
     - name: revision
       value: $(body.after)
 ---

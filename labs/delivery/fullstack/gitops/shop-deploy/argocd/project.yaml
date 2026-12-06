@@ -6,7 +6,7 @@ metadata:
 spec:
   description: 商城应用与它依赖的平台组件
   sourceRepos:
-    - http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+    - http://gitlab.gitlab.svc.cluster.local/shop/shop-deploy.git
   destinations:
     - server: https://kubernetes.default.svc
       namespace: shop

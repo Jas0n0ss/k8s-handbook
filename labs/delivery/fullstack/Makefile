@@ -7,7 +7,7 @@ help: ## 显示命令
 up: ## 完整平台：平台 → 数据 → Nacos → 可观测 → 应用 → GitOps
 	./scripts/bootstrap.sh all
 
-platform: ## 只装平台组件（MetalLB/Istio/Higress/Gitea/Harbor/ArgoCD/Tekton）
+platform: ## 只装平台组件（MetalLB/Istio/Higress/GitLab/Harbor/ArgoCD/Tekton）
 	./scripts/bootstrap.sh platform
 
 data: ## 数据底座

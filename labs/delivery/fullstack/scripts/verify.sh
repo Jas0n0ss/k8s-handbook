@@ -20,7 +20,7 @@ done < <(find . -name '*.yaml' -o -name '*.yml')
 echo "== Kustomize 渲染"
 for d in gitops/shop-deploy/apps/shop/base gitops/shop-deploy/apps/shop/overlays/dev \
          gitops/shop-deploy/apps/shop/overlays/staging gitops/shop-deploy/apps/shop/overlays/prod \
-         ci/tekton observability/grafana; do
+         ci/tekton observability/grafana platform/gitlab; do
   if kubectl kustomize "$d" >/dev/null 2>&1; then ok "kustomize $d"; else bad "kustomize $d"; fi
 done
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 在 Tekton 命名空间创建/更新 ci-secrets 的单个 key，不会覆盖其他 key。
-# 由 harbor/gitea 的 bootstrap 脚本调用，也可以手工执行：
+# 由 harbor/gitlab 的 bootstrap 脚本调用，也可以手工执行：
 #   HARBOR_USERNAME='robot$ci' HARBOR_PASSWORD=... ./scripts/ci-secrets.sh
 set -euo pipefail
 

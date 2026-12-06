@@ -2,7 +2,7 @@
 
 对应文章：[生产级全链路实战](/delivery/fullstack/)
 
-一套可以照着敲完的演示：四个服务（Java / Go / Rust）、Gitea 代码仓库、Tekton 流水线、Harbor 镜像仓库、Argo CD GitOps、MetalLB + Higress 入口、Istio 服务网格、Nacos 注册配置、MySQL / Redis / Kafka / RabbitMQ / Longhorn、OpenTelemetry + Prometheus + Loki + Tempo + Grafana + Alertmanager。
+一套可以照着敲完的演示：四个服务（Java / Go / Rust）、GitLab 代码仓库、Tekton 流水线、Harbor 镜像仓库、Argo CD GitOps、MetalLB + Higress 入口、Istio 服务网格、Nacos 注册配置、MySQL / Redis / Kafka / RabbitMQ / Longhorn、OpenTelemetry + Prometheus + Loki + Tempo + Grafana + Alertmanager。
 
 ## 目录
 
@@ -25,7 +25,7 @@ platform/
   higress/             Gateway API / Ingress、鉴权、限流
   istio/               mTLS、灰度、熔断、授权策略
   nacos/               Nacos 集群、命名空间与配置初始化
-  gitea/               代码仓库（GitLab 为备选，见文章）
+  gitlab/              代码仓库（复用 GitLab 章节的 Omnibus 清单）
   harbor/              项目与机器人账号初始化
 data/
   mysql/               InnoDB Cluster（Nacos 与业务共用）
@@ -54,9 +54,9 @@ scripts/               安装、验收、冒烟、清理
 | --- | --- |
 | 节点 | `192.168.2.11-13`，Kubernetes 1.30+ |
 | MetalLB 池 | `192.168.2.210-250`，Higress 取 `192.168.2.220` |
-| 入站域名 | `shop.home.arpa`、`grafana.home.arpa`、`argocd.home.arpa`、`nacos.home.arpa`、`harbor.home.arpa`、`gitea.home.arpa`、`sonar.home.arpa` |
+| 入站域名 | `shop.home.arpa`、`grafana.home.arpa`、`argocd.home.arpa`、`nacos.home.arpa`、`harbor.home.arpa`、`gitlab.home.arpa`、`sonar.home.arpa` |
 | 镜像 | `harbor.home.arpa/shop/<服务>:<git-sha>` |
-| 命名空间 | `shop`（业务）、`nacos`、`data`、`observability`、`argocd`、`tekton-pipelines`、`gitea`、`harbor`、`higress-system`、`istio-system` |
+| 命名空间 | `shop`（业务）、`nacos`、`data`、`observability`、`argocd`、`tekton-pipelines`、`gitlab`、`harbor`、`higress-system`、`istio-system` |
 | 服务端口 | 全部 `8080`，网关只按 Service 名路由 |
 | 数据库 | MySQL `shop-mysql-primary.data.svc:3306`，库 `shop` 与 `nacos` |
 | Redis | `rfs-shop-redis.data.svc:26379`（Sentinel） |
@@ -105,4 +105,4 @@ make e2e-kind                         # kind：MySQL/Redis/Nacos/Kafka + 四服�
 ./scripts/bootstrap.sh --delete
 ```
 
-会删除 `shop`、`observability`、`nacos`、`data` 四个命名空间。平台组件（Tekton、Argo CD、Harbor、Gitea、Higress、Istio、Sonar）默认保留，避免误删镜像与代码仓库。
+会删除 `shop`、`observability`、`nacos`、`data` 四个命名空间。平台组件（Tekton、Argo CD、Harbor、GitLab、Higress、Istio、Sonar）默认保留，避免误删镜像与代码仓库。

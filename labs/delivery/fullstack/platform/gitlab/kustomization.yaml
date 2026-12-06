@@ -1,0 +1,33 @@
+# 复用「GitLab 平台部署」章节的 Omnibus 清单（labs/delivery/gitlab），按全链路的约定做三处调整
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../gitlab
+patches:
+  # 入口统一走 Higress（platform/higress/ingress-platform.yaml），删掉章节里的 Traefik Ingress
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: gitlab
+        namespace: gitlab
+  # 全链路只用 HTTP 克隆，不再占用一个 MetalLB 地址给 SSH
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: gitlab-ssh
+        namespace: gitlab
+  # 数据卷放 Longhorn，与其他平台组件一致
+  - target:
+      kind: StatefulSet
+      name: gitlab
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: longhorn
+      - op: add
+        path: /spec/volumeClaimTemplates/1/spec/storageClassName
+        value: longhorn

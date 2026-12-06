@@ -78,7 +78,7 @@ shop-deploy/
 spec:
   project: shop
   source:
-    repoURL: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+    repoURL: http://gitlab.gitlab.svc.cluster.local/shop/shop-deploy.git
     targetRevision: main
     path: argocd/apps
     directory:

@@ -6,7 +6,7 @@ stages: [test, sonar, build, scan, gitops]
 variables:
   IMAGE: harbor.home.arpa/shop/order-service
   SONAR_HOST_URL: http://sonar.home.arpa
-  DEPLOY_REPO: http://gitea-http.gitea.svc.cluster.local:3000/shop/shop-deploy.git
+  DEPLOY_REPO: http://gitlab.gitlab.svc.cluster.local/shop/shop-deploy.git
   OVERLAY: dev
   STORAGE_DRIVER: vfs
   DOCKERFILE: Dockerfile
