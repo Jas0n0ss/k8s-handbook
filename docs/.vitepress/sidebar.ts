@@ -123,7 +123,7 @@ export const STRUCTURE: Part[] = [
   },
   {
     title: '交付与实战',
-    link: '/part4',
+    link: '/part3',
     items: [
       {
         page: 'delivery/index',
@@ -207,8 +207,9 @@ export const STRUCTURE: Part[] = [
   },
   {
     title: '技术栈进阶',
-    link: '/tech/stack',
+    link: '/part4',
     items: [
+      'tech/stack',
       {
         page: 'tech/runtime',
         title: '运行时',

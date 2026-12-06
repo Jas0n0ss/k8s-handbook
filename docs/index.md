@@ -27,12 +27,12 @@ features:
     linkText: 进入第二阶段
   - title: L3 · 交付与实战
     details: Helm、Kustomize、Jenkins、GitLab、DevOps、GitOps，加上 WordPress、Gitea、Ghost、Nextcloud、微服务、生产级全链路、私有云与 20 组 Homelab 自托管应用。
-    link: /part4
+    link: /part3
     linkText: 进入第三阶段
   - title: L4 · 技术栈进阶
     details: 运行时、Service Mesh、数据 Operator、可观测性与追踪、安全与策略、伸缩与平台工程、Serverless 与 AI，以及 AKS / Terraform / Azure DevOps。
-    link: /tech/stack
-    linkText: 技术栈总览
+    link: /part4
+    linkText: 进入第四阶段
   - title: L5 · 附录与速查
     details: 命令速查、排错手册、运维工具箱、术语表、K8s 周边大全与实验环境约定。
     link: /part5

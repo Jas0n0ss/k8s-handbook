@@ -1,5 +1,5 @@
 ---
-level: "L5 · 参考"
+level: "L4 · 进阶"
 difficulty: "全阶段"
 duration: "25 分钟"
 prereq: "无"
@@ -14,7 +14,7 @@ prereq: "无"
 flowchart TB
   app("应用与平台团队"):::external --> del("交付 / GitOps<br/>流水线"):::cloud --> k("Kubernetes API<br/>与控制面"):::security
   pe("平台工程<br/>基础设施 · 门户 · 多集群"):::frontend --> k
-  k --> iface("插件接口<br/>CRI 运行时 · CNI 网络 · CSI 存储"):::backend
+  k --> iface("插件接口<br/>CRI 运行时 · CNI 网络<br/>CSI 存储"):::backend
   k --> cap("周边能力<br/>可观测性 · 安全与策略<br/>边缘 / Serverless / AI"):::messagebus
 ```
 
