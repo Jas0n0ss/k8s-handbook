@@ -25,10 +25,18 @@ done
 
 # root 的个人访问令牌：只在本脚本里用，7 天后过期。每次运行先吊销同名旧令牌。
 echo "==> 生成 root 引导令牌"
+# 首次启动时 readiness 可能早于数据库 seed 完成，先等 root 用户出现
+for _ in $(seq 1 60); do
+  if kubectl -n "$GITLAB_NS" exec gitlab-0 -- gitlab-rails runner \
+       "exit(User.find_by_username('root') ? 0 : 1)" >/dev/null 2>&1; then break; fi
+  sleep 10
+done
 ROOT_TOKEN=$(kubectl -n "$GITLAB_NS" exec gitlab-0 -- gitlab-rails runner "
-  u = User.find_by_username('root')
+  u = User.find_by_username('root') or abort('root 用户不存在：检查 gitlab-root Secret 里的密码是否被判为弱口令')
   u.personal_access_tokens.active.where(name: 'shop-bootstrap').each(&:revoke!)
-  t = u.personal_access_tokens.create!(name: 'shop-bootstrap', scopes: %w[api write_repository], expires_at: 7.days.from_now)
+  attrs = { name: 'shop-bootstrap', scopes: %w[api write_repository], expires_at: 7.days.from_now }
+  attrs[:organization_id] = Organizations::Organization.first.id if PersonalAccessToken.column_names.include?('organization_id')
+  t = u.personal_access_tokens.create!(attrs)
   puts t.token
 " | tail -1)
 [[ -n "$ROOT_TOKEN" ]] || { echo "!! 令牌生成失败"; exit 1; }

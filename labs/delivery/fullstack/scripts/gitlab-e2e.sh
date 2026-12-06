@@ -80,7 +80,9 @@ up() {
   log "向 order-service 推一次提交"
   TEST_TOKEN=$(kubectl -n gitlab exec gitlab-0 -- gitlab-rails runner "
     u = User.find_by_username('root')
-    t = u.personal_access_tokens.create!(name: 'e2e', scopes: %w[api write_repository], expires_at: 1.day.from_now)
+    attrs = { name: 'e2e', scopes: %w[api write_repository], expires_at: 1.day.from_now }
+    attrs[:organization_id] = Organizations::Organization.first.id if PersonalAccessToken.column_names.include?('organization_id')
+    t = u.personal_access_tokens.create!(attrs)
     puts t.token
   " | tail -1)
   before=$(kubectl -n tekton-pipelines get pipelineruns -l shop.io/service=order-service -o name | wc -l)

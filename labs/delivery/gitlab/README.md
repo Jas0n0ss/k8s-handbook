@@ -6,7 +6,7 @@
 | --- | --- |
 | `kustomization.yaml` | 汇总下面四个清单，`kubectl apply -k .` |
 | `00-namespace.yaml` | namespace `gitlab` |
-| `01-secret.yaml` | 初始 root 密码（先改掉 `ChangeMe-GitLab-2026`） |
+| `01-secret.yaml` | 初始 root 密码（先改掉 `ChangeMe-Shop-8xQ2-2026`） |
 | `02-config.yaml` | `gitlab.rb` 片段，经 `GITLAB_OMNIBUS_CONFIG` 注入 |
 | `03-gitlab.yaml` | StatefulSet + Service + SSH LoadBalancer + Traefik Ingress |
 | `runner-values.yaml` | gitlab-runner chart 0.95.1 的 values |

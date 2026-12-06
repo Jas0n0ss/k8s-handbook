@@ -136,10 +136,10 @@ metadata:
   namespace: gitlab
 type: Opaque
 stringData:
-  password: "ChangeMe-GitLab-2026"
+  password: "ChangeMe-Shop-8xQ2-2026"
 ```
 
-把 `ChangeMe-GitLab-2026` 换成你自己的密码。GitLab 会拒绝常见弱口令，被拒时它会生成随机密码写进 `/etc/gitlab/initial_root_password`。
+把 `ChangeMe-Shop-8xQ2-2026` 换成你自己的密码。密码不能是常见弱口令，也不能包含 `gitlab`、`root` 这类站点名或用户名：被拒时首次初始化不会创建 root 用户，只能改好密码、删掉数据卷重新初始化。
 
 ```yaml [labs/delivery/gitlab/02-config.yaml]
 apiVersion: v1
