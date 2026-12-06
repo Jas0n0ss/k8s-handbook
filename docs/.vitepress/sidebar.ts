@@ -180,7 +180,7 @@ export const STRUCTURE: Part[] = [
           'delivery/gitea',
           'delivery/ghost',
           'delivery/nextcloud',
-          'delivery/moontvplus',
+          'delivery/lunatv',
         ],
       },
       {

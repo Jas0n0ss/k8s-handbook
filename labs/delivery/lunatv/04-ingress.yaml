@@ -1,8 +1,8 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: moontvplus
-  namespace: moontv
+  name: lunatv
+  namespace: lunatv
 spec:
   ingressClassName: traefik
   rules:
@@ -13,6 +13,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: moontvplus
+                name: lunatv
                 port:
                   number: 3000

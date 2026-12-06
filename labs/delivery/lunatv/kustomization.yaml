@@ -3,5 +3,5 @@ kind: Kustomization
 resources:
   - 01-namespace.yaml
   - 02-kvrocks.yaml
-  - 03-moontvplus.yaml
+  - 03-lunatv.yaml
   - 04-ingress.yaml

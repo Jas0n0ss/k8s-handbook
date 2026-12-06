@@ -3,17 +3,18 @@ level: "L4 · 实战"
 difficulty: "入门"
 duration: "45 分钟"
 prereq: "Deployment、StatefulSet、Secret、Ingress"
+verified: false
 ---
 
-# MoonTV Plus：自托管影视聚合
+# LunaTV：自托管影视聚合
 
-> MoonTV Plus 是一个 Next.js 写的影视聚合站点：自己不存视频，只按配置去各资源站的苹果 CMS V10 接口搜索、拉取剧集，再在浏览器里播放。它很适合练「无状态应用 + 有状态存储」的拆分：应用随时可以删了重建，用户、收藏与播放记录全在 Kvrocks 里。
+> LunaTV 是一个 Next.js 写的影视聚合站点：自己不存视频，只按配置去各资源站的苹果 CMS V10 接口搜索、拉取剧集，再在浏览器里播放。它很适合练「无状态应用 + 有状态存储」的拆分：应用随时可以删了重建，用户、收藏与播放记录全在 Kvrocks 里。
 
 ```mermaid
-%% title: MoonTV Plus 的请求与数据
+%% title: LunaTV 的请求与数据
 flowchart TB
   user("浏览器"):::external --> traefik("Traefik<br/>tv.home.arpa"):::frontend
-  traefik --> app("moontvplus<br/>Next.js · :3000"):::backend
+  traefik --> app("lunatv<br/>Next.js · :3000"):::backend
   app --> kv[("Kvrocks<br/>用户 · 收藏 · 播放记录")]:::database
   app -.->|"苹果 CMS V10 API"| src("资源站<br/>站长自行配置"):::cloud
 ```
@@ -44,7 +45,7 @@ flowchart TB
 
 | 组件 | 控制器 | 原因 |
 | --- | --- | --- |
-| moontvplus | Deployment | 不在本地保存状态，Pod 可随时替换，滚动升级 |
+| lunatv | Deployment | 不在本地保存状态，Pod 可随时替换，滚动升级 |
 | Kvrocks | StatefulSet | 需要稳定的 PVC；Pod 重建后必须挂回同一块盘 |
 
 应用通过 `redis://kvrocks:6666` 访问存储，这个地址是 Service 的 DNS 名，与 Pod IP 无关。
@@ -53,11 +54,10 @@ flowchart TB
 
 | 变量 | 作用 | 本章取值 |
 | --- | --- | --- |
-| `USERNAME` / `PASSWORD` | 站长账号，必填 | 来自 Secret `moontv-auth` |
+| `USERNAME` / `PASSWORD` | 站长账号，必填 | 来自 Secret `lunatv-auth` |
 | `NEXT_PUBLIC_STORAGE_TYPE` | 存储类型，必填 | `kvrocks` |
 | `KVROCKS_URL` | Kvrocks 连接地址 | `redis://kvrocks:6666` |
-| `CRON_PASSWORD` | 保护 `/api/cron` 定时任务端点 | 来自 Secret |
-| `NEXT_PUBLIC_SITE_NAME` | 站点名称 | `MoonTV` |
+| `NEXT_PUBLIC_SITE_NAME` | 站点名称 | `LunaTV` |
 
 ### Kvrocks 的写权限
 
@@ -69,37 +69,36 @@ kvrocks 镜像以非 root 用户运行，上游文档要求挂载的数据目录
 
 **目标**：`tv.home.arpa` 打开登录页；站长登录后导入配置文件；删掉两个 Pod 后配置与账号都还在；完成一次备份和升级。
 
-**环境**：统一实验环境，有默认 StorageClass，Traefik 入口 IP `192.168.2.210`。清单在 [`labs/delivery/moontvplus/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/moontvplus)。
+**环境**：统一实验环境，有默认 StorageClass，Traefik 入口 IP `192.168.2.210`。清单在 [`labs/delivery/lunatv/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/lunatv)。
 
 **步骤 1 · 改密码**
 
-```yaml [labs/delivery/moontvplus/03-moontvplus.yaml（节选）]
+```yaml [labs/delivery/lunatv/03-lunatv.yaml（节选）]
 stringData:
   USERNAME: admin
-  PASSWORD: ChangeMe-moontv
-  CRON_PASSWORD: ChangeMe-moontv-cron
+  PASSWORD: ChangeMe-lunatv
 ```
 
 **步骤 2 · 部署**
 
 ```bash
-kubectl apply -k labs/delivery/moontvplus
-kubectl -n moontv rollout status statefulset/kvrocks --timeout=180s
-kubectl -n moontv rollout status deploy/moontvplus --timeout=300s
-kubectl -n moontv get pod,pvc,svc,ingress
+kubectl apply -k labs/delivery/lunatv
+kubectl -n lunatv rollout status statefulset/kvrocks --timeout=180s
+kubectl -n lunatv rollout status deploy/lunatv --timeout=300s
+kubectl -n lunatv get pod,pvc,svc,ingress
 ```
 
 ```console
 NAME                              READY   STATUS    RESTARTS   AGE
 pod/kvrocks-0                     1/1     Running   0          1m
-pod/moontvplus-6d9f8c7b5d-8kq2x   1/1     Running   0          1m
+pod/lunatv-6d9f8c7b5d-8kq2x        1/1     Running   0          1m
 
 NAME                                   STATUS   VOLUME          CAPACITY   ACCESS MODES
 persistentvolumeclaim/data-kvrocks-0   Bound    pvc-3f1c...     2Gi        RWO
 
 NAME                 TYPE        CLUSTER-IP     PORT(S)
 service/kvrocks      ClusterIP   10.96.80.21    6666/TCP
-service/moontvplus   ClusterIP   10.96.80.22    3000/TCP
+service/lunatv       ClusterIP   10.96.80.22    3000/TCP
 ```
 
 **步骤 3 · 访问**
@@ -139,7 +138,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://tv.home.arpa/login
 **步骤 5 · 确认数据在 Kvrocks 里**
 
 ```bash
-kubectl -n moontv exec kvrocks-0 -- redis-cli -p 6666 dbsize
+kubectl -n lunatv exec kvrocks-0 -- redis-cli -p 6666 dbsize
 ```
 
 ```console
@@ -151,10 +150,10 @@ kubectl -n moontv exec kvrocks-0 -- redis-cli -p 6666 dbsize
 **步骤 6 · 破坏：删掉两个 Pod**
 
 ```bash
-kubectl -n moontv delete pod -l app=moontvplus
-kubectl -n moontv delete pod kvrocks-0
-kubectl -n moontv rollout status statefulset/kvrocks
-kubectl -n moontv rollout status deploy/moontvplus
+kubectl -n lunatv delete pod -l app=lunatv
+kubectl -n lunatv delete pod kvrocks-0
+kubectl -n lunatv rollout status statefulset/kvrocks
+kubectl -n lunatv rollout status deploy/lunatv
 ```
 
 重新登录，配置文件和收藏都还在：`kvrocks-0` 重建后挂回同一个 PVC `data-kvrocks-0`，应用本身没有状态。
@@ -162,19 +161,19 @@ kubectl -n moontv rollout status deploy/moontvplus
 **步骤 7 · 备份**
 
 ```bash
-kubectl -n moontv exec kvrocks-0 -- redis-cli -p 6666 bgsave
-kubectl -n moontv exec kvrocks-0 -- tar czf - -C /var/lib/kvrocks/db . > kvrocks-$(date +%F).tar.gz
+kubectl -n lunatv exec kvrocks-0 -- redis-cli -p 6666 bgsave
+kubectl -n lunatv exec kvrocks-0 -- tar czf - -C /var/lib/kvrocks/db . > kvrocks-$(date +%F).tar.gz
 ls -lh kvrocks-*.tar.gz
 ```
 
-恢复时先把 `moontvplus` 缩到 0，再把归档解回 `kvrocks-0` 的数据目录，重启 Kvrocks 后扩回 1。
+恢复时先把 `lunatv` 缩到 0，再把归档解回 `kvrocks-0` 的数据目录，重启 Kvrocks 后扩回 1。
 
 **步骤 8 · 升级**
 
 ```bash
-# 把 v227.2.0 换成目标版本；版本号见上游仓库的 VERSION.txt，镜像 tag 带 v 前缀
-kubectl -n moontv set image deploy/moontvplus moontvplus=ghcr.io/mtvpls/moontvplus:v227.2.0
-kubectl -n moontv rollout status deploy/moontvplus --timeout=300s
+# 把 v100.1.3 换成目标版本；版本号见上游仓库的 VERSION.txt，镜像 tag 带 v 前缀
+kubectl -n lunatv set image deploy/lunatv lunatv=ghcr.io/moontechlab/lunatv:v100.1.3
+kubectl -n lunatv rollout status deploy/lunatv --timeout=300s
 ```
 
 镜像 tag 与上游 `VERSION.txt` 一致。不要在生产里用 `latest`：`kubectl rollout undo` 只能回到上一个 ReplicaSet 的镜像，`latest` 回滚后拉到的仍是新镜像。
@@ -183,23 +182,23 @@ kubectl -n moontv rollout status deploy/moontvplus --timeout=300s
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| 应用日志报连接 `kvrocks:6666` 失败 | Kvrocks 未就绪或 Service 名错 | `kubectl -n moontv get endpoints kvrocks` |
+| 应用日志报连接 `kvrocks:6666` 失败 | Kvrocks 未就绪或 Service 名错 | `kubectl -n lunatv get endpoints kvrocks` |
 | `kvrocks-0` CrashLoopBackOff，日志提示无法创建数据库 | 数据目录不可写 | 确认 initContainer 执行成功；换存储后检查目录属主 |
 | 登录后搜索没有结果 | 没有配置资源站，或资源站不可达 | 检查配置文件的 `api`；在 Pod 里 `wget -qO- <api>` 测试 |
-| 502 Bad Gateway | Ingress 后端或端口错 | `kubectl -n moontv describe ingress moontvplus` |
-| 改了 Secret 不生效 | 环境变量只在容器启动时读取 | `kubectl -n moontv rollout restart deploy/moontvplus` |
+| 502 Bad Gateway | Ingress 后端或端口错 | `kubectl -n lunatv describe ingress lunatv` |
+| 改了 Secret 不生效 | 环境变量只在容器启动时读取 | `kubectl -n lunatv rollout restart deploy/lunatv` |
 
 ## 清理
 
 ```bash
-kubectl delete -k labs/delivery/moontvplus
+kubectl delete -k labs/delivery/lunatv
 ```
 
 命名空间删除会连同 PVC 一起删除，先确认备份已经拷出集群。
 
 ## 进阶挑战
 
-1. 把 Kvrocks 换成 Postgres（`NEXT_PUBLIC_STORAGE_TYPE=postgres`），对比两种存储的备份方式。
+1. 把 Kvrocks 换成 Redis（`NEXT_PUBLIC_STORAGE_TYPE=redis`、`REDIS_URL`），对比 RDB/AOF 与 Kvrocks 落盘的备份方式。
 2. 用 cert-manager 给 `tv.home.arpa` 签发证书，并把入口改成只走 HTTPS。
 3. 用 Argo CD 管理这个目录，升级只改 Git 里的镜像 tag。
 
@@ -211,17 +210,17 @@ kubectl delete -k labs/delivery/moontvplus
 
 ## 延伸阅读
 
-- [MoonTV Plus](https://github.com/mtvpls/moontvplus)
+- [LunaTV](https://github.com/MoonTechLab/LunaTV)
 - [Apache Kvrocks](https://kvrocks.apache.org/)
 - [Ghost：单容器博客与内容订阅](./ghost)
 
 ## 本文清单文件
 
-以下文件位于仓库的 [`labs/delivery/moontvplus/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/moontvplus)，克隆仓库后可直接使用：
+以下文件位于仓库的 [`labs/delivery/lunatv/`](https://github.com/Jas0n0ss/k8s-handbook/tree/main/labs/delivery/lunatv)，克隆仓库后可直接使用：
 
 ```bash
 git clone https://github.com/Jas0n0ss/k8s-handbook.git
-cd k8s-handbook/labs/delivery/moontvplus
+cd k8s-handbook/labs/delivery/lunatv
 ```
 
 ::: details 01-namespace.yaml
@@ -230,7 +229,7 @@ cd k8s-handbook/labs/delivery/moontvplus
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: moontv
+  name: lunatv
 ````
 
 :::
@@ -238,12 +237,12 @@ metadata:
 ::: details 02-kvrocks.yaml
 
 ````yaml [02-kvrocks.yaml]
-# Kvrocks：兼容 Redis 协议、数据落盘到 RocksDB，MoonTV Plus 用它保存用户、播放记录与配置。
+# Kvrocks：兼容 Redis 协议、数据落盘到 RocksDB，LunaTV 用它保存用户、播放记录与配置。
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: kvrocks
-  namespace: moontv
+  namespace: lunatv
 spec:
   serviceName: kvrocks
   replicas: 1
@@ -295,7 +294,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: kvrocks
-  namespace: moontv
+  namespace: lunatv
 spec:
   selector:
     app: kvrocks
@@ -307,54 +306,52 @@ spec:
 
 :::
 
-::: details 03-moontvplus.yaml
+::: details 03-lunatv.yaml
 
-````yaml [03-moontvplus.yaml]
+````yaml [03-lunatv.yaml]
 # 站长账号，部署前修改
 apiVersion: v1
 kind: Secret
 metadata:
-  name: moontv-auth
-  namespace: moontv
+  name: lunatv-auth
+  namespace: lunatv
 type: Opaque
 stringData:
   USERNAME: admin
-  PASSWORD: ChangeMe-moontv
-  # 保护 /api/cron 定时任务端点
-  CRON_PASSWORD: ChangeMe-moontv-cron
+  PASSWORD: ChangeMe-lunatv
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: moontvplus
-  namespace: moontv
+  name: lunatv
+  namespace: lunatv
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: moontvplus
+      app: lunatv
   template:
     metadata:
       labels:
-        app: moontvplus
+        app: lunatv
     spec:
       containers:
-        - name: moontvplus
+        - name: lunatv
           # 上游每次发布同时推送 vX.Y.Z 与 latest 两个 tag，这里固定版本
-          image: ghcr.io/mtvpls/moontvplus:v227.2.0
+          image: ghcr.io/moontechlab/lunatv:v100.1.3
           ports:
             - name: http
               containerPort: 3000
           envFrom:
             - secretRef:
-                name: moontv-auth
+                name: lunatv-auth
           env:
             - name: NEXT_PUBLIC_STORAGE_TYPE
               value: kvrocks
             - name: KVROCKS_URL
               value: redis://kvrocks:6666
             - name: NEXT_PUBLIC_SITE_NAME
-              value: MoonTV
+              value: LunaTV
           readinessProbe:
             tcpSocket:
               port: http
@@ -375,11 +372,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: moontvplus
-  namespace: moontv
+  name: lunatv
+  namespace: lunatv
 spec:
   selector:
-    app: moontvplus
+    app: lunatv
   ports:
     - name: http
       port: 3000
@@ -394,8 +391,8 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: moontvplus
-  namespace: moontv
+  name: lunatv
+  namespace: lunatv
 spec:
   ingressClassName: traefik
   rules:
@@ -406,7 +403,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: moontvplus
+                name: lunatv
                 port:
                   number: 3000
 ````
@@ -421,7 +418,7 @@ kind: Kustomization
 resources:
   - 01-namespace.yaml
   - 02-kvrocks.yaml
-  - 03-moontvplus.yaml
+  - 03-lunatv.yaml
   - 04-ingress.yaml
 ````
 

@@ -1,9 +1,9 @@
-# Kvrocks：兼容 Redis 协议、数据落盘到 RocksDB，MoonTV Plus 用它保存用户、播放记录与配置。
+# Kvrocks：兼容 Redis 协议、数据落盘到 RocksDB，LunaTV 用它保存用户、播放记录与配置。
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: kvrocks
-  namespace: moontv
+  namespace: lunatv
 spec:
   serviceName: kvrocks
   replicas: 1
@@ -55,7 +55,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: kvrocks
-  namespace: moontv
+  namespace: lunatv
 spec:
   selector:
     app: kvrocks

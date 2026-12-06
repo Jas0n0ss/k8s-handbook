@@ -36,7 +36,7 @@ flowchart TB
 | 8 | Harbor | [apps/harbor](/platform/harbor) | 私有镜像仓库 |
 | 9 | 监控 + 日志 | [apps/prometheus](/platform/prometheus-stack) · [observability/loki](/platform/loki-alloy) | 指标、告警、日志在同一个 Grafana |
 | 10 | 安全 | [security/kyverno](/tech/kyverno-lab) · [security/trivy-operator](/tech/trivy-operator) | 准入策略、漏洞扫描 |
-| 11 | 业务应用 | [MoonTV Plus](/delivery/moontvplus) 等 | 业务应用示范 |
+| 11 | 业务应用 | [LunaTV](/delivery/lunatv) 等 | 业务应用示范 |
 
 ---
 
@@ -123,7 +123,7 @@ flowchart TB
 
 | 组件 | 本仓库内容 |
 | --- | --- |
-| MoonTV Plus | 应用 + Kvrocks StatefulSet、Secret 注入账号、Ingress（`tv.home.arpa`） |
+| LunaTV | 应用 + Kvrocks StatefulSet、Secret 注入账号、Ingress（`tv.home.arpa`） |
 | Gitea / Ghost / Nextcloud | 自建 Git、博客与网盘，演示传统应用的数据库、PVC、Redis 与后台任务（[传统应用](/delivery/wordpress)） |
 | Homelab 应用 | Immich、Jellyfin、Paperless、Vaultwarden、Authentik 等 20 组应用，见 [Homelab 自托管](/homelab/) |
 
@@ -150,7 +150,7 @@ flowchart TB
 | `harbor.home.arpa` | Harbor | [apps/harbor](/platform/harbor) |
 | `grafana.home.arpa` | Grafana（指标 + 日志） | [apps/prometheus](/platform/prometheus-stack) |
 | `longhorn.home.arpa` | Longhorn UI | [storage/longhorn](/platform/longhorn) |
-| `tv.home.arpa` | MoonTV Plus | [delivery/moontvplus](/delivery/moontvplus) |
+| `tv.home.arpa` | LunaTV | [delivery/lunatv](/delivery/lunatv) |
 
 ::: details Homelab 应用域名
 | 域名 | 服务 | 定义位置 |
