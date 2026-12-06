@@ -3,6 +3,7 @@ level: "L3 · 平台"
 difficulty: "进阶"
 duration: "65 分钟"
 prereq: "RBAC、准入控制、Pod Security"
+verified: "2026-12 · v1.37.0 · kind（CI 冒烟）"
 ---
 
 # 原生准入策略：ValidatingAdmissionPolicy 与 MutatingAdmissionPolicy
