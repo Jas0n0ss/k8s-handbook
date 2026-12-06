@@ -61,7 +61,7 @@ platform() {
   log "metrics-server（HPA 依赖）"
   helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install metrics-server metrics-server/metrics-server -n kube-system \
+  helm upgrade --install metrics-server metrics-server/metrics-server --version 3.14.0 -n kube-system \
     -f platform/metrics-server/values.yaml --wait --timeout 5m
 
   log "Istio"
@@ -75,7 +75,7 @@ platform() {
   log "Higress"
   helm repo add higress.io https://higress.cn/helm-charts >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install higress higress.io/higress -n higress-system --create-namespace \
+  helm upgrade --install higress higress.io/higress --version 2.2.8 -n higress-system --create-namespace \
     -f platform/higress/values.yaml --wait --timeout 10m
 
   log "Gitea"
@@ -87,17 +87,17 @@ platform() {
   log "Harbor"
   helm repo add harbor https://helm.goharbor.io >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install harbor harbor/harbor -n harbor --create-namespace \
+  helm upgrade --install harbor harbor/harbor --version 1.19.4 -n harbor --create-namespace \
     -f platform/harbor/values.yaml --wait --timeout 15m
 
   log "Argo CD"
   helm repo add argo https://argoproj.github.io/argo-helm >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace \
+  helm upgrade --install argocd argo/argo-cd --version 10.20.4 -n argocd --create-namespace \
     -f gitops/argocd/values.yaml --wait --timeout 10m
 
   log "Argo Rollouts"
-  helm upgrade --install argo-rollouts argo/argo-rollouts -n argo-rollouts --create-namespace \
+  helm upgrade --install argo-rollouts argo/argo-rollouts --version 2.43.12 -n argo-rollouts --create-namespace \
     --wait --timeout 5m
 
   log "Tekton"
@@ -124,7 +124,7 @@ data() {
   nodes=$(kubectl get nodes --no-headers | wc -l | tr -d ' ')
   replicas=2
   [[ "${nodes}" -lt 3 ]] && replicas=1
-  helm upgrade --install longhorn longhorn/longhorn -n longhorn-system --create-namespace \
+  helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace \
     -f data/longhorn/values.yaml \
     --set persistence.defaultClassReplicaCount="${replicas}" \
     --set defaultSettings.defaultReplicaCount="${replicas}" \
@@ -136,9 +136,9 @@ data() {
   helm repo add redis-operator https://spotahome.github.io/redis-operator >/dev/null 2>&1 || true
   helm repo add strimzi https://strimzi.io/charts/ >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install mysql-operator mysql-operator/mysql-operator -n mysql-operator --create-namespace --wait --timeout 10m
-  helm upgrade --install redis-operator redis-operator/redis-operator -n redis-operator --create-namespace --wait --timeout 10m
-  helm upgrade --install strimzi strimzi/strimzi-kafka-operator -n strimzi --create-namespace --wait --timeout 10m
+  helm upgrade --install mysql-operator mysql-operator/mysql-operator --version 2.3.2 -n mysql-operator --create-namespace --wait --timeout 10m
+  helm upgrade --install redis-operator redis-operator/redis-operator --version 3.3.0 -n redis-operator --create-namespace --wait --timeout 10m
+  helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version 1.3.1 -n strimzi --create-namespace --wait --timeout 10m
   kubectl apply -f https://github.com/rabbitmq/cluster-operator/releases/latest/download/cluster-operator.yml
   kubectl -n rabbitmq-system wait --for=condition=Available deploy --all --timeout=5m
 
@@ -157,7 +157,7 @@ sonar() {
   log "SonarQube"
   helm repo add sonarqube https://SonarSource.github.io/helm-chart-sonarqube >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install sonarqube sonarqube/sonarqube -n sonar --create-namespace \
+  helm upgrade --install sonarqube sonarqube/sonarqube --version 2026.5.1008 -n sonar --create-namespace \
     -f platform/sonar/values.yaml --wait --timeout 20m
   bash platform/sonar/bootstrap.sh
 }
@@ -196,7 +196,7 @@ hardening() {
   log "External Secrets Operator + Vault"
   helm repo add external-secrets https://charts.external-secrets.io >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install external-secrets external-secrets/external-secrets \
+  helm upgrade --install external-secrets external-secrets/external-secrets --version 2.15.0 \
     -n external-secrets --create-namespace -f hardening/secrets/eso-values.yaml \
     --wait --timeout 5m
   kubectl apply -f hardening/secrets/vault-dev.yaml
@@ -206,14 +206,14 @@ hardening() {
   log "Cosign + Kyverno"
   helm repo add kyverno https://kyverno.github.io/kyverno/ >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace \
+  helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace \
     --wait --timeout 10m
   bash hardening/supply-chain/install.sh
 
   log "Chaos Mesh"
   helm repo add chaos-mesh https://charts.chaos-mesh.org >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh \
+  helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.9 \
     -n chaos-mesh --create-namespace -f hardening/resilience/chaos-mesh-values.yaml \
     --wait --timeout 10m
 
@@ -238,9 +238,9 @@ observability() {
   helm repo add grafana https://grafana.github.io/helm-charts >/dev/null 2>&1 || true
   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install loki grafana/loki -n observability --create-namespace -f observability/loki/values.yaml --wait --timeout 10m
-  helm upgrade --install tempo grafana/tempo -n observability -f observability/tempo/values.yaml --wait --timeout 10m
-  helm upgrade --install prometheus prometheus-community/kube-prometheus-stack -n observability \
+  helm upgrade --install loki grafana/loki --version 7.7.0 -n observability --create-namespace -f observability/loki/values.yaml --wait --timeout 10m
+  helm upgrade --install tempo grafana/tempo --version 1.24.4 -n observability -f observability/tempo/values.yaml --wait --timeout 10m
+  helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 -n observability \
     -f observability/prometheus/values.yaml --wait --timeout 15m
 
   kubectl apply -f observability/otel/collector.yaml

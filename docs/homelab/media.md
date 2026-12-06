@@ -303,7 +303,7 @@ volumeMounts:
 ```
 
 ```bash
-helm upgrade jellyfin jellyfin/jellyfin -n media \
+helm upgrade jellyfin jellyfin/jellyfin --version 3.7.0 -n media \
   -f labs/homelab/media/jellyfin-values.yaml
 ```
 

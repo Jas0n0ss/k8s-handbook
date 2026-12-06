@@ -223,7 +223,7 @@ kubectl -n loki wait --for=condition=complete job/create-loki-buckets --timeout=
 
 ```yaml [loki-values.yaml]
 # Loki SimpleScalable 模式（读、写、后端三类组件分开部署），数据存到 SeaweedFS S3
-# helm upgrade --install loki grafana/loki -n loki -f loki-values.yaml
+# helm upgrade --install loki grafana/loki --version 7.7.0 -n loki -f loki-values.yaml
 deploymentMode: SimpleScalable
 loki:
   auth_enabled: true            # 多租户：请求必须带 X-Scope-OrgID
@@ -256,7 +256,7 @@ test: {enabled: false}
 ```
 
 ```bash
-helm upgrade --install loki grafana/loki -n loki -f loki-values.yaml
+helm upgrade --install loki grafana/loki --version 7.7.0 -n loki -f loki-values.yaml
 ```
 
 ```bash
@@ -278,7 +278,7 @@ Promtail 已结束支持，用 Alloy 采集所有 Pod 的日志，并以租户 `
 
 ```yaml [alloy-values.yaml]
 # Grafana Alloy 采集所有 Pod 日志，以租户 tenant1 写入 Loki（Promtail 已结束支持）
-# helm upgrade --install alloy grafana/alloy -n loki -f alloy-values.yaml
+# helm upgrade --install alloy grafana/alloy --version 1.16.0 -n loki -f alloy-values.yaml
 controller:
   type: deployment
   replicas: 1
@@ -316,7 +316,7 @@ alloy:
 ```
 
 ```bash
-helm upgrade --install alloy grafana/alloy -n loki -f alloy-values.yaml
+helm upgrade --install alloy grafana/alloy --version 1.16.0 -n loki -f alloy-values.yaml
 ```
 
 制造一些日志：
@@ -389,7 +389,7 @@ datasources:
 ```
 
 ```bash
-helm upgrade --install grafana grafana/grafana -n loki -f grafana-values.yaml
+helm upgrade --install grafana grafana/grafana --version 10.5.15 -n loki -f grafana-values.yaml
 ```
 
 ```bash
@@ -405,7 +405,7 @@ kubectl -n loki port-forward svc/grafana 3000:80
 **步骤 1 · 安装 ECK Operator**
 
 ```bash
-helm install elastic-operator elastic/eck-operator -n elastic-system --create-namespace
+helm install elastic-operator elastic/eck-operator --version 3.5.0 -n elastic-system --create-namespace
 ```
 
 ```bash

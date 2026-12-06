@@ -1,4 +1,4 @@
-# helm upgrade --install tempo grafana/tempo -n observability -f values.yaml
+# helm upgrade --install tempo grafana/tempo --version 1.24.4 -n observability -f values.yaml
 tempo:
   retention: 24h
   reportingEnabled: false

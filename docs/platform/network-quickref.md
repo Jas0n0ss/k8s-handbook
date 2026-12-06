@@ -128,7 +128,7 @@ helm repo add cilium https://helm.cilium.io/ && helm repo update
 ```
 
 ```bash
-helm install cilium cilium/cilium -n kube-system --set kubeProxyReplacement=true --set k8sServiceHost=<API_SERVER_IP> --set k8sServicePort=6443
+helm install cilium cilium/cilium --version 1.20.5 -n kube-system --set kubeProxyReplacement=true --set k8sServiceHost=<API_SERVER_IP> --set k8sServicePort=6443
 ```
 
 `kubeProxyReplacement=strict` 是旧写法，Cilium 1.14 起改为 `true`。

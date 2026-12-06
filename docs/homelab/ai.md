@@ -332,7 +332,7 @@ kubectl get crd | grep -E 'clickhouse.com|cert-manager.io'
 
 ```bash
 helm install cert-manager oci://quay.io/jetstack/charts/cert-manager \
-  --version v1.20.2 -n cert-manager --create-namespace --set crds.enabled=true
+  --version v1.21.3 -n cert-manager --create-namespace --set crds.enabled=true
 helm install clickhouse-operator oci://ghcr.io/clickhouse/clickhouse-operator-helm \
   --version 0.0.8 -n clickhouse-operator --create-namespace
 kubectl wait --for=condition=Established \

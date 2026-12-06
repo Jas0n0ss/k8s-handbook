@@ -1,5 +1,5 @@
 # Grafana Alloy 采集所有 Pod 日志，以租户 tenant1 写入 Loki（Promtail 已结束支持）
-# helm upgrade --install alloy grafana/alloy -n loki -f alloy-values.yaml
+# helm upgrade --install alloy grafana/alloy --version 1.16.0 -n loki -f alloy-values.yaml
 controller:
   type: deployment
   replicas: 1

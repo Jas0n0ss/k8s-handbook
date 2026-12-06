@@ -62,7 +62,7 @@ helm repo update
 ```
 
 ```bash
-helm upgrade --install external-secrets external-secrets/external-secrets \
+helm upgrade --install external-secrets external-secrets/external-secrets --version 2.15.0 \
   -n external-secrets --create-namespace \
   -f labs/delivery/fullstack/hardening/secrets/eso-values.yaml \
   --wait --timeout 5m
@@ -132,7 +132,7 @@ ChangeMe-MySQL
 
 ```bash
 helm repo add sealed-secrets https://bitnami-labs.github.io/sealed-secrets
-helm upgrade --install sealed-secrets sealed-secrets/sealed-secrets -n kube-system
+helm upgrade --install sealed-secrets sealed-secrets/sealed-secrets --version 2.22.0 -n kube-system
 ```
 
 ```bash

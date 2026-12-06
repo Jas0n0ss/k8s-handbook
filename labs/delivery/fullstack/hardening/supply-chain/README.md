@@ -2,7 +2,7 @@
 
 ```bash
 helm repo add kyverno https://kyverno.github.io/kyverno/
-helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace
+helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace
 ./install.sh
 ```
 

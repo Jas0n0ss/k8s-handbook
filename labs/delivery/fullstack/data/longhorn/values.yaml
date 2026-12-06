@@ -1,5 +1,5 @@
 # Longhorn 已在「存储」篇安装，这里只列本实战用到的差异值。
-# helm upgrade --install longhorn longhorn/longhorn -n longhorn-system -f values.yaml
+# helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system -f values.yaml
 persistence:
   defaultClass: true
   defaultClassReplicaCount: 2

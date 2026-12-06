@@ -44,7 +44,7 @@ helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx && helm r
 ```
 
 ```bash
-helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace -f values.yaml
+helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx --version 4.15.1 -n ingress-nginx --create-namespace -f values.yaml
 ```
 
 ```bash
@@ -175,7 +175,7 @@ spec:
 ````yaml [values.yaml]
 # ingress-nginx Helm values（chart: ingress-nginx/ingress-nginx 4.15.x，最后一个系列）
 # 注意：项目已退役、GitHub 仓库已归档，不再有安全更新。仅用于维护存量集群或迁移演练。
-# 安装：helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace -f values.yaml
+# 安装：helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx --version 4.15.1 -n ingress-nginx --create-namespace -f values.yaml
 
 controller:
   replicaCount: 1

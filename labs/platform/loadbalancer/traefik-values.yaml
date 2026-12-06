@@ -1,5 +1,5 @@
 # Traefik 作为 Ingress Controller：同时支持标准 Ingress 和 IngressRoute CRD
-# helm upgrade --install traefik traefik/traefik -n traefik-system --create-namespace -f traefik-values.yaml
+# helm upgrade --install traefik traefik/traefik --version 43.1.0 -n traefik-system --create-namespace -f traefik-values.yaml
 service:
   spec:
     type: LoadBalancer

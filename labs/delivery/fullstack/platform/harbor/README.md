@@ -10,7 +10,7 @@
 
 ```bash
 helm repo add harbor https://helm.goharbor.io
-helm upgrade --install harbor harbor/harbor -n harbor --create-namespace -f values.yaml
+helm upgrade --install harbor harbor/harbor --version 1.19.4 -n harbor --create-namespace -f values.yaml
 kubectl -n harbor rollout status deploy/harbor-core --timeout=10m
 ```
 

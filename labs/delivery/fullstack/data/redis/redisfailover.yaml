@@ -1,6 +1,6 @@
 # 需要先安装 Spotahome Redis Operator：
 #   helm repo add redis-operator https://spotahome.github.io/redis-operator
-#   helm upgrade --install redis-operator redis-operator/redis-operator -n redis-operator --create-namespace
+#   helm upgrade --install redis-operator redis-operator/redis-operator --version 3.3.0 -n redis-operator --create-namespace
 apiVersion: databases.spotahome.com/v1
 kind: RedisFailover
 metadata:

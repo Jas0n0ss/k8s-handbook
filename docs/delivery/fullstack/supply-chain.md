@@ -62,7 +62,7 @@ harbor.home.arpa/shop/order-service@sha256:...  ← 不会变
 ```bash
 helm repo add kyverno https://kyverno.github.io/kyverno/
 helm repo update
-helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace \
+helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace \
   --wait --timeout 10m
 kubectl -n kyverno get pods
 ```

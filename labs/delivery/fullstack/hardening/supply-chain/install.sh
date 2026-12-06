@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 kubectl get crd imagevalidatingpolicies.policies.kyverno.io >/dev/null 2>&1 || {
-  echo "先安装 Kyverno：helm repo add kyverno https://kyverno.github.io/kyverno/ && helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace"
+  echo "先安装 Kyverno：helm repo add kyverno https://kyverno.github.io/kyverno/ && helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace"
   exit 1
 }
 ./generate-keys.sh

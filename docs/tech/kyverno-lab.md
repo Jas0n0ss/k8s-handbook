@@ -52,7 +52,7 @@ helm repo add kyverno https://kyverno.github.io/kyverno/ && helm repo update
 ```
 
 ```bash
-helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace -f values.yaml
+helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace -f values.yaml
 ```
 
 ```bash
@@ -266,7 +266,7 @@ spec:
 
 ````yaml [values.yaml]
 # Kyverno Helm values（chart: kyverno/kyverno，Kyverno v1.20）
-# 安装：helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace -f values.yaml
+# 安装：helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace -f values.yaml
 
 admissionController:
   replicas: 1          # 家用集群单副本；生产建议 3

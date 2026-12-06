@@ -1,6 +1,6 @@
 # Fluent Bit 官方 chart：沿用默认的 tail 输入（解析 CRI 格式）与 kubernetes 过滤器，
 # 只把输出改为 ECK 管理的 Elasticsearch。
-# helm upgrade --install fluent-bit fluent/fluent-bit -n logging -f fluent-bit-values.yaml
+# helm upgrade --install fluent-bit fluent/fluent-bit --version 0.59.0 -n logging -f fluent-bit-values.yaml
 env:
   - name: ES_PASSWORD
     valueFrom:

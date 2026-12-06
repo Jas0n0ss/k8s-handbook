@@ -11,7 +11,7 @@
 ```bash
 # 1. 密钥：ESO + Vault + ExternalSecret
 helm repo add external-secrets https://charts.external-secrets.io
-helm upgrade --install external-secrets external-secrets/external-secrets \
+helm upgrade --install external-secrets external-secrets/external-secrets --version 2.15.0 \
   -n external-secrets --create-namespace -f secrets/eso-values.yaml
 kubectl apply -f secrets/vault-dev.yaml
 kubectl apply -f secrets/cluster-secret-store.yaml
@@ -22,12 +22,12 @@ kubectl apply -f oidc/dex.yaml
 
 # 3. 供应链：Kyverno + Cosign
 helm repo add kyverno https://kyverno.github.io/kyverno/
-helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace
+helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace
 ./supply-chain/install.sh
 
 # 4. 韧性：Chaos Mesh
 helm repo add chaos-mesh https://charts.chaos-mesh.org
-helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh -n chaos-mesh --create-namespace \
+helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.9 -n chaos-mesh --create-namespace \
   -f resilience/chaos-mesh-values.yaml
 kubectl apply -f resilience/experiments/pod-kill.yaml
 ```

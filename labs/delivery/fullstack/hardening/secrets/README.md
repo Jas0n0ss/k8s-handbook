@@ -2,7 +2,7 @@
 
 ```bash
 helm repo add external-secrets https://charts.external-secrets.io
-helm upgrade --install external-secrets external-secrets/external-secrets \
+helm upgrade --install external-secrets external-secrets/external-secrets --version 2.15.0 \
   -n external-secrets --create-namespace -f eso-values.yaml
 kubectl apply -f vault-dev.yaml
 kubectl apply -f cluster-secret-store.yaml

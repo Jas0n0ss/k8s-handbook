@@ -42,7 +42,7 @@ helm repo add vmware-tanzu https://vmware-tanzu.github.io/helm-charts && helm re
 ```
 
 ```bash
-helm upgrade --install velero vmware-tanzu/velero -n velero --create-namespace -f velero-values.yaml
+helm upgrade --install velero vmware-tanzu/velero --version 12.2.5 -n velero --create-namespace -f velero-values.yaml
 ```
 
 ```bash
@@ -270,7 +270,7 @@ spec:
 
 ````yaml [velero-values.yaml]
 # Velero Helm values（chart: vmware-tanzu/velero 12.x）
-# 安装：helm upgrade --install velero vmware-tanzu/velero -n velero --create-namespace -f velero-values.yaml
+# 安装：helm upgrade --install velero vmware-tanzu/velero --version 12.2.5 -n velero --create-namespace -f velero-values.yaml
 #
 # 版本对应（见 velero-plugin-for-aws 的兼容表）：Velero v1.18.x <-> plugin v1.14.x
 

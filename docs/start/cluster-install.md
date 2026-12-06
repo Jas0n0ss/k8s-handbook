@@ -350,7 +350,7 @@ helm repo add cilium https://helm.cilium.io/ && helm repo update
 ```
 
 ```bash
-helm install cilium cilium/cilium -n kube-system --set ipam.mode=kubernetes
+helm install cilium cilium/cilium --version 1.20.5 -n kube-system --set ipam.mode=kubernetes
 ```
 
 `ipam.mode=kubernetes` 让 Cilium 使用 kubeadm 分配给每个节点的 Pod 网段（来自 `podSubnet`）。等待就绪：

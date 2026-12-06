@@ -2,7 +2,7 @@
 
 ```bash
 helm repo add chaos-mesh https://charts.chaos-mesh.org
-helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh -n chaos-mesh --create-namespace \
+helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.9 -n chaos-mesh --create-namespace \
   -f chaos-mesh-values.yaml
 
 kubectl apply -f experiments/pod-kill.yaml

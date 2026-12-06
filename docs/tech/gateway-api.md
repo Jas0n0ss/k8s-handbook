@@ -57,7 +57,7 @@ flowchart TB
 
 ```bash
 helm install eg oci://docker.io/envoyproxy/gateway-helm \
-  --version v1.2.0 \
+  --version v1.10.0 \
   -n envoy-gateway-system --create-namespace
 kubectl get gatewayclass
 ```

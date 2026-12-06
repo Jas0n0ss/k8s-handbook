@@ -57,7 +57,7 @@ helm repo add harbor https://helm.goharbor.io && helm repo update
 ```
 
 ```bash
-helm upgrade --install harbor harbor/harbor -n harbor -f values.yml
+helm upgrade --install harbor harbor/harbor --version 1.19.4 -n harbor -f values.yml
 ```
 
 ```bash

@@ -45,7 +45,7 @@ np-test: ## NetworkPolicy 实测（kind + Calico）
 
 hardening-secrets: ## ESO + Vault + ExternalSecret
 	helm repo add external-secrets https://charts.external-secrets.io
-	helm upgrade --install external-secrets external-secrets/external-secrets -n external-secrets --create-namespace -f hardening/secrets/eso-values.yaml
+	helm upgrade --install external-secrets external-secrets/external-secrets --version 2.15.0 -n external-secrets --create-namespace -f hardening/secrets/eso-values.yaml
 	kubectl apply -f hardening/secrets/vault-dev.yaml
 	kubectl apply -f hardening/secrets/cluster-secret-store.yaml
 
@@ -55,12 +55,12 @@ hardening-oidc: ## Dex + Higress OIDC 配置
 
 hardening-supply-chain: ## Kyverno + Cosign 签名与准入
 	helm repo add kyverno https://kyverno.github.io/kyverno/
-	helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace
+	helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace
 	bash hardening/supply-chain/install.sh
 
 hardening-resilience: ## Chaos Mesh + 实验
 	helm repo add chaos-mesh https://charts.chaos-mesh.org
-	helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh -n chaos-mesh --create-namespace -f hardening/resilience/chaos-mesh-values.yaml
+	helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.9 -n chaos-mesh --create-namespace -f hardening/resilience/chaos-mesh-values.yaml
 
 e2e-kind: ## 本地完整数据流（kind：MySQL/Redis/Nacos/Kafka + 四服务）
 	CLUSTER=shop-e2e ./scripts/local-kind.sh up

@@ -1,4 +1,4 @@
-# helm upgrade --install harbor harbor/harbor -n harbor --create-namespace -f values.yaml
+# helm upgrade --install harbor harbor/harbor --version 1.19.4 -n harbor --create-namespace -f values.yaml
 expose:
   type: clusterIP
   tls:

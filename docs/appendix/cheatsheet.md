@@ -224,7 +224,7 @@ etcdctl snapshot status /var/backups/etcd-2026-01-01.db -w table
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
 helm search repo prometheus
-helm install monitoring prometheus-community/kube-prometheus-stack -n monitoring --create-namespace
+helm install monitoring prometheus-community/kube-prometheus-stack --version 94.5.0 -n monitoring --create-namespace
 helm upgrade --install app ./chart -n demo -f values-prod.yaml
 helm list -A
 helm history app -n demo

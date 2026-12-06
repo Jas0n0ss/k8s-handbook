@@ -147,7 +147,7 @@ helm repo add elastic https://helm.elastic.co && helm repo add fluent https://fl
 ```
 
 ```bash
-helm upgrade --install elastic-operator elastic/eck-operator -n elastic-system --create-namespace
+helm upgrade --install elastic-operator elastic/eck-operator --version 3.5.0 -n elastic-system --create-namespace
 ```
 
 ```bash
@@ -158,7 +158,7 @@ kubectl create namespace logging
 
 ```yaml [es-kibana.yaml]
 # 由 ECK Operator 管理的 Elasticsearch（1 节点）与 Kibana
-# 前置：helm install elastic-operator elastic/eck-operator -n elastic-system --create-namespace
+# 前置：helm install elastic-operator elastic/eck-operator --version 3.5.0 -n elastic-system --create-namespace
 apiVersion: elasticsearch.k8s.elastic.co/v1
 kind: Elasticsearch
 metadata:
@@ -245,7 +245,7 @@ curl -sk -u "elastic:$PASSWORD" 'https://127.0.0.1:9200/_cluster/health' | jq '{
 ```yaml [fluent-bit-values.yaml]
 # Fluent Bit 官方 chart：沿用默认的 tail 输入（解析 CRI 格式）与 kubernetes 过滤器，
 # 只把输出改为 ECK 管理的 Elasticsearch。
-# helm upgrade --install fluent-bit fluent/fluent-bit -n logging -f fluent-bit-values.yaml
+# helm upgrade --install fluent-bit fluent/fluent-bit --version 0.59.0 -n logging -f fluent-bit-values.yaml
 env:
   - name: ES_PASSWORD
     valueFrom:
@@ -284,7 +284,7 @@ chart 默认的配置已经包含：`tail` 输入读取 `/var/log/containers/*.l
 | `Suppress_Type_Name On` | Elasticsearch 8 起移除了 type，必须开启 |
 
 ```bash
-helm upgrade --install fluent-bit fluent/fluent-bit -n logging -f fluent-bit-values.yaml
+helm upgrade --install fluent-bit fluent/fluent-bit --version 0.59.0 -n logging -f fluent-bit-values.yaml
 ```
 
 ```bash

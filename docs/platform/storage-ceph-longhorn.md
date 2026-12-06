@@ -121,7 +121,7 @@ kubectl -n rook-ceph rollout status deploy/rook-ceph-operator
 
 ```yaml [rook-cluster-values.yaml]
 # Rook 管理的 Ceph 集群：3 个 mon，使用每个节点上所有未格式化的空闲磁盘
-# helm upgrade --install rook-ceph-cluster rook-release/rook-ceph-cluster -n rook-ceph -f rook-cluster-values.yaml
+# helm upgrade --install rook-ceph-cluster rook-release/rook-ceph-cluster --version v1.21.3 -n rook-ceph -f rook-cluster-values.yaml
 operatorNamespace: rook-ceph
 toolbox:
   enabled: true          # 带 ceph 命令行的调试 Pod
@@ -331,7 +331,7 @@ helm repo add longhorn https://charts.longhorn.io && helm repo update
 ```
 
 ```bash
-helm upgrade --install longhorn longhorn/longhorn -n longhorn-system --create-namespace --set defaultSettings.defaultReplicaCount=3
+helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace --set defaultSettings.defaultReplicaCount=3
 ```
 
 ```bash

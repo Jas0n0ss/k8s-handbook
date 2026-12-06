@@ -46,7 +46,7 @@ helm repo add prometheus-community https://prometheus-community.github.io/helm-c
 ```
 
 ```bash
-helm upgrade --install prometheus prometheus-community/kube-prometheus-stack -n monitoring --create-namespace -f values.yaml
+helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 -n monitoring --create-namespace -f values.yaml
 ```
 
 ```bash
@@ -201,7 +201,7 @@ spec:
 
 ````yaml [values.yaml]
 # kube-prometheus-stack Helm values（chart 94.x）
-# 安装：helm upgrade --install prometheus prometheus-community/kube-prometheus-stack -n monitoring --create-namespace -f values.yaml
+# 安装：helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 -n monitoring --create-namespace -f values.yaml
 # release 名请保持为 prometheus：Grafana 的 IngressRoute 指向 Service "prometheus-grafana"。
 
 # --- Prometheus Server ---

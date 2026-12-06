@@ -27,7 +27,7 @@ stringData:
 ---
 # 需要先安装 MySQL Operator：
 #   helm repo add mysql-operator https://mysql.github.io/mysql-operator/
-#   helm upgrade --install mysql-operator mysql-operator/mysql-operator -n mysql-operator --create-namespace
+#   helm upgrade --install mysql-operator mysql-operator/mysql-operator --version 2.3.2 -n mysql-operator --create-namespace
 apiVersion: mysql.oracle.com/v2
 kind: InnoDBCluster
 metadata:

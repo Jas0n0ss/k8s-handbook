@@ -211,7 +211,7 @@ demoapp   Deployment/demoapp   41%/50%   2         8         8          2m
 ```bash
 kubectl delete hpa demoapp
 helm repo add kedacore https://kedacore.github.io/charts && helm repo update
-helm install keda kedacore/keda --namespace keda --create-namespace
+helm install keda kedacore/keda --version 2.21.1 --namespace keda --create-namespace
 kubectl -n keda get pods
 ```
 

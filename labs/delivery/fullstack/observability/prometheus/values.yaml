@@ -1,4 +1,4 @@
-# helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
+# helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 \
 #   -n observability --create-namespace -f values.yaml
 prometheus:
   prometheusSpec:

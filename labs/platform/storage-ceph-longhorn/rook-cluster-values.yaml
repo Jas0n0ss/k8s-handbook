@@ -1,5 +1,5 @@
 # Rook 管理的 Ceph 集群：3 个 mon，使用每个节点上所有未格式化的空闲磁盘
-# helm upgrade --install rook-ceph-cluster rook-release/rook-ceph-cluster -n rook-ceph -f rook-cluster-values.yaml
+# helm upgrade --install rook-ceph-cluster rook-release/rook-ceph-cluster --version v1.21.3 -n rook-ceph -f rook-cluster-values.yaml
 operatorNamespace: rook-ceph
 toolbox:
   enabled: true          # 带 ceph 命令行的调试 Pod

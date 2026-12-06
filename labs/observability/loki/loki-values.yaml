@@ -1,6 +1,6 @@
 # Loki 单体模式（chart: grafana/loki 7.x，Loki 3.6）
 # 适合家用 / 实验集群：单副本 + 本地文件系统存储，无需对象存储。
-# 安装：helm upgrade --install loki grafana/loki -n logging --create-namespace -f loki-values.yaml
+# 安装：helm upgrade --install loki grafana/loki --version 7.7.0 -n logging --create-namespace -f loki-values.yaml
 
 deploymentMode: SingleBinary
 

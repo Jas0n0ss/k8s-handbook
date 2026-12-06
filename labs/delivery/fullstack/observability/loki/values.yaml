@@ -1,4 +1,4 @@
-# helm upgrade --install loki grafana/loki -n observability -f values.yaml
+# helm upgrade --install loki grafana/loki --version 7.7.0 -n observability -f values.yaml
 deploymentMode: SingleBinary
 
 loki:

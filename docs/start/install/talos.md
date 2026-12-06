@@ -112,7 +112,7 @@ helm repo add cilium https://helm.cilium.io/ && helm repo update
 ```
 
 ```bash
-helm install cilium cilium/cilium -n kube-system --set ipam.mode=kubernetes --set kubeProxyReplacement=true --set k8sServiceHost=localhost --set k8sServicePort=7445 --set securityContext.capabilities.ciliumAgent="{CHOWN,KILL,NET_ADMIN,NET_RAW,IPC_LOCK,SYS_ADMIN,SYS_RESOURCE,DAC_OVERRIDE,FOWNER,SETGID,SETUID}" --set securityContext.capabilities.cleanCiliumState="{NET_ADMIN,SYS_ADMIN,SYS_RESOURCE}" --set cgroup.autoMount.enabled=false --set cgroup.hostRoot=/sys/fs/cgroup
+helm install cilium cilium/cilium --version 1.20.5 -n kube-system --set ipam.mode=kubernetes --set kubeProxyReplacement=true --set k8sServiceHost=localhost --set k8sServicePort=7445 --set securityContext.capabilities.ciliumAgent="{CHOWN,KILL,NET_ADMIN,NET_RAW,IPC_LOCK,SYS_ADMIN,SYS_RESOURCE,DAC_OVERRIDE,FOWNER,SETGID,SETUID}" --set securityContext.capabilities.cleanCiliumState="{NET_ADMIN,SYS_ADMIN,SYS_RESOURCE}" --set cgroup.autoMount.enabled=false --set cgroup.hostRoot=/sys/fs/cgroup
 ```
 
 `localhost:7445` 是 Talos 内置的 KubePrism（节点本地的 API Server 负载均衡）。Cilium 参数以 [Talos 官方 Cilium 指南](https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium) 为准。

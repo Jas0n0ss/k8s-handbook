@@ -1,5 +1,5 @@
 # Loki SimpleScalable 模式（读、写、后端三类组件分开部署），数据存到 SeaweedFS S3
-# helm upgrade --install loki grafana/loki -n loki -f loki-values.yaml
+# helm upgrade --install loki grafana/loki --version 7.7.0 -n loki -f loki-values.yaml
 deploymentMode: SimpleScalable
 loki:
   auth_enabled: true            # 多租户：请求必须带 X-Scope-OrgID

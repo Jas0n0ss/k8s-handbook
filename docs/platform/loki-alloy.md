@@ -29,11 +29,11 @@ helm repo add grafana https://grafana.github.io/helm-charts && helm repo update
 ```
 
 ```bash
-helm upgrade --install loki grafana/loki -n logging --create-namespace -f loki-values.yaml
+helm upgrade --install loki grafana/loki --version 7.7.0 -n logging --create-namespace -f loki-values.yaml
 ```
 
 ```bash
-helm upgrade --install alloy grafana/alloy -n logging -f alloy-values.yaml
+helm upgrade --install alloy grafana/alloy --version 1.16.0 -n logging -f alloy-values.yaml
 ```
 
 ```bash
@@ -75,7 +75,7 @@ cd k8s-handbook/labs/observability/loki
 ````yaml [alloy-values.yaml]
 # Grafana Alloy 采集 Pod 日志和集群事件，推送到 Loki（chart: grafana/alloy 1.x）
 # Promtail 已在 2026 年初结束支持（EOL），Alloy 是官方替代品。
-# 安装：helm upgrade --install alloy grafana/alloy -n logging -f alloy-values.yaml
+# 安装：helm upgrade --install alloy grafana/alloy --version 1.16.0 -n logging -f alloy-values.yaml
 
 controller:
   # 通过 Kubernetes API 读取日志，单副本 Deployment 即可避免重复采集。
@@ -177,7 +177,7 @@ data:
 ````yaml [loki-values.yaml]
 # Loki 单体模式（chart: grafana/loki 7.x，Loki 3.6）
 # 适合家用 / 实验集群：单副本 + 本地文件系统存储，无需对象存储。
-# 安装：helm upgrade --install loki grafana/loki -n logging --create-namespace -f loki-values.yaml
+# 安装：helm upgrade --install loki grafana/loki --version 7.7.0 -n logging --create-namespace -f loki-values.yaml
 
 deploymentMode: SingleBinary
 

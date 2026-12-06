@@ -1,5 +1,5 @@
 # 由 ECK Operator 管理的 Elasticsearch（1 节点）与 Kibana
-# 前置：helm install elastic-operator elastic/eck-operator -n elastic-system --create-namespace
+# 前置：helm install elastic-operator elastic/eck-operator --version 3.5.0 -n elastic-system --create-namespace
 apiVersion: elasticsearch.k8s.elastic.co/v1
 kind: Elasticsearch
 metadata:

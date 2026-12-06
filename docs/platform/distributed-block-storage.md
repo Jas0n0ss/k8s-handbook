@@ -218,7 +218,7 @@ helm repo add openebs https://openebs.github.io/openebs && helm repo update
 ```
 
 ```bash
-helm upgrade --install openebs openebs/openebs -n openebs --create-namespace \
+helm upgrade --install openebs openebs/openebs --version 4.6.2 -n openebs --create-namespace \
   --set engines.local.lvm.enabled=false \
   --set engines.local.zfs.enabled=false \
   --set engines.replicated.mayastor.enabled=true
@@ -285,9 +285,9 @@ flowchart TB
 前置条件：每个节点加载 `drbd` 内核模块，并准备一个 LVM 卷组（示例 `vg1`）。kind/容器节点没有 DRBD 内核模块，这个实验只能跑在虚拟机或裸金属上。
 
 ```bash
-helm repo add piraeus-charts https://piraeus.io/helm-charts/
-helm install piraeus-operator piraeus-operator/piraeus-operator \
-  -n piraeus-datastore --create-namespace
+kubectl apply --server-side \
+  -f https://github.com/piraeusdatastore/piraeus-operator/releases/download/v2.12.1/manifest.yaml
+kubectl -n piraeus-datastore wait --for=condition=Available deploy/piraeus-operator-controller-manager --timeout=180s
 ```
 
 ```bash

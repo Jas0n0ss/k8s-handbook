@@ -67,7 +67,7 @@ helm repo update
 ```
 
 ```bash
-helm upgrade --install higress higress.io/higress \
+helm upgrade --install higress higress.io/higress --version 2.2.8 \
   -n higress-system --create-namespace \
   -f labs/delivery/fullstack/platform/higress/values.yaml \
   --wait --timeout 10m

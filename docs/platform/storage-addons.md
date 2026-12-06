@@ -301,7 +301,7 @@ sudo ./prepare-lvm-vg.sh
 
 ```yaml [openebs-values.yaml]
 # OpenEBS 4.x：只启用本地引擎（hostpath + LVM），关闭需要更多资源的 Mayastor 与 ZFS
-# helm upgrade --install openebs openebs/openebs -n openebs --create-namespace -f openebs-values.yaml
+# helm upgrade --install openebs openebs/openebs --version 4.6.2 -n openebs --create-namespace -f openebs-values.yaml
 engines:
   local:
     lvm:
@@ -322,7 +322,7 @@ helm repo add openebs https://openebs.github.io/openebs && helm repo update
 ```
 
 ```bash
-helm upgrade --install openebs openebs/openebs -n openebs --create-namespace -f openebs-values.yaml
+helm upgrade --install openebs openebs/openebs --version 4.6.2 -n openebs --create-namespace -f openebs-values.yaml
 ```
 
 ```bash

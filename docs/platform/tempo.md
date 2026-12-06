@@ -113,7 +113,7 @@ prometheus:
 
 ```bash
 cd labs/observability/tracing/tempo
-helm upgrade prometheus prometheus-community/kube-prometheus-stack -n monitoring \
+helm upgrade prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 -n monitoring \
   --reuse-values -f prometheus-values-tempo.yaml
 kubectl -n monitoring rollout status statefulset/prometheus-prometheus-kube-prometheus-prometheus
 kubectl -n monitoring get prometheus -o jsonpath='{.items[0].spec.enableRemoteWriteReceiver}{"\n"}'

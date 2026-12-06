@@ -13,7 +13,7 @@ cd labs/delivery/fullstack
 
 ```bash
 helm repo add sonarqube https://SonarSource.github.io/helm-chart-sonarqube
-helm upgrade --install sonarqube sonarqube/sonarqube -n sonar --create-namespace \
+helm upgrade --install sonarqube sonarqube/sonarqube --version 2026.5.1008 -n sonar --create-namespace \
   -f platform/sonar/values.yaml --wait --timeout 20m
 bash platform/sonar/bootstrap.sh
 ```

@@ -34,7 +34,7 @@ helm repo update >/dev/null
 echo "Helm repo added: traefik"
 
 echo "Installing Traefik Helm chart into namespace $NS"
-helm upgrade --install traefik traefik/traefik \
+helm upgrade --install traefik traefik/traefik --version 43.1.0 \
   --namespace "$NS" \
   --values values.yaml
 # 注意：不要用 --version "^3.0"，chart 版本号（如 43.x）与 Traefik 版本号（v3.x）不是一回事

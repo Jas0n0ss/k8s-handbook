@@ -106,7 +106,7 @@ echo "192.168.2.210 jenkins.home.arpa" | sudo tee -a /etc/hosts
 
 ```yaml [jenkins-values.yaml]
 # Jenkins 官方 Helm chart（jenkins/jenkins 5.x）
-# helm upgrade --install jenkins jenkins/jenkins -n jenkins --create-namespace -f jenkins-values.yaml
+# helm upgrade --install jenkins jenkins/jenkins --version 5.14.10 -n jenkins --create-namespace -f jenkins-values.yaml
 controller:
   # 管理员密码由 chart 随机生成，存放在 Secret jenkins 的 jenkins-admin-password 键中
   ingress:
@@ -131,7 +131,7 @@ helm repo add jenkins https://charts.jenkins.io && helm repo update
 ```
 
 ```bash
-helm upgrade --install jenkins jenkins/jenkins -n jenkins --create-namespace -f jenkins-values.yaml
+helm upgrade --install jenkins jenkins/jenkins --version 5.14.10 -n jenkins --create-namespace -f jenkins-values.yaml
 ```
 
 首次启动要下载插件，约 3～5 分钟：

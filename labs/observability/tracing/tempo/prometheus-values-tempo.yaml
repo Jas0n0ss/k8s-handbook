@@ -1,5 +1,5 @@
 # 追加到 kube-prometheus-stack：
-# helm upgrade prometheus prometheus-community/kube-prometheus-stack -n monitoring \
+# helm upgrade prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 -n monitoring \
 #   --reuse-values -f prometheus-values-tempo.yaml
 prometheus:
   prometheusSpec:

@@ -52,10 +52,10 @@ cd labs/delivery/fullstack
 flowchart TB
   base("0 集群 + CNI + StorageClass"):::external --> plat("1 MetalLB · cert-manager"):::frontend
   plat --> mesh("2 Istio · Higress"):::security
-  plat --> repo("3 Gitea · Harbor · ArgoCD · Tekton"):::cloud
-  mesh --> obs("4 Prometheus · Loki · Tempo"):::backend
+  plat --> repo("3 Gitea · Harbor<br/>ArgoCD · Tekton"):::cloud
+  mesh --> obs("4 Prometheus<br/>Loki · Tempo"):::backend
   repo --> data[("5 MySQL · Redis · Kafka")]:::database
-  data --> nacos("6 Nacos 集群 + 配置"):::cloud
+  data --> nacos("6 Nacos 集群<br/>+ 配置"):::cloud
   obs --> shop("7 应用 + Ingress"):::frontend
   nacos --> shop
   shop --> gitops("8 App of Apps"):::cloud

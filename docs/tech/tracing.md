@@ -137,8 +137,8 @@ persistence: {enabled: false}
 
 ```bash
 helm repo add grafana https://grafana.github.io/helm-charts
-helm upgrade --install tempo grafana/tempo -n observability --create-namespace -f tempo-values.yaml
-helm upgrade --install grafana grafana/grafana -n observability \
+helm upgrade --install tempo grafana/tempo --version 1.24.4 -n observability --create-namespace -f tempo-values.yaml
+helm upgrade --install grafana grafana/grafana --version 10.5.15 -n observability \
   --set adminPassword=admin
 kubectl -n observability get svc tempo
 ```
@@ -171,7 +171,7 @@ config:
 
 ```bash
 helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
-helm upgrade --install otel-collector open-telemetry/opentelemetry-collector \
+helm upgrade --install otel-collector open-telemetry/opentelemetry-collector --version 0.184.1 \
   -n observability -f otel-values.yaml
 kubectl -n observability logs deploy/otel-collector --tail=20
 ```

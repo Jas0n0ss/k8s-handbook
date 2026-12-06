@@ -7,19 +7,19 @@
 ```bash
 # 1. Longhorn（若集群已有默认 StorageClass 可跳过）
 helm repo add longhorn https://charts.longhorn.io
-helm upgrade --install longhorn longhorn/longhorn -n longhorn-system --create-namespace -f longhorn/values.yaml
+helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace -f longhorn/values.yaml
 
 # 2. MySQL Operator
 helm repo add mysql-operator https://mysql.github.io/mysql-operator/
-helm upgrade --install mysql-operator mysql-operator/mysql-operator -n mysql-operator --create-namespace
+helm upgrade --install mysql-operator mysql-operator/mysql-operator --version 2.3.2 -n mysql-operator --create-namespace
 
 # 3. Redis Operator
 helm repo add redis-operator https://spotahome.github.io/redis-operator
-helm upgrade --install redis-operator redis-operator/redis-operator -n redis-operator --create-namespace
+helm upgrade --install redis-operator redis-operator/redis-operator --version 3.3.0 -n redis-operator --create-namespace
 
 # 4. Strimzi
 helm repo add strimzi https://strimzi.io/charts/
-helm upgrade --install strimzi strimzi/strimzi-kafka-operator -n strimzi --create-namespace
+helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version 1.3.1 -n strimzi --create-namespace
 
 # 5. RabbitMQ Operator
 kubectl apply -f https://github.com/rabbitmq/cluster-operator/releases/latest/download/cluster-operator.yml

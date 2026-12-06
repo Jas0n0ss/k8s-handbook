@@ -57,7 +57,7 @@ kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/re
 2. 升级 Traefik，开启 Gateway provider：
 
 ```bash
-helm upgrade --install traefik traefik/traefik -n traefik-system -f ../traefik/values.yaml -f traefik-gateway-values.yaml
+helm upgrade --install traefik traefik/traefik --version 43.1.0 -n traefik-system -f ../traefik/values.yaml -f traefik-gateway-values.yaml
 ```
 
 ```bash
@@ -115,7 +115,7 @@ cd k8s-handbook/labs/network/gateway-api
 
 ````yaml [traefik-gateway-values.yaml]
 # 在 network/traefik/values.yaml 基础上叠加，开启 Gateway API：
-#   helm upgrade --install traefik traefik/traefik -n traefik-system \
+#   helm upgrade --install traefik traefik/traefik --version 43.1.0 -n traefik-system \
 #     -f ../traefik/values.yaml -f traefik-gateway-values.yaml
 #
 # Traefik v3.8 支持 Gateway API Standard v1.7.0，需先安装对应 CRD（见 README）。

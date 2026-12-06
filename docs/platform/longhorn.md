@@ -74,7 +74,7 @@ helm repo add longhorn https://charts.longhorn.io && helm repo update
 ```
 
 ```bash
-helm upgrade --install longhorn longhorn/longhorn -n longhorn-system --create-namespace -f values.yaml
+helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace -f values.yaml
 ```
 
 ```bash
@@ -215,7 +215,7 @@ spec:
 
 ````yaml [values.yaml]
 # Longhorn Helm values（chart: longhorn/longhorn 1.13）
-# 安装：helm upgrade --install longhorn longhorn/longhorn -n longhorn-system --create-namespace -f values.yaml
+# 安装：helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace -f values.yaml
 
 persistence:
   # 不抢默认 StorageClass，按需指定 storageClassName: longhorn

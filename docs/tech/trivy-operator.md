@@ -47,7 +47,7 @@ helm repo add aqua https://aquasecurity.github.io/helm-charts/ && helm repo upda
 ```
 
 ```bash
-helm upgrade --install trivy-operator aqua/trivy-operator -n trivy-system --create-namespace -f values.yaml
+helm upgrade --install trivy-operator aqua/trivy-operator --version 0.38.1 -n trivy-system --create-namespace -f values.yaml
 ```
 
 首次安装后 Operator 会为每个工作负载创建扫描 Job，几分钟后报告陆续生成。
@@ -98,7 +98,7 @@ cd k8s-handbook/labs/security/trivy-operator
 
 ````yaml [values.yaml]
 # Trivy Operator Helm values（chart: aqua/trivy-operator 0.38.x）
-# 安装：helm upgrade --install trivy-operator aqua/trivy-operator -n trivy-system --create-namespace -f values.yaml
+# 安装：helm upgrade --install trivy-operator aqua/trivy-operator --version 0.38.1 -n trivy-system --create-namespace -f values.yaml
 
 operator:
   # 同时扫描的 Job 数，家用集群调小避免占满节点

@@ -46,7 +46,7 @@ helm repo add argo https://argoproj.github.io/argo-helm && helm repo update
 ```
 
 ```bash
-helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace -f values.yaml
+helm upgrade --install argocd argo/argo-cd --version 10.20.4 -n argocd --create-namespace -f values.yaml
 ```
 
 ```bash
@@ -232,7 +232,7 @@ spec:
 
 ````yaml [values.yaml]
 # Argo CD Helm values（chart: argo/argo-cd 10.x，Argo CD v3.6）
-# 安装：helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace -f values.yaml
+# 安装：helm upgrade --install argocd argo/argo-cd --version 10.20.4 -n argocd --create-namespace -f values.yaml
 
 global:
   # UI 与 CLI 使用的外部域名

@@ -58,7 +58,7 @@ Operator = CRD + 控制器 + 领域知识。你提交一个 `Cluster` 或 `Kafka
 
 ```bash
 helm repo add cnpg https://cloudnative-pg.github.io/charts
-helm install cnpg cnpg/cloudnative-pg -n cnpg-system --create-namespace
+helm install cnpg cnpg/cloudnative-pg --version 0.29.2 -n cnpg-system --create-namespace
 kubectl -n cnpg-system get pods
 ```
 

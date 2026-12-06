@@ -50,7 +50,7 @@ helm repo add rancher-stable https://releases.rancher.com/server-charts/stable &
 适合家用实验环境，与 `network/traefik/values.yaml`（只开 IngressRoute）配合使用。
 
 ```bash
-helm upgrade --install rancher rancher-stable/rancher -n cattle-system --create-namespace -f values.yml
+helm upgrade --install rancher rancher-stable/rancher --version 2.16.0 -n cattle-system --create-namespace -f values.yml
 ```
 
 ```bash
@@ -80,11 +80,11 @@ helm repo add jetstack https://charts.jetstack.io && helm repo update
 ```
 
 ```bash
-helm upgrade --install cert-manager jetstack/cert-manager -n cert-manager --create-namespace --set crds.enabled=true
+helm upgrade --install cert-manager jetstack/cert-manager --version v1.21.3 -n cert-manager --create-namespace --set crds.enabled=true
 ```
 
 ```bash
-helm upgrade --install rancher rancher-stable/rancher -n cattle-system --create-namespace --set hostname=rancher.example.com --set replicas=1 --set ingress.tls.source=letsEncrypt --set letsEncrypt.email=you@example.com --set letsEncrypt.ingress.class=traefik --set ingress.ingressClassName=traefik
+helm upgrade --install rancher rancher-stable/rancher --version 2.16.0 -n cattle-system --create-namespace --set hostname=rancher.example.com --set replicas=1 --set ingress.tls.source=letsEncrypt --set letsEncrypt.email=you@example.com --set letsEncrypt.ingress.class=traefik --set ingress.ingressClassName=traefik
 ```
 
 ```bash
@@ -110,7 +110,7 @@ openssl req -x509 -new -nodes -key rootCA.key -sha256 -days 3650 -out rootCA.crt
 ### C.2 安装 cert-manager 并创建 ClusterIssuer
 
 ```bash
-helm upgrade --install cert-manager jetstack/cert-manager -n cert-manager --create-namespace --set crds.enabled=true
+helm upgrade --install cert-manager jetstack/cert-manager --version v1.21.3 -n cert-manager --create-namespace --set crds.enabled=true
 ```
 
 ```bash
@@ -158,7 +158,7 @@ kubectl apply -f rancher-certificate.yaml
 ```
 
 ```bash
-helm upgrade --install rancher rancher-stable/rancher -n cattle-system --set hostname=rancher.home.arpa --set replicas=1 --set ingress.tls.source=secret --set privateCA=true --set ingress.ingressClassName=traefik
+helm upgrade --install rancher rancher-stable/rancher --version 2.16.0 -n cattle-system --set hostname=rancher.home.arpa --set replicas=1 --set ingress.tls.source=secret --set privateCA=true --set ingress.ingressClassName=traefik
 ```
 
 ```bash
@@ -230,7 +230,7 @@ spec:
 ````yaml [values.yml]
 # Rancher Helm values（chart: rancher-stable/rancher 2.16）
 # 场景：内网，Traefik IngressRoute 暴露 rancher.home.arpa，TLS 在 Traefik 终结或不启用。
-# 安装：helm upgrade --install rancher rancher-stable/rancher -n cattle-system --create-namespace -f values.yml
+# 安装：helm upgrade --install rancher rancher-stable/rancher --version 2.16.0 -n cattle-system --create-namespace -f values.yml
 
 # 必须与 rancher-ingressroute.yaml 中的 Host 一致
 hostname: rancher.home.arpa

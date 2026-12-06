@@ -50,7 +50,7 @@ flowchart TB
 
 ```bash
 helm repo add longhorn https://charts.longhorn.io
-helm upgrade --install longhorn longhorn/longhorn -n longhorn-system --create-namespace \
+helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace \
   -f labs/delivery/fullstack/data/longhorn/values.yaml
 kubectl -n longhorn-system rollout status deploy/longhorn-driver-deployer --timeout=10m
 ```
@@ -81,7 +81,7 @@ defaultSettings:
 
 ```bash
 helm repo add mysql-operator https://mysql.github.io/mysql-operator/
-helm upgrade --install mysql-operator mysql-operator/mysql-operator \
+helm upgrade --install mysql-operator mysql-operator/mysql-operator --version 2.3.2 \
   -n mysql-operator --create-namespace --wait
 kubectl apply -f labs/delivery/fullstack/data/mysql/cluster.yaml
 ```
@@ -183,7 +183,7 @@ kubectl -n shop logs deploy/order-service --tail=100 | grep -i 'connection\|fail
 
 ```bash
 helm repo add redis-operator https://spotahome.github.io/redis-operator
-helm upgrade --install redis-operator redis-operator/redis-operator \
+helm upgrade --install redis-operator redis-operator/redis-operator --version 3.3.0 \
   -n redis-operator --create-namespace --wait
 kubectl apply -f labs/delivery/fullstack/data/redis/redisfailover.yaml
 ```
@@ -243,7 +243,7 @@ kubectl -n data get redisfailover shop-redis -w
 
 ```bash
 helm repo add strimzi https://strimzi.io/charts/
-helm upgrade --install strimzi strimzi/strimzi-kafka-operator \
+helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version 1.3.1 \
   -n strimzi --create-namespace --wait
 kubectl apply -f labs/delivery/fullstack/data/kafka/kafka.yaml
 ```
