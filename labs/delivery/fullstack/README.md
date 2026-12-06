@@ -56,7 +56,7 @@ scripts/               安装、验收、冒烟、清理
 | MetalLB 池 | `192.168.2.210-250`，Higress 取 `192.168.2.220` |
 | 入站域名 | `shop.home.arpa`、`grafana.home.arpa`、`argocd.home.arpa`、`nacos.home.arpa`、`harbor.home.arpa`、`gitlab.home.arpa`、`sonar.home.arpa` |
 | 镜像 | `harbor.home.arpa/shop/<服务>:<git-sha>` |
-| 命名空间 | `shop`（业务）、`nacos`、`data`、`observability`、`argocd`、`tekton-pipelines`、`gitlab`、`harbor`、`higress-system`、`istio-system` |
+| 命名空间 | `shop`（业务）、`nacos`、`data`、`observability`、`argocd`、`tekton-pipelines`（Tekton 控制器）、`shop-pipelines`（流水线）、`gitlab`、`harbor`、`higress-system`、`istio-system` |
 | 服务端口 | 全部 `8080`，网关只按 Service 名路由 |
 | 数据库 | MySQL `shop-mysql-primary.data.svc:3306`，库 `shop` 与 `nacos` |
 | Redis | `rfs-shop-redis.data.svc:26379`（Sentinel） |

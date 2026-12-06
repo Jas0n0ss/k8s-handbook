@@ -47,6 +47,7 @@ up() {
   kubectl apply -f https://storage.googleapis.com/tekton-releases/triggers/latest/interceptors.yaml
   kubectl -n tekton-pipelines wait --for=condition=Available deploy --all --timeout=300s
   # webhook 校验器偶尔比 Deployment Ready 晚几秒
+  kubectl apply -f ci/tekton/00-namespace.yaml
   wait_for 120 "Tekton webhook" kubectl apply --dry-run=server -k ci/tekton
   kubectl apply -k ci/tekton
 
@@ -66,7 +67,7 @@ up() {
   GITLAB_URL="$GITLAB_URL" bash platform/gitlab/bootstrap.sh
 
   # ---------- 断言 1：仓库与令牌 ----------
-  GIT_TOKEN=$(kubectl -n tekton-pipelines get secret ci-secrets -o jsonpath='{.data.git-token}' | base64 -d)
+  GIT_TOKEN=$(kubectl -n shop-pipelines get secret ci-secrets -o jsonpath='{.data.git-token}' | base64 -d)
   [[ -n "$GIT_TOKEN" ]] || fail "ci-secrets/git-token 为空"
   # 项目访问令牌的机器人成员是异步加入项目的，刚创建时可能短暂 401
   wait_for 120 "CI 令牌读取 shop-deploy" \
@@ -86,7 +87,7 @@ up() {
     t = u.personal_access_tokens.create!(attrs)
     puts t.token
   " | tail -1)
-  before=$(kubectl -n tekton-pipelines get pipelineruns -l shop.io/service=order-service -o name | wc -l)
+  before=$(kubectl -n shop-pipelines get pipelineruns -l shop.io/service=order-service -o name | wc -l)
   work=$(mktemp -d)
   git clone -q "http://oauth2:${TEST_TOKEN}@127.0.0.1:${PF_PORT}/shop/order-service.git" "$work/order-service"
   echo "e2e $(date -u +%FT%TZ)" >> "$work/order-service/E2E.md"
@@ -94,7 +95,7 @@ up() {
   git -C "$work/order-service" -c user.name=e2e -c user.email=e2e@shop.local commit -qm "test: trigger webhook"
   git -C "$work/order-service" push -q origin main
   sha=$(git -C "$work/order-service" rev-parse HEAD)
-  count_runs() { kubectl -n tekton-pipelines get pipelineruns -l shop.io/service=order-service -o name | wc -l; }
+  count_runs() { kubectl -n shop-pipelines get pipelineruns -l shop.io/service=order-service -o name | wc -l; }
   end=$((SECONDS + 180))
   until [ "$(count_runs)" -gt "$before" ]; do
     if (( SECONDS >= end )); then
@@ -104,24 +105,24 @@ up() {
         curl -sS -H "PRIVATE-TOKEN: ${TEST_TOKEN}" "${GITLAB_URL}/api/v4/projects/${pid}/hooks/${hid}/events?per_page=3" \
           | jq -c '.[] | {response_status, execution_duration, response_body}' >&2 || true
       done
-      kubectl -n tekton-pipelines logs deploy/el-shop-listener --tail=40 >&2 || true
+      kubectl -n shop-pipelines logs deploy/el-shop-listener --tail=40 >&2 || true
       fail "等待超时：webhook 触发 PipelineRun"
     fi
     sleep 5
   done
-  run=$(kubectl -n tekton-pipelines get pipelineruns -l shop.io/service=order-service \
+  run=$(kubectl -n shop-pipelines get pipelineruns -l shop.io/service=order-service \
     --sort-by=.metadata.creationTimestamp -o name | tail -1)
-  rev=$(kubectl -n tekton-pipelines get "$run" -o jsonpath='{.spec.params[?(@.name=="revision")].value}')
+  rev=$(kubectl -n shop-pipelines get "$run" -o jsonpath='{.spec.params[?(@.name=="revision")].value}')
   [[ "$rev" == "$sha" ]] || fail "PipelineRun 的 revision=${rev}，期望 ${sha}"
   pass "push 触发 ${run#*/}，revision 与提交 SHA 一致"
 
   # ---------- 断言 3：令牌错误的请求被拦截器丢弃 ----------
   n1=$(count_runs)
-  kubectl -n tekton-pipelines run fake-hook --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
+  kubectl -n shop-pipelines run fake-hook --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
     curl -s -o /dev/null -w '%{http_code}\n' -X POST \
     -H 'Content-Type: application/json' -H 'X-Gitlab-Event: Push Hook' -H 'X-Gitlab-Token: wrong-token' \
     -d '{"object_kind":"push","ref":"refs/heads/main","after":"deadbeef","project":{"path_with_namespace":"shop/order-service"}}' \
-    http://el-shop-listener.tekton-pipelines.svc.cluster.local:8080 || true
+    http://el-shop-listener.shop-pipelines.svc.cluster.local:8080 || true
   sleep 15
   n2=$(count_runs)
   [[ "$n2" -eq "$n1" ]] || fail "令牌错误的请求也创建了 PipelineRun"
@@ -135,7 +136,7 @@ apiVersion: tekton.dev/v1
 kind: TaskRun
 metadata:
   generateName: gitops-e2e-
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
   labels: {e2e: gitops}
 spec:
   taskRef: {name: gitops-update-image}
@@ -145,9 +146,9 @@ spec:
     - {name: image, value: harbor.home.arpa/shop/order-service}
     - {name: tag, value: ${tag}}
 EOF
-  tr=$(kubectl -n tekton-pipelines get taskruns -l e2e=gitops -o name | tail -1)
-  kubectl -n tekton-pipelines wait --for=condition=Succeeded "$tr" --timeout=300s \
-    || { kubectl -n tekton-pipelines logs -l tekton.dev/taskRun="${tr#*/}" --all-containers --tail=50; fail "gitops 任务失败"; }
+  tr=$(kubectl -n shop-pipelines get taskruns -l e2e=gitops -o name | tail -1)
+  kubectl -n shop-pipelines wait --for=condition=Succeeded "$tr" --timeout=300s \
+    || { kubectl -n shop-pipelines logs -l tekton.dev/taskRun="${tr#*/}" --all-containers --tail=50; fail "gitops 任务失败"; }
   git clone -q --depth 1 "http://oauth2:${GIT_TOKEN}@127.0.0.1:${PF_PORT}/shop/shop-deploy.git" "$work/deploy"
   grep -q "newTag: ${tag}" "$work/deploy/apps/shop/overlays/dev/kustomization.yaml" \
     || fail "shop-deploy 里没有找到 newTag: ${tag}"

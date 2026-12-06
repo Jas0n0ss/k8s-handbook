@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: git-clone-shallow
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   description: 浅克隆单个 revision，避免把整个历史拉进流水线。
   params:

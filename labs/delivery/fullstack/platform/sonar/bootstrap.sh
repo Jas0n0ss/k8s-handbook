@@ -37,9 +37,9 @@ curl -s -u "$AUTH" -X POST "$URL/api/user_tokens/revoke?name=${TOKEN_NAME}" >/de
 TOKEN=$(curl -fsS -u "$AUTH" -X POST "$URL/api/user_tokens/generate?name=${TOKEN_NAME}" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 [[ -n "$TOKEN" ]] || { echo "token 生成失败"; exit 1; }
 
-kubectl -n tekton-pipelines create secret generic sonar-auth \
+kubectl -n shop-pipelines create secret generic sonar-auth \
   --from-literal=token="$TOKEN" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
-echo "==> sonar-auth 已写入 tekton-pipelines"
+echo "==> sonar-auth 已写入 shop-pipelines"
 echo "SonarQube: ${URL}  admin / ${NEW_PASSWORD}"

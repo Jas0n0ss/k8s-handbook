@@ -21,7 +21,7 @@ chmod +x bootstrap.sh
 ./bootstrap.sh
 ```
 
-脚本会创建项目、机器人，并把 `harbor-pull` Secret 写进 `shop`、`tekton-pipelines`、`observability`。
+脚本会创建项目、机器人，并把 `harbor-pull` Secret 写进 `shop`、`shop-pipelines`、`observability`。
 
 ## 节点信任自签证书
 

@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: maven-verify
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   description: 运行 Maven 测试并产出可执行 jar。
   params:
@@ -38,7 +38,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: go-test-build
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   description: 运行 go test 并做一次静态编译。
   params:
@@ -77,7 +77,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: cargo-test
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   description: 运行 cargo test；依赖与 target 使用 emptyDir 缓存。
   params:

@@ -114,7 +114,7 @@ MySQL 首次拉起需要 3–8 分钟。`InnoDBCluster` 的 `ONLINE` 是唯一�
 kubectl -n sonar get pods
 ```
 
-`bootstrap` 会等 Sonar 就绪、改默认密码、生成 `tekton-ci` token，并写入 `tekton-pipelines/sonar-auth`。没有资源时跳过这一步，并把 EventListener 的 `sonar-project` 设为空。
+`bootstrap` 会等 Sonar 就绪、改默认密码、生成 `tekton-ci` token，并写入 `shop-pipelines/sonar-auth`。没有资源时跳过这一步，并把 EventListener 的 `sonar-project` 设为空。
 
 ### 步骤 4 · Nacos
 
@@ -154,8 +154,8 @@ kubectl -n higress-system get secret home-arpa-tls -o jsonpath='{.data.tls\.crt}
 
 ```bash
 ./scripts/bootstrap.sh ci
-kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
-kubectl -n tekton-pipelines get secret ci-secrets harbor-push sonar-auth gitlab-webhook
+kubectl -n shop-pipelines get tasks,pipelines,eventlisteners
+kubectl -n shop-pipelines get secret ci-secrets harbor-push sonar-auth gitlab-webhook
 ```
 
 这些 Secret 都应由前面的 bootstrap 自动创建。缺 `git-token` 或 `gitlab-webhook` 时，重新运行 `platform/gitlab/bootstrap.sh`。

@@ -33,7 +33,7 @@ echo "robot: ${NAME}"
 AUTH=$(printf '%s:%s' "$NAME" "$SECRET" | base64 | tr -d '\n')
 DOCKERCFG="{\"auths\":{\"harbor.home.arpa\":{\"username\":\"${NAME}\",\"password\":\"${SECRET}\",\"auth\":\"${AUTH}\"}}}"
 
-for ns in shop tekton-pipelines observability; do
+for ns in shop shop-pipelines observability; do
   kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   kubectl -n "$ns" create secret generic harbor-pull \
     --type=kubernetes.io/dockerconfigjson \
@@ -42,10 +42,10 @@ for ns in shop tekton-pipelines observability; do
   echo "==> 已写入 ${ns}/harbor-pull"
 done
 
-kubectl -n tekton-pipelines create secret generic harbor-push \
+kubectl -n shop-pipelines create secret generic harbor-push \
   --type=kubernetes.io/dockerconfigjson \
   --from-literal=.dockerconfigjson="$DOCKERCFG" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-echo "==> 已写入 tekton-pipelines/harbor-push"
+echo "==> 已写入 shop-pipelines/harbor-push"
 
 HARBOR_USERNAME="$NAME" HARBOR_PASSWORD="$SECRET" "$ROOT/scripts/ci-secrets.sh"

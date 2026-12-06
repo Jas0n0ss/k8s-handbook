@@ -43,7 +43,7 @@ preflight() {
 
 namespaces() {
   kubectl create namespace shop --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  for ns in argocd data nacos observability gitlab harbor tekton-pipelines sonar istio-system higress-system; do
+  for ns in argocd data nacos observability gitlab harbor shop-pipelines sonar istio-system higress-system; do
     kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   done
 }
@@ -168,10 +168,10 @@ images() {
     return
   fi
   log "构建并推送初始镜像"
-  if kubectl -n tekton-pipelines get secret ci-secrets >/dev/null 2>&1; then
+  if kubectl -n shop-pipelines get secret ci-secrets >/dev/null 2>&1; then
     local user pass
-    user=$(kubectl -n tekton-pipelines get secret ci-secrets -o jsonpath='{.data.harbor-username}' | base64 -d)
-    pass=$(kubectl -n tekton-pipelines get secret ci-secrets -o jsonpath='{.data.harbor-password}' | base64 -d)
+    user=$(kubectl -n shop-pipelines get secret ci-secrets -o jsonpath='{.data.harbor-username}' | base64 -d)
+    pass=$(kubectl -n shop-pipelines get secret ci-secrets -o jsonpath='{.data.harbor-password}' | base64 -d)
     printf '%s' "$pass" | docker login harbor.home.arpa -u "$user" --password-stdin || \
       warn "docker login 失败，请确认主机信任 Harbor 证书"
   fi
@@ -181,14 +181,14 @@ images() {
 ci() {
   log "Tekton Task / Pipeline / Trigger"
   kubectl apply -k ci/tekton/
-  if ! kubectl -n tekton-pipelines get secret cosign-key >/dev/null 2>&1; then
+  if ! kubectl -n shop-pipelines get secret cosign-key >/dev/null 2>&1; then
     log "生成 Cosign 签名密钥"
     bash hardening/supply-chain/generate-keys.sh || warn "Cosign 密钥生成失败，流水线签名步骤会失败"
   fi
-  if ! kubectl -n tekton-pipelines get secret ci-secrets >/dev/null 2>&1; then
+  if ! kubectl -n shop-pipelines get secret ci-secrets >/dev/null 2>&1; then
     warn "ci-secrets 未创建；执行 platform/harbor/bootstrap.sh 与 platform/gitlab/bootstrap.sh 会自动写入"
   fi
-  kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
+  kubectl -n shop-pipelines get tasks,pipelines,eventlisteners
 }
 
 hardening() {

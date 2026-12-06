@@ -4,7 +4,7 @@
 #   HARBOR_USERNAME='robot$ci' HARBOR_PASSWORD=... ./scripts/ci-secrets.sh
 set -euo pipefail
 
-NS="${NS:-tekton-pipelines}"
+NS="${NS:-shop-pipelines}"
 kubectl get namespace "$NS" >/dev/null 2>&1 || {
   echo "命名空间 $NS 不存在，先安装 Tekton"; exit 1
 }

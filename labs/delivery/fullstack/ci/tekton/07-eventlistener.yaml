@@ -2,7 +2,7 @@ apiVersion: triggers.tekton.dev/v1beta1
 kind: EventListener
 metadata:
   name: shop-listener
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   serviceAccountName: tekton-triggers-sa
   triggers:

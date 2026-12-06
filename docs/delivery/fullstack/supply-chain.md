@@ -77,7 +77,7 @@ cd labs/delivery/fullstack/hardening/supply-chain
 脚本用 Cosign 容器生成 `cosign.key` / `cosign.pub`，并创建：
 
 ```text
-tekton-pipelines/cosign-key
+shop-pipelines/cosign-key
   cosign.key
   cosign.pub
   password
@@ -103,7 +103,7 @@ curl -k -u 'robot$ci:<secret>' \
 签名：
 
 ```bash
-COSIGN_PASSWORD=$(kubectl -n tekton-pipelines get secret cosign-key -o jsonpath='{.data.password}' | base64 -d) \
+COSIGN_PASSWORD=$(kubectl -n shop-pipelines get secret cosign-key -o jsonpath='{.data.password}' | base64 -d) \
 cosign sign --yes --tlog-upload=false --key cosign.key \
   harbor.home.arpa/shop/order-service@sha256:<digest>
 ```

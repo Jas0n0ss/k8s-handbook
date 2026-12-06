@@ -66,35 +66,37 @@ flowchart TD
 
 ```bash
 kubectl apply -k labs/delivery/fullstack/ci/tekton/
-kubectl -n tekton-pipelines get tasks,pipelines,eventlisteners
+kubectl -n shop-pipelines get tasks,pipelines,eventlisteners
 ```
+
+流水线单独放在 `shop-pipelines` 命名空间，而不是 Tekton 自己的 `tekton-pipelines`。Tekton 安装时给 `tekton-pipelines` 打了 `restricted` 的 Pod 安全标签，Buildah 的特权容器和以 root 运行的 gitops 步骤在那里会被准入直接拒绝。`shop-pipelines` 用 `enforce: privileged` 放行，再用 `warn`/`audit: restricted` 标出不满足 restricted 的步骤。
 
 ## 前置：凭证与工作区
 
 `bootstrap.sh platform` 会执行 Harbor 与 GitLab 的 bootstrap，自动完成：
 
-- `tekton-pipelines/ci-secrets`：`harbor-username`、`harbor-password`、`git-token`
-- `tekton-pipelines/harbor-push`：Buildah 的 `--authfile`
-- `tekton-pipelines/sonar-auth`：`bootstrap.sh sonar` 生成的分析 token
+- `shop-pipelines/ci-secrets`：`harbor-username`、`harbor-password`、`git-token`
+- `shop-pipelines/harbor-push`：Buildah 的 `--authfile`
+- `shop-pipelines/sonar-auth`：`bootstrap.sh sonar` 生成的分析 token
 
 手工创建等价命令：
 
 ```bash
-kubectl -n tekton-pipelines create secret generic ci-secrets \
+kubectl -n shop-pipelines create secret generic ci-secrets \
   --from-literal=harbor-username='robot$ci' \
   --from-literal=harbor-password='<harbor secret>' \
   --from-literal=git-token='<shop-deploy 的 GitLab 项目访问令牌>'
 ```
 
 ```bash
-kubectl -n tekton-pipelines create secret docker-registry harbor-push \
+kubectl -n shop-pipelines create secret docker-registry harbor-push \
   --docker-server=harbor.home.arpa \
   --docker-username='robot$ci' \
   --docker-password='<harbor secret>'
 ```
 
 ```bash
-kubectl -n tekton-pipelines create secret generic sonar-auth \
+kubectl -n shop-pipelines create secret generic sonar-auth \
   --from-literal=token='<sonar token>'
 ```
 
@@ -306,7 +308,7 @@ git push origin "HEAD:$(params.branch)"
 ## 手工触发一次
 
 ```bash
-tkn pipeline start shop-ci -n tekton-pipelines \
+tkn pipeline start shop-ci -n shop-pipelines \
   --param repo-url=http://gitlab.gitlab.svc.cluster.local/shop/order-service.git \
   --param revision=main \
   --param service=order-service \
@@ -341,8 +343,8 @@ PipelineRun ... Succeeded
 ## 触发链路的预期时序
 
 ```bash
-kubectl -n tekton-pipelines get pipelinerun -w
-kubectl -n tekton-pipelines get taskrun -l tekton.dev/pipelineRun=<name>
+kubectl -n shop-pipelines get pipelinerun -w
+kubectl -n shop-pipelines get taskrun -l tekton.dev/pipelineRun=<name>
 ```
 
 一次完整运行在实验集群约 3–8 分钟，取决于是否命中 Maven/Cargo 缓存。流水线之间互不共享缓存（每个 PipelineRun 一个 PVC），这是有意的：缓存共享会带来「A 的依赖污染 B」的问题，生产用独立的缓存 PVC + 版本化 key。
@@ -373,7 +375,7 @@ Buildah 没有特权，或节点禁用了 user namespace。确认 Task 的 `secu
 `TRIVY_USERNAME/PASSWORD` 没注入，或 Harbor 项目不是 `shop`。手工验证：
 
 ```bash
-kubectl -n tekton-pipelines run trivy --rm -it --image=aquasec/trivy:0.77.0 -- \
+kubectl -n shop-pipelines run trivy --rm -it --image=aquasec/trivy:0.77.0 -- \
   image --insecure --username 'robot$ci' --password '<secret>' harbor.home.arpa/shop/order-service:<tag>
 ```
 

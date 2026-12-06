@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: sonarqube-scan
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   description: 提交 SonarQube 扫描；质量门禁在 Sonar 侧阻断合并。
   params:

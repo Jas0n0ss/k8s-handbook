@@ -22,7 +22,7 @@ bash platform/sonar/bootstrap.sh
 
 1. 等 `http://sonarqube.sonar.svc:9000` 就绪；
 2. 把 `admin/admin` 改成 `SONAR_ADMIN_PASSWORD`（默认 `ChangeMe-Sonar-Admin`）；
-3. 生成 `tekton-ci` token，写入 `tekton-pipelines/sonar-auth`。
+3. 生成 `tekton-ci` token，写入 `shop-pipelines/sonar-auth`。
 
 CI Task 从 `sonar-auth` 读取 token，和 `ci-secrets` 分开，避免两处互相覆盖。
 

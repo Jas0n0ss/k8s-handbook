@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 生成 Cosign 密钥，写入 tekton-pipelines/cosign-key。已存在则跳过。
+# 生成 Cosign 密钥，写入 shop-pipelines/cosign-key。已存在则跳过。
 set -euo pipefail
 cd "$(dirname "$0")"
 
-NS="${NS:-tekton-pipelines}"
+NS="${NS:-shop-pipelines}"
 PASSWORD="${COSIGN_PASSWORD:-ChangeMe-Cosign}"
 VERSION="${COSIGN_VERSION:-v3.1.6}"
 

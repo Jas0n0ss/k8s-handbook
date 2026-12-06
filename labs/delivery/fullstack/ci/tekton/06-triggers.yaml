@@ -2,7 +2,7 @@ apiVersion: triggers.tekton.dev/v1beta1
 kind: TriggerBinding
 metadata:
   name: gitlab-push
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   params:
     # GitLab push 事件里 after 是推送后的最新提交 SHA
@@ -13,7 +13,7 @@ apiVersion: triggers.tekton.dev/v1beta1
 kind: TriggerTemplate
 metadata:
   name: shop-ci
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   params:
     - name: repo-url

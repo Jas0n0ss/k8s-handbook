@@ -114,10 +114,10 @@ cd labs/delivery/fullstack/platform/gitlab
 2. 打开 `allow_local_requests_from_web_hooks_and_services`：GitLab 默认禁止 webhook 请求内网地址，而 EventListener 只有集群内地址；
 3. 创建 `shop` 组、4 个服务仓库和 `shop-deploy`；
 4. 把 `services/` 与 `gitops/shop-deploy/` 推到 `main`；
-5. 给每个服务仓库加 push Webhook（只推 `main`），随机生成的令牌存进 `tekton-pipelines/gitlab-webhook`，目标是：
+5. 给每个服务仓库加 push Webhook（只推 `main`），随机生成的令牌存进 `shop-pipelines/gitlab-webhook`，目标是：
 
 ```text
-http://el-shop-listener.tekton-pipelines.svc.cluster.local:8080
+http://el-shop-listener.shop-pipelines.svc.cluster.local:8080
 ```
 
 6. 给 `shop-deploy` 建两个项目访问令牌：`tekton-ci`（`write_repository`）写入 `ci-secrets/git-token`，`argocd`（`read_repository`）写成 Argo CD 的仓库凭据 `argocd/repo-shop-deploy`。
@@ -210,7 +210,7 @@ cd labs/delivery/fullstack/platform/harbor
 
 - 项目 `shop`（私有）
 - 机器人 `robot$ci`，权限只有 repository push/pull、tag create、artifact read
-- `harbor-pull` Secret，写入 `shop`、`tekton-pipelines`、`observability`
+- `harbor-pull` Secret，写入 `shop`、`shop-pipelines`、`observability`
 - `harbor-push` Secret（Tekton 的 Buildah 用）
 - `ci-secrets` 中的 `harbor-username` / `harbor-password`
 
@@ -254,7 +254,7 @@ git push
 预期几秒后出现 PipelineRun：
 
 ```bash
-kubectl -n tekton-pipelines get pipelineruns -w
+kubectl -n shop-pipelines get pipelineruns -w
 ```
 
 ```text
@@ -266,8 +266,8 @@ order-service-5xk2m        Unknown     Running
 
 ```bash
 # GitLab：项目 → 设置 → Webhooks → 编辑 → 最近事件，能看到每次投递的状态码与响应
-kubectl -n tekton-pipelines get eventlistener,triggertemplate,triggerbinding
-kubectl -n tekton-pipelines logs -l eventlistener=shop-listener --tail=50
+kubectl -n shop-pipelines get eventlistener,triggertemplate,triggerbinding
+kubectl -n shop-pipelines logs -l eventlistener=shop-listener --tail=50
 ```
 
 ## 安全边界
@@ -291,7 +291,7 @@ GitLab 默认禁止 webhook 请求内网地址。bootstrap 脚本会打开这个
 
 **EventListener 日志里出现 `Invalid X-Gitlab-Token`**
 
-webhook 里的令牌与 `tekton-pipelines/gitlab-webhook` 不一致。重新运行 `platform/gitlab/bootstrap.sh`，它会用 Secret 里的值重建 webhook。
+webhook 里的令牌与 `shop-pipelines/gitlab-webhook` 不一致。重新运行 `platform/gitlab/bootstrap.sh`，它会用 Secret 里的值重建 webhook。
 
 **Tekton 克隆失败**
 

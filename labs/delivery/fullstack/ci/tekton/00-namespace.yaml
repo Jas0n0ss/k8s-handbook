@@ -1,0 +1,12 @@
+# 流水线单独放在 shop-pipelines，不放进 Tekton 自己的 tekton-pipelines：
+# Tekton 安装时给 tekton-pipelines 打了 restricted 的 Pod 安全标签，而 Buildah 构建需要特权容器、
+# gitops 写回步骤以 root 运行，在那里会被准入直接拒绝。
+# 这个命名空间只跑 CI，用 privileged 放行，同时用 warn/audit 提示哪些步骤不满足 restricted。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop-pipelines
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

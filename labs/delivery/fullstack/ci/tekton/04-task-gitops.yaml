@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: gitops-update-image
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   description: 把新 tag 写进部署仓库的 overlay，提交并推送，Argo CD 随后同步。
   params:

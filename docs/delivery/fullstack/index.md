@@ -241,7 +241,7 @@ labs/delivery/fullstack/
 | MetalLB | `192.168.2.220-230`，Higress 固定 `.220` |
 | 域名 | `shop`、`argocd`、`grafana`、`nacos`、`harbor`、`gitlab`、`sonar`.home.arpa |
 | 镜像 | `harbor.home.arpa/shop/<service>:<git-sha>` |
-| 命名空间 | `shop`、`nacos`、`data`、`observability`、`argocd`、`tekton-pipelines` 等 |
+| 命名空间 | `shop`、`nacos`、`data`、`observability`、`argocd`、`tekton-pipelines`（Tekton 控制器）、`shop-pipelines`（流水线）等 |
 
 域名先写进 `/etc/hosts`：
 

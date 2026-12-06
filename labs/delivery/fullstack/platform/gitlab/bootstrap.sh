@@ -7,7 +7,7 @@ GITLAB_URL="${GITLAB_URL:-http://gitlab.home.arpa}"
 GITLAB_INTERNAL="${GITLAB_INTERNAL:-http://gitlab.gitlab.svc.cluster.local}"
 GITLAB_NS="${GITLAB_NS:-gitlab}"
 GROUP="${GROUP:-shop}"
-LISTENER="${LISTENER:-http://el-shop-listener.tekton-pipelines.svc.cluster.local:8080}"
+LISTENER="${LISTENER:-http://el-shop-listener.shop-pipelines.svc.cluster.local:8080}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PUSH="${PUSH:-true}"
 
@@ -94,10 +94,10 @@ fi
 
 # GitLab 把这个值原样放进 X-Gitlab-Token 头，Tekton 的 gitlab 拦截器逐字比对
 echo "==> 配置 webhook"
-WEBHOOK_TOKEN=$(kubectl -n tekton-pipelines get secret gitlab-webhook -o jsonpath='{.data.token}' 2>/dev/null | base64 -d || true)
+WEBHOOK_TOKEN=$(kubectl -n shop-pipelines get secret gitlab-webhook -o jsonpath='{.data.token}' 2>/dev/null | base64 -d || true)
 if [[ -z "$WEBHOOK_TOKEN" ]]; then
   WEBHOOK_TOKEN=$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 32)
-  kubectl -n tekton-pipelines create secret generic gitlab-webhook --from-literal=token="$WEBHOOK_TOKEN"
+  kubectl -n shop-pipelines create secret generic gitlab-webhook --from-literal=token="$WEBHOOK_TOKEN"
 fi
 for repo in order-service payment-service inventory-service web; do
   pid=$(project_id "$repo")

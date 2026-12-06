@@ -24,7 +24,7 @@ kubectl -n gitlab rollout status statefulset/gitlab --timeout=20m
 1. 生成一个 7 天有效的 root 引导令牌；
 2. 放行 webhook 访问集群内地址；
 3. 创建 `shop` 组与四个服务仓库、`shop-deploy`，把 `services/` 与 `gitops/shop-deploy` 推上去；
-4. 为每个服务仓库配置指向 Tekton EventListener 的 push webhook，令牌存进 `tekton-pipelines/gitlab-webhook`；
+4. 为每个服务仓库配置指向 Tekton EventListener 的 push webhook，令牌存进 `shop-pipelines/gitlab-webhook`；
 5. 给 `shop-deploy` 创建两个项目访问令牌：`tekton-ci`（写）写入 `ci-secrets/git-token`，`argocd`（只读）写入 Argo CD 仓库凭据。
 
 ## 验证
@@ -37,7 +37,7 @@ open http://gitlab.home.arpa   # root / 01-secret.yaml 里的密码
 修改一次订单服务并提交，观察流水线自动创建：
 
 ```bash
-kubectl -n tekton-pipelines get pipelineruns -w
+kubectl -n shop-pipelines get pipelineruns -w
 ```
 
 ## 换成 Gitea 或 Forgejo

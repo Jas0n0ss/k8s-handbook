@@ -7,7 +7,7 @@ kubectl get crd imagevalidatingpolicies.policies.kyverno.io >/dev/null 2>&1 || {
   exit 1
 }
 ./generate-keys.sh
-PUB=$(kubectl -n tekton-pipelines get secret cosign-key -o jsonpath='{.data.cosign\.pub}' | base64 -d)
+PUB=$(kubectl -n shop-pipelines get secret cosign-key -o jsonpath='{.data.cosign\.pub}' | base64 -d)
 TMP=$(mktemp)
 # 公钥是多行 PEM，按占位符所在行的缩进逐行替换
 PUB="$PUB" awk '/__PUBLIC_KEY__/ { match($0, /^ */); pad = substr($0, 1, RLENGTH); n = split(ENVIRON["PUB"], l, "\n"); for (i = 1; i <= n; i++) if (l[i] != "") print pad l[i]; next } { print }' \

@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: cosign-sign
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   params:
     - name: image

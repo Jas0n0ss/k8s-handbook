@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
   name: shop-ci
-  namespace: tekton-pipelines
+  namespace: shop-pipelines
 spec:
   description: 检出 → 测试 → Sonar → 构建推送 → 扫描 → 更新部署仓库。
   params:

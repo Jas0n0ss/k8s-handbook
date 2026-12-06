@@ -13,7 +13,7 @@
 
 ```bash
 kubectl apply -k ci/tekton/
-kubectl -n tekton-pipelines get tasks,pipelines
+kubectl -n shop-pipelines get tasks,pipelines
 ```
 
 凭证由平台脚本自动写入：
@@ -39,7 +39,7 @@ kubectl apply -f /tmp/ci-secrets.yaml
 ## 手工触发一次
 
 ```bash
-tkn pipeline start shop-ci -n tekton-pipelines \
+tkn pipeline start shop-ci -n shop-pipelines \
   --param repo-url=http://gitlab.gitlab.svc.cluster.local/shop/order-service.git \
   --param revision=main \
   --param service=order-service \
@@ -66,8 +66,8 @@ spec:
 
 `platform/gitlab/bootstrap.sh` 会自动配置。手工配置时：项目 → 设置 → Webhooks → 添加：
 
-- URL：`http://el-shop-listener.tekton-pipelines.svc.cluster.local:8080`
-- Secret token：`tekton-pipelines/gitlab-webhook` 里的 `token`
+- URL：`http://el-shop-listener.shop-pipelines.svc.cluster.local:8080`
+- Secret token：`shop-pipelines/gitlab-webhook` 里的 `token`
 - 触发：推送事件，分支过滤 `main`
 - 管理员需要在「管理 → 设置 → 网络 → 出站请求」里允许 webhook 访问本地网络
 
