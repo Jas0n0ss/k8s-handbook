@@ -12,13 +12,13 @@ spec:
     - broker
   storage:
     type: jbod
-    jbod:
-      volumes:
-        - id: 0
-          type: persistent-claim
-          size: 20Gi
-          class: longhorn
-          deleteClaim: false
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 20Gi
+        class: longhorn
+        deleteClaim: false
+        kraftMetadata: shared
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: Kafka

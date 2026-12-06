@@ -1,0 +1,104 @@
+name: Labs Smoke
+
+# 在 kind 里对核心章节的清单做冒烟：
+#   1. labs/core 全部清单经真实 apiserver 做 server-side dry-run（字段、默认值、准入都会检查）
+#   2. 原生准入策略实验按文章里的结果表逐个断言：该拒绝的拒绝，该放行的放行
+on:
+  push:
+    paths:
+      - "labs/core/**"
+      - "labs/security/admission-policy/**"
+      - "versions.json"
+      - ".github/workflows/labs-smoke.yml"
+  pull_request:
+    paths:
+      - "labs/core/**"
+      - "labs/security/admission-policy/**"
+      - "versions.json"
+      - ".github/workflows/labs-smoke.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: labs-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-kubectl@v5
+        with:
+          version: latest
+
+      - name: Install kind
+        run: |
+          curl -fsSL -o /tmp/kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64
+          chmod +x /tmp/kind
+          sudo mv /tmp/kind /usr/local/bin/kind
+
+      - name: Create cluster
+        run: |
+          NODE=$(jq -r '.kubernetes.kindNode' versions.json)
+          kind create cluster --name labs --image "kindest/node:${NODE}" --wait 120s
+          kubectl version
+
+      - name: labs/core server-side dry-run
+        run: |
+          # 清单里用到的命名空间先建好；dry-run 不会真正创建 Namespace
+          for ns in demo eshop; do kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -; done
+          fail=0
+          # snapshot.yaml 依赖 VolumeSnapshot CRD（需要先装 external-snapshotter），kind 默认没有
+          for f in $(find labs/core -name '*.yaml' ! -name snapshot.yaml | sort); do
+            if out=$(kubectl apply --dry-run=server -f "$f" 2>&1); then
+              echo "ok    $f"
+            else
+              echo "FAIL  $f"; echo "$out" | sed 's/^/      /'; fail=1
+            fi
+          done
+          exit $fail
+
+      - name: 原生准入策略
+        working-directory: labs/security/admission-policy
+        run: |
+          for f in 00-namespace.yaml 10-params.yaml 20-require-resources.yaml 21-binding.yaml \
+                   30-deny-latest.yaml 31-binding.yaml 40-require-team-label.yaml 41-binding.yaml \
+                   50-audit-only.yaml 51-binding.yaml; do
+            kubectl apply -f "$f"
+          done
+          # 策略编译与 binding 生效有短暂延迟
+          for i in $(seq 1 30); do
+            if ! kubectl -n policy-lab run probe --image=nginx:latest --dry-run=server -o name >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+
+          kubectl apply -f 60-bad-pods.yaml > /tmp/apply.txt 2>&1 || true
+          cat /tmp/apply.txt
+
+          fail=0
+          for p in no-resources latest-tag no-tag bad-registry hostpath-vol host-network privileged; do
+            if kubectl -n policy-lab get pod "$p" >/dev/null 2>&1; then
+              echo "FAIL  $p 应该被拒绝，却创建成功"; fail=1
+            else
+              echo "ok    $p 被拒绝"
+            fi
+          done
+          for p in no-owner good; do
+            if kubectl -n policy-lab get pod "$p" >/dev/null 2>&1; then
+              echo "ok    $p 已创建"
+            else
+              echo "FAIL  $p 应该放行，却被拒绝"; fail=1
+            fi
+          done
+          team=$(kubectl -n policy-lab get pod good -o jsonpath='{.metadata.labels.team}' 2>/dev/null || true)
+          echo "good 的 team 标签：${team:-<空>}"
+          exit $fail
+
+      - name: Dump on failure
+        if: failure()
+        run: |
+          kubectl get validatingadmissionpolicy,validatingadmissionpolicybinding,mutatingadmissionpolicy,mutatingadmissionpolicybinding || true
+          kubectl -n policy-lab get pods -o wide || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -40 || true

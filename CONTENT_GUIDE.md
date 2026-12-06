@@ -46,6 +46,8 @@ prereq: Service、CNI 与 DNS
 
 frontmatter 中的 `level`、`difficulty`、`duration`、`prereq` 会显示在标题上方。
 
+有动手实验的章节再加一个 `verified` 字段，记录最近一次实机跑通的时间、Kubernetes 版本和环境，例如 `verified: "2026-12 · v1.37.3 · kind"`；还没实机跑过的写 `verified: false`，标题上方会显示「未实机验证」。升级版本后重新跑一遍再更新这个字段。
+
 ## 动手实验写法
 
 实验是本手册的重点，要求读者照着做就能成功，失败时能自己定位。每个实验：

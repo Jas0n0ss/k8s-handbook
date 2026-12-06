@@ -1,0 +1,53 @@
+name: Labs Schema
+
+# 用 kubeconform 按目标 Kubernetes 版本校验 labs 下全部清单；CRD 的 schema 来自 datreeio/CRDs-catalog。
+on:
+  push:
+    paths:
+      - "labs/**/*.yaml"
+      - "labs/**/*.yml"
+      - "versions.json"
+      - ".github/workflows/labs-schema.yml"
+  pull_request:
+    paths:
+      - "labs/**/*.yaml"
+      - "labs/**/*.yml"
+      - "versions.json"
+      - ".github/workflows/labs-schema.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: labs-schema-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kubeconform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      - name: Validate
+        run: |
+          # 目标版本取 versions.json 的 kind 节点版本（schema 仓库按 x.y.0 发布）
+          K8S=$(jq -r '.kubernetes.kindNode' versions.json | sed 's/^v//')
+          mapfile -t files < <(grep -rlE '^kind:\s' labs --include='*.yaml' --include='*.yml' \
+            | grep -vE '/templates/|/charts/|/patches/|kustomization\.ya?ml$|values[^/]*\.ya?ml$' | sort)
+          echo "Kubernetes ${K8S}，校验 ${#files[@]} 个文件"
+          # InnoDBCluster：catalog 里的 schema 不允许 metadata.namespace，属于 schema 自身的问题
+          set +e
+          kubeconform -summary -output text -strict -ignore-missing-schemas \
+            -kubernetes-version "$K8S" -n 8 \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            -skip InnoDBCluster \
+            "${files[@]}" > /tmp/kubeconform.txt
+          code=$?
+          set -e
+          grep -vE ' is valid$| - skipped$' /tmp/kubeconform.txt || true
+          exit $code
