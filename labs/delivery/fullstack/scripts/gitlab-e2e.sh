@@ -25,8 +25,8 @@ fail() { printf '\033[1;31mFAIL\033[0m %s\n' "$*"; exit 1; }
 wait_for() { # wait_for <秒> <描述> <命令...>
   local timeout="$1" desc="$2"; shift 2
   local end=$((SECONDS + timeout))
-  until "$@" >/dev/null 2>&1; do
-    (( SECONDS < end )) || fail "等待超时：${desc}"
+  until "$@" >/tmp/wait_for.out 2>&1; do
+    if (( SECONDS >= end )); then tail -30 /tmp/wait_for.out >&2; fail "等待超时：${desc}"; fi
     sleep 5
   done
 }
