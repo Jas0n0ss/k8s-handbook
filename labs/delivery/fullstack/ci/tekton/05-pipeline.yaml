@@ -15,7 +15,8 @@ spec:
       type: string
     - name: language
       type: string
-      enum: ["java", "go", "rust"]
+      # 取值 java / go / rust；下面的 when 按语言选择测试任务
+      description: java | go | rust
     - name: context
       type: string
       default: "."
