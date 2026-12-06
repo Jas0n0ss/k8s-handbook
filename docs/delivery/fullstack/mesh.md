@@ -34,7 +34,7 @@ flowchart TB
     inv("inventory<br/>STRICT"):::backend
   end
   subgraph ctrl["控制面"]
-    istiod("istiod"):::cloud
+    istiod("istiod<br/>下发配置"):::cloud
     nacos("Nacos 3 副本"):::cloud
     mysql[("MySQL")]:::database
   end

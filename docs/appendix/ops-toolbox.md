@@ -5,9 +5,9 @@ Kubernetes 本身只是编排层。真正把一个集群用起来，需要下面
 ```mermaid
 %% title: 运维工具全景
 flowchart TB
-  dev("开发与交付<br/>Git · CI · Harbor · Argo CD"):::frontend
-  iac("IaC<br/>Terraform / Ansible"):::external
-  k8s("Kubernetes 集群<br/>API Server · etcd · kubelet"):::security
+  dev("开发与交付<br/>Git · CI<br/>Harbor · Argo CD"):::frontend
+  iac("IaC<br/>Terraform<br/>Ansible"):::external
+  k8s("Kubernetes 集群<br/>API Server · etcd<br/>kubelet"):::security
   rt("运行时与插件<br/>containerd · CNI · CSI"):::backend
   ops("运维与安全<br/>监控 · 策略 · 备份"):::cloud
   dev -->|"GitOps 同步"| k8s

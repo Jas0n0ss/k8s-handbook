@@ -11,17 +11,17 @@
 ```mermaid
 %% title: 实验环境组件依赖（推荐部署顺序）
 flowchart TB
-  s0("-1 建集群<br/>kubeadm / Kubespray / RKE2 / k3s"):::external --> s1("0 CNI"):::cloud --> s2("1–2 MetalLB → Traefik<br/>+ Gateway API"):::frontend --> s3("3 cert-manager"):::security --> s4[("4–5 存储 + Velero 备份")]:::database --> s5("6 Argo CD"):::cloud --> s6("7–8 Rancher · Harbor"):::backend --> s7("9 监控 + 日志<br/>Prometheus · Loki"):::backend --> s8("10 安全<br/>Kyverno · Trivy"):::security --> s9("11 业务应用"):::frontend
+  s0("-1 建集群<br/>kubeadm · Kubespray<br/>KubeKey · k3s …"):::external --> s1("0 CNI"):::cloud --> s2("1–2 MetalLB → Traefik<br/>+ Gateway API"):::frontend --> s3("3 cert-manager"):::security --> s4[("4–5 存储 + Velero 备份")]:::database --> s5("6 Argo CD"):::cloud --> s6("7–8 Rancher · Harbor"):::backend --> s7("9 监控 + 日志<br/>Prometheus · Loki"):::backend --> s8("10 安全<br/>Kyverno · Trivy"):::security --> s9("11 业务应用"):::frontend
 ```
 
 | 步骤 | 组件 | 目录 | 关键产出 |
 | :-: | --- | --- | --- |
-| -1 | 建集群 | [install](/start/install/) | kubeadm / Kubespray / RKE2 / k3s / Talos 任选 |
+| -1 | 建集群 | [install](/start/install/) | kubeadm / Kubespray / kubeasz / KubeKey / Sealos / RKE2 / k3s / Talos 任选 |
 | 0 | CNI 网络插件 | [network/README.md](/platform/network-quickref) | Pod 互通 |
 | 1 | MetalLB | [network/metallb](/platform/metallb) | `Service type=LoadBalancer` 拿到外部 IP |
 | 2 | Traefik | [network/traefik](/platform/traefik) | 80/443 入口、IngressRoute、Dashboard |
 | 2a | Gateway API | [network/gateway-api](/tech/gateway-api-lab) | 标准化路由：权重、Header、改写 |
-| 3 | cert-manager | [rancher/README.md](/platform/rancher) | Let's Encrypt 或私有 CA 签发证书 |
+| 3 | cert-manager | [platform/cert-manager](/platform/cert-manager) | Let's Encrypt 或私有 CA 签发证书 |
 | 4 | 存储 | [storage](/platform/storage-quickref) | local-path / NFS / Longhorn 三选一或混用 |
 | 5 | 备份 | [backup/velero](/platform/velero) | 定时备份资源与 PV 数据 |
 | 6 | Argo CD | [gitops/argocd](/tech/argocd-lab) | 之后的组件都可以交给 GitOps 管理 |
@@ -44,6 +44,7 @@ flowchart TB
 | RKE2 | server/agent 配置、HA 注册地址、etcd 快照与恢复 |
 | k3s | embedded etcd HA、关闭自带 Traefik/ServiceLB |
 | Talos | 配置生成、Layer2 VIP、Cilium 安装、日常 talosctl 操作 |
+| kubeasz | hosts 清单与变量覆盖、ezctl 一键部署、增删节点与升级 |
 | KubeKey | v4 inventory/config、kube-vip HA、离线包、增删节点与升级 |
 | Sealos | Clusterfile 生成、lvscare 高可用、离线导入导出（集群镜像最高 v1.33） |
 | Cluster API | kind + CAPD 本地实验、声明式扩容 |

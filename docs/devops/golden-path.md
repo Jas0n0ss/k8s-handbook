@@ -14,7 +14,7 @@ prereq: "CI/CD、Helm/Kustomize、Argo CD、Prometheus"
 ```mermaid
 %% title: 黄金路径：从提交到 SLO
 flowchart TB
-  dev("应用仓库<br/>commit"):::external --> ci("CI<br/>build · test · scan · sign"):::backend
+  dev("应用仓库<br/>commit"):::external --> ci("CI<br/>build · test<br/>scan · sign"):::backend
   ci -->|"推送"| reg[("镜像仓库<br/>digest + SBOM")]:::database
   ci -->|"提交 digest"| gop("GitOps 仓库"):::frontend --> argo("Argo CD<br/>sync"):::cloud --> roll("Argo Rollouts<br/>canary"):::messagebus --> prom{{"Prometheus 分析<br/>错误率 / P95"}}:::security
   prom -->|"达标"| prod("放量到 100%"):::cloud
@@ -33,7 +33,7 @@ kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/st
 kubectl create namespace argo-rollouts
 kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm install kps prometheus-community/kube-prometheus-stack -n monitoring --create-namespace
+helm install kps prometheus-community/kube-prometheus-stack --version 94.5.0 -n monitoring --create-namespace
 ```
 
 需要 `kubectl`、`helm`、`argocd`、`kubectl argo rollouts` 插件。实验集群至少 4C/8G；没有 LoadBalancer 时用 `port-forward` 访问 Argo CD 和 Grafana。

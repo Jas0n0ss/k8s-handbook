@@ -70,7 +70,7 @@ PrometheusRule 里的 `alert` 规则在 `expr` 为真并持续 `for` 指定时�
 ```mermaid
 %% title: kube-prometheus-stack 数据流
 flowchart TB
-  src("指标来源<br/>demoapp · kube-state-metrics<br/>node-exporter"):::frontend -->|"ServiceMonitor 等"| p[("Prometheus")]:::database
+  src("指标来源<br/>demoapp<br/>kube-state-metrics<br/>node-exporter"):::frontend -->|"ServiceMonitor 等"| p[("Prometheus")]:::database
   p -->|"告警"| am("Alertmanager"):::security
   p -->|"PromQL"| g("Grafana"):::frontend
   p --> ad("adapter → HPA"):::cloud
@@ -106,7 +106,7 @@ prometheus:
 ```bash
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
-helm install prometheus prometheus-community/kube-prometheus-stack \
+helm install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 \
   -n monitoring --create-namespace -f kube-prometheus-values.yaml
 kubectl -n monitoring get pod -l app.kubernetes.io/name=prometheus
 ```
@@ -188,7 +188,7 @@ rules:
 ```
 
 ```bash
-helm install prometheus-adapter prometheus-community/prometheus-adapter \
+helm install prometheus-adapter prometheus-community/prometheus-adapter --version 5.4.2 \
   -n monitoring -f prometheus-adapter-values.yaml
 ```
 
@@ -206,7 +206,7 @@ pods/http_requests_per_second
 **步骤 4 · 创建 Probe 黑盒探测**
 
 ```bash
-helm install blackbox prometheus-community/prometheus-blackbox-exporter \
+helm install blackbox prometheus-community/prometheus-blackbox-exporter --version 12.1.0 \
   -n monitoring --set fullnameOverride=blackbox-exporter
 ```
 

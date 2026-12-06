@@ -89,7 +89,7 @@ fullstack 默认 `parentbased_always_on`，保证演示能看到全部 trace。�
 
 ```mermaid
 %% title: fullstack 的 trace 数据流
-flowchart LR
+flowchart TB
   browser("浏览器<br/>生成 traceparent"):::external
   hg("Higress"):::security
   web("web<br/>Go otelhttp"):::frontend

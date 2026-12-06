@@ -32,7 +32,7 @@ prereq: "Pod、工作负载"
 
 ```mermaid
 %% title: 卷、PVC、PV 与 StorageClass
-flowchart LR
+flowchart TB
   pod["Pod 的 volumes"]:::frontend
   tmp["直接卷<br/>emptyDir · hostPath · nfs"]:::external
   pvc["PVC<br/>存储申请"]:::messagebus

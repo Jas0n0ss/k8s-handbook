@@ -38,8 +38,8 @@ flowchart TB
   u("kubectl / GitOps<br/>资源模板 + 策略"):::external --> a("karmada-apiserver<br/>+ etcd"):::security
   a --> sch("karmada-scheduler<br/>选择目标集群"):::backend --> b("ResourceBinding"):::messagebus
   b --> cm("controller-manager<br/>生成 Work"):::backend
-  cm --> m1("成员集群 kube02"):::cloud
-  cm --> m2("成员集群 kube03"):::cloud
+  cm --> m1("成员集群<br/>kube02"):::cloud
+  cm --> m2("成员集群<br/>kube03"):::cloud
   m1 -.->|"状态回流"| a
   m2 -.->|"状态回流"| a
 ```

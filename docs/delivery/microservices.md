@@ -94,7 +94,7 @@ Kubernetes 不保证启动顺序，Online Boutique 的做法是：服务启动�
 ```mermaid
 %% title: 链路数据：shop → Collector → Jaeger
 flowchart TB
-  apps("frontend · checkout · payment<br/>namespace shop"):::frontend --> oc("opentelemetrycollector:4317<br/>namespace shop"):::messagebus
+  apps("frontend · checkout<br/>payment<br/>namespace shop"):::frontend --> oc("opentelemetrycollector:4317<br/>namespace shop"):::messagebus
   oc == "jaeger.tracing.svc:4317" ==> j[("Jaeger<br/>namespace tracing")]:::database
   j --> ui("Jaeger UI :16686"):::frontend
 ```
