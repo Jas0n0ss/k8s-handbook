@@ -27,7 +27,7 @@ spec:
           params:
             - name: filter
               value: >-
-                body.project.path == 'order-service' &&
+                body.project.path_with_namespace == 'shop/order-service' &&
                 body.ref == 'refs/heads/main'
       bindings:
         - ref: gitlab-push
@@ -68,7 +68,7 @@ spec:
           params:
             - name: filter
               value: >-
-                body.project.path == 'payment-service' &&
+                body.project.path_with_namespace == 'shop/payment-service' &&
                 body.ref == 'refs/heads/main'
       bindings:
         - ref: gitlab-push
@@ -109,7 +109,7 @@ spec:
           params:
             - name: filter
               value: >-
-                body.project.path == 'inventory-service' &&
+                body.project.path_with_namespace == 'shop/inventory-service' &&
                 body.ref == 'refs/heads/main'
       bindings:
         - ref: gitlab-push
@@ -150,7 +150,7 @@ spec:
           params:
             - name: filter
               value: >-
-                body.project.path == 'web' &&
+                body.project.path_with_namespace == 'shop/web' &&
                 body.ref == 'refs/heads/main'
       bindings:
         - ref: gitlab-push

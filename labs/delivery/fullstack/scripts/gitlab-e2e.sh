@@ -95,7 +95,20 @@ up() {
   git -C "$work/order-service" push -q origin main
   sha=$(git -C "$work/order-service" rev-parse HEAD)
   count_runs() { kubectl -n tekton-pipelines get pipelineruns -l shop.io/service=order-service -o name | wc -l; }
-  wait_for 180 "webhook 触发 PipelineRun" bash -c "[ \$(kubectl -n tekton-pipelines get pipelineruns -l shop.io/service=order-service -o name | wc -l) -gt $before ]"
+  end=$((SECONDS + 180))
+  until [ "$(count_runs)" -gt "$before" ]; do
+    if (( SECONDS >= end )); then
+      pid=$(curl -fsS -H "PRIVATE-TOKEN: ${TEST_TOKEN}" "${GITLAB_URL}/api/v4/projects/shop%2Forder-service" | jq -r .id)
+      for hid in $(curl -fsS -H "PRIVATE-TOKEN: ${TEST_TOKEN}" "${GITLAB_URL}/api/v4/projects/${pid}/hooks" | jq -r '.[].id'); do
+        echo "--- hook ${hid} 最近的投递 ---" >&2
+        curl -sS -H "PRIVATE-TOKEN: ${TEST_TOKEN}" "${GITLAB_URL}/api/v4/projects/${pid}/hooks/${hid}/events?per_page=3" \
+          | jq -c '.[] | {response_status, execution_duration, response_body}' >&2 || true
+      done
+      kubectl -n tekton-pipelines logs deploy/el-shop-listener --tail=40 >&2 || true
+      fail "等待超时：webhook 触发 PipelineRun"
+    fi
+    sleep 5
+  done
   run=$(kubectl -n tekton-pipelines get pipelineruns -l shop.io/service=order-service \
     --sort-by=.metadata.creationTimestamp -o name | tail -1)
   rev=$(kubectl -n tekton-pipelines get "$run" -o jsonpath='{.spec.params[?(@.name=="revision")].value}')
@@ -107,7 +120,7 @@ up() {
   kubectl -n tekton-pipelines run fake-hook --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
     curl -s -o /dev/null -w '%{http_code}\n' -X POST \
     -H 'Content-Type: application/json' -H 'X-Gitlab-Event: Push Hook' -H 'X-Gitlab-Token: wrong-token' \
-    -d '{"object_kind":"push","ref":"refs/heads/main","after":"deadbeef","project":{"path":"order-service"}}' \
+    -d '{"object_kind":"push","ref":"refs/heads/main","after":"deadbeef","project":{"path_with_namespace":"shop/order-service"}}' \
     http://el-shop-listener.tekton-pipelines.svc.cluster.local:8080 || true
   sleep 15
   n2=$(count_runs)

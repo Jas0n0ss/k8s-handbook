@@ -142,7 +142,6 @@ GitLab 的 push 事件带 `X-Gitlab-Event: Push Hook` 与 `X-Gitlab-Token` 两�
   "ref": "refs/heads/main",
   "after": "9f2c1d0e...",
   "project": {
-    "path": "order-service",
     "path_with_namespace": "shop/order-service",
     "git_http_url": "http://gitlab.home.arpa/shop/order-service.git"
   },
@@ -167,7 +166,7 @@ EventListener 串两个拦截器：
       params:
         - name: filter
           value: >-
-            body.project.path == 'order-service' &&
+            body.project.path_with_namespace == 'shop/order-service' &&
             body.ref == 'refs/heads/main'
 ```
 
@@ -193,7 +192,7 @@ spec:
 | 项 | GitLab | Gitea / Forgejo |
 | --- | --- | --- |
 | 事件校验 | `gitlab` 拦截器比对 `X-Gitlab-Token` | `cel` 按 `X-Gitea-Event` 过滤，签名校验需自定义拦截器 |
-| 仓库名字段 | `body.project.path` | `body.repository.name` |
+| 仓库名字段 | `body.project.path_with_namespace`（如 `shop/web`） | `body.repository.name` |
 | 克隆地址 | `http://gitlab.gitlab.svc.cluster.local/shop/x.git` | `http://<release>-http.<ns>.svc.cluster.local:3000/shop/x.git` |
 
 反过来，团队已经在用 GitLab CI 时，也可以不装 Tekton：等价的流水线放在 [`ci/gitlab/.gitlab-ci.yml`](https://github.com/Jas0n0ss/k8s-handbook/blob/main/labs/delivery/fullstack/ci/gitlab/.gitlab-ci.yml)，阶段与 Tekton 一一对应：test → sonar → build → scan → gitops。

@@ -47,5 +47,5 @@ kubectl -n tekton-pipelines get pipelineruns -w
 | 能力 | GitLab | Gitea / Forgejo |
 | --- | --- | --- |
 | Webhook 校验 | Tekton `gitlab` 拦截器，比对 `X-Gitlab-Token` | `cel` 拦截器按 `X-Gitea-Event` 过滤，需另加签名校验 |
-| 仓库名字段 | `body.project.path` | `body.repository.name` |
+| 仓库名字段 | `body.project.path_with_namespace`（如 `shop/web`） | `body.repository.name` |
 | 克隆地址 | `http://gitlab.gitlab.svc.cluster.local/shop/<repo>.git` | `http://<release>-http.<ns>.svc.cluster.local:3000/shop/<repo>.git` |
