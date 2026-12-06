@@ -1,0 +1,36 @@
+name: Renovate
+
+# 仓库内自托管运行 Renovate，不需要安装 Renovate GitHub App。
+# - versions.json 里的 chart 小版本升级：升级后在同一提交里执行 versions:fix，同步正文与 labs，检查通过后直接合入 main
+# - 其他升级（镜像、chart 大版本）：只在「Dependency Dashboard」issue 里列出，勾选后才创建分支
+on:
+  schedule:
+    - cron: "0 0 * * 1" # 每周一 08:00（北京时间）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: renovatebot/github-action@v48.0.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          renovate-version: "45"
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_PLATFORM_COMMIT: "enabled"
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_REQUIRE_CONFIG: "required"
+          RENOVATE_GIT_AUTHOR: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          RENOVATE_ALLOWED_COMMANDS: '["^node scripts/check-versions\\.mjs( --fix)?$"]'
+          LOG_LEVEL: info

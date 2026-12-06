@@ -18,7 +18,7 @@
 - 写 `helm install` / `helm upgrade` 时必须带 `--version`，值与 `versions.json` 一致；新 chart 先登记再写正文。
 - 升级版本时只改 `versions.json`，再运行 `npm run versions:fix` 同步正文与 labs。
 - `npm run lint:versions` 检查漂移，CI 会跑。有意使用其他版本的位置（升级章节的起始版本等）登记在 `exceptions` 里。
-- Renovate 每周检查 chart 新版本并修改 `versions.json`，`versions-sync` 工作流把新版本同步到正文。
+- `Renovate` 工作流每周一在仓库内自托管运行（不需要安装 App）：chart 小版本与补丁修改 `versions.json` 后，在同一提交里执行 `versions:fix` 同步正文与 labs，检查通过后直接合入 main；镜像与 chart 大版本只列在 Dependency Dashboard issue 里，勾选后才处理。
 
 ## 章节骨架
 
