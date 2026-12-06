@@ -69,8 +69,12 @@ jobs:
             kubectl apply -f "$f"
           done
           # 策略编译与 binding 生效有短暂延迟
-          for i in $(seq 1 30); do
-            if ! kubectl -n policy-lab run probe --image=nginx:latest --dry-run=server -o name >/dev/null 2>&1; then break; fi
+          # 用服务端 dry-run 轮询：只有 no-owner 与 good 能通过，且 good 已被注入 team 标签，才算全部策略生效
+          for i in $(seq 1 60); do
+            admitted=$(kubectl apply --dry-run=server -f 60-bad-pods.yaml -o name 2>/dev/null | grep -c '^pod/' || true)
+            team=$(yq 'select(.metadata.name == "good")' 60-bad-pods.yaml \
+              | kubectl apply --dry-run=server -f - -o jsonpath='{.metadata.labels.team}' 2>/dev/null || true)
+            if [ "$admitted" = "2" ] && [ -n "$team" ]; then echo "策略已生效（第 $i 次探测）"; break; fi
             sleep 2
           done
 
