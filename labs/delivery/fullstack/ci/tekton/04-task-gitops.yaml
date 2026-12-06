@@ -37,7 +37,8 @@ spec:
       script: |
         #!/bin/sh
         set -eu
-        apk add --no-cache yq >/dev/null
+        # alpine 基础镜像不带 git；yq 用 mikefarah 版（Alpine 包名 yq-go）
+        apk add --no-cache git yq-go >/dev/null
         git config --global user.email "tekton-ci@shop.local"
         git config --global user.name "tekton-ci"
         AUTH_URL=$(printf '%s' "$(params.deploy-repo)" | sed "s#://#://oauth2:${GIT_TOKEN}@#")
