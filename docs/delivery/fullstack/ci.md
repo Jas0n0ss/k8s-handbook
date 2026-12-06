@@ -3,6 +3,7 @@ level: "L4 · 实战"
 difficulty: "实战"
 duration: "70 分钟"
 prereq: "Tekton 基础、Dockerfile、Harbor、GitLab"
+verified: false
 ---
 
 # CI 流水线：测试、扫描、构建与制品晋级

@@ -3,6 +3,7 @@ level: "L4 · 实战"
 difficulty: "进阶"
 duration: "60 分钟"
 prereq: "工作负载、Service 与 Ingress、存储与持久化"
+verified: "2026-12 · v1.37.0 · kind（CI 端到端）"
 ---
 
 # GitLab 平台部署

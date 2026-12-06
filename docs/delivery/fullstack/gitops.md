@@ -3,6 +3,7 @@ level: "L4 · 实战"
 difficulty: "实战"
 duration: "65 分钟"
 prereq: "Argo CD 基础、Kustomize、Argo Rollouts"
+verified: false
 ---
 
 # GitOps 与渐进式发布：让集群只从 Git 收敛

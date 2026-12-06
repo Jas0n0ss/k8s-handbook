@@ -3,6 +3,7 @@ level: "L4 · 实战"
 difficulty: "进阶"
 duration: "45 分钟"
 prereq: "Kubernetes 基础、Git、Helm"
+verified: "2026-12 · v1.37.0 · kind（CI 端到端）"
 ---
 
 # 代码仓库与 Webhook：把提交变成事件
@@ -33,6 +34,11 @@ flowchart TD
   robot -->|"push"| harbor
   run -->|"写 tag"| deploy
 ```
+
+
+::: tip 实测范围
+仓库的 `GitLab E2E` 工作流在 kind 里跑完这一章的整条链路：部署 GitLab 并运行 bootstrap，push 触发 PipelineRun 且 revision 与提交 SHA 一致，令牌错误的 webhook 被拦截器丢弃，gitops 任务用 CI 令牌写回 `shop-deploy`，Argo CD 用只读令牌读到私有仓库。构建、推送 Harbor 与签名需要 Harbor，不在这条工作流里。
+:::
 
 ## 你将学到
 
