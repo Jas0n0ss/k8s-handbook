@@ -66,16 +66,3 @@
   padding-left: 12px;
   border-left: 1px solid var(--vp-c-divider);
 }
-
-/* 首页五个阶段卡片：宽屏排成一排，避免 4 + 1 换行 */
-@media (min-width: 1150px) {
-  .VPFeatures {
-    padding-inline: 32px;
-  }
-  .VPFeatures .container {
-    max-width: 1360px;
-  }
-  .VPFeatures .items > .item.grid-4 {
-    width: 20%;
-  }
-}
