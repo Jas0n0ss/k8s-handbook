@@ -36,7 +36,7 @@
     "homepage/homepage": { "chart": "homepage", "registry": "https://jameswynn.github.io/helm-charts", "version": "2.1.0" },
     "ingress-nginx/ingress-nginx": { "chart": "ingress-nginx", "registry": "https://kubernetes.github.io/ingress-nginx", "version": "4.15.1" },
     "jellyfin/jellyfin": { "chart": "jellyfin", "registry": "https://jellyfin.github.io/jellyfin-helm", "version": "3.7.0" },
-    "jenkins/jenkins": { "chart": "jenkins", "registry": "https://charts.jenkins.io", "version": "5.14.10" },
+    "jenkins/jenkins": { "chart": "jenkins", "registry": "https://charts.jenkins.io", "version": "5.14.11" },
     "jetstack/cert-manager": { "chart": "cert-manager", "registry": "https://charts.jetstack.io", "version": "v1.21.3" },
     "kedacore/keda": { "chart": "keda", "registry": "https://kedacore.github.io/charts", "version": "2.21.1" },
     "kubevious/kubevious": { "chart": "kubevious", "registry": "https://helm.kubevious.io", "version": "1.2.2" },
