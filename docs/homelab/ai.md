@@ -53,7 +53,7 @@ flowchart TB
 ```bash
 helm repo add ollama https://otwld.github.io/ollama-helm/
 helm repo update ollama
-helm install ollama ollama/ollama --version 1.96.0 \
+helm install ollama ollama/ollama --version 1.97.0 \
   -n ai --create-namespace \
   -f labs/homelab/ai/ollama-values.yaml
 ```
@@ -334,7 +334,7 @@ kubectl get crd | grep -E 'clickhouse.com|cert-manager.io'
 helm install cert-manager oci://quay.io/jetstack/charts/cert-manager \
   --version v1.21.3 -n cert-manager --create-namespace --set crds.enabled=true
 helm install clickhouse-operator oci://ghcr.io/clickhouse/clickhouse-operator-helm \
-  --version 0.0.8 -n clickhouse-operator --create-namespace
+  --version 0.0.9 -n clickhouse-operator --create-namespace
 kubectl wait --for=condition=Established \
   crd/clickhouseclusters.clickhouse.com crd/keeperclusters.clickhouse.com \
   --timeout=180s
@@ -345,7 +345,7 @@ kubectl wait --for=condition=Established \
 ```bash
 helm repo add langfuse https://langfuse.github.io/langfuse-k8s
 helm repo update langfuse
-helm install langfuse langfuse/langfuse --version 2.3.2 \
+helm install langfuse langfuse/langfuse --version 2.4.1 \
   -n langfuse --create-namespace \
   -f labs/homelab/ai/langfuse-values.yaml
 ```

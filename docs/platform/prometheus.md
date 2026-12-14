@@ -106,7 +106,7 @@ prometheus:
 ```bash
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
-helm install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 \
+helm install prometheus prometheus-community/kube-prometheus-stack --version 94.7.1 \
   -n monitoring --create-namespace -f kube-prometheus-values.yaml
 kubectl -n monitoring get pod -l app.kubernetes.io/name=prometheus
 ```
@@ -188,7 +188,7 @@ rules:
 ```
 
 ```bash
-helm install prometheus-adapter prometheus-community/prometheus-adapter --version 5.4.2 \
+helm install prometheus-adapter prometheus-community/prometheus-adapter --version 5.4.4 \
   -n monitoring -f prometheus-adapter-values.yaml
 ```
 
@@ -206,7 +206,7 @@ pods/http_requests_per_second
 **步骤 4 · 创建 Probe 黑盒探测**
 
 ```bash
-helm install blackbox prometheus-community/prometheus-blackbox-exporter --version 12.1.0 \
+helm install blackbox prometheus-community/prometheus-blackbox-exporter --version 12.1.1 \
   -n monitoring --set fullnameOverride=blackbox-exporter
 ```
 

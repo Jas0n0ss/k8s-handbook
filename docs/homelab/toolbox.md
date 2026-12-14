@@ -113,7 +113,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: tools.home.arpa' http://192.1
 ```bash
 helm repo add stirling https://docs.stirlingpdf.com/Stirling-PDF-chart/
 helm repo update stirling
-helm install stirling stirling/stirling-pdf-chart --version 4.0.0 \
+helm install stirling stirling/stirling-pdf-chart --version 4.1.0 \
   -n tools \
   -f labs/homelab/toolbox/stirling-pdf-values.yaml
 ```

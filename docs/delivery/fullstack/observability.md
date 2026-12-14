@@ -61,9 +61,9 @@ helm repo update
 
 helm upgrade --install loki grafana/loki --version 7.7.0 -n observability --create-namespace \
   -f labs/delivery/fullstack/observability/loki/values.yaml
-helm upgrade --install tempo grafana-community/tempo --version 3.2.1 -n observability \
+helm upgrade --install tempo grafana-community/tempo --version 3.2.2 -n observability \
   -f labs/delivery/fullstack/observability/tempo/values.yaml
-helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 -n observability \
+helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.7.1 -n observability \
   -f labs/delivery/fullstack/observability/prometheus/values.yaml
 ```
 

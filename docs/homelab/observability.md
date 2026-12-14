@@ -186,7 +186,7 @@ kubectl -n dashboard scale deploy/homepage --replicas=1
 ```bash
 helm repo add vm https://victoriametrics.github.io/helm-charts
 helm repo update vm
-helm install vm vm/victoria-metrics-k8s-stack --version 0.99.1 \
+helm install vm vm/victoria-metrics-k8s-stack --version 0.100.2 \
   -n monitoring --create-namespace \
   -f labs/homelab/observability/victoria-metrics-values.yaml
 ```

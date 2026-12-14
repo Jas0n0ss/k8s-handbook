@@ -112,7 +112,7 @@ cd ../eks
 
 ```bash
 envsubst < karpenter-values.yaml > /tmp/karpenter-values.yaml
-helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version 1.15.3 \
+helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version 1.15.4 \
   --namespace kube-system -f /tmp/karpenter-values.yaml --wait
 ```
 

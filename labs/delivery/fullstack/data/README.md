@@ -19,7 +19,7 @@ helm upgrade --install redis-operator redis-operator/redis-operator --version 3.
 
 # 4. Strimzi
 helm repo add strimzi https://strimzi.io/charts/
-helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version 1.3.1 -n strimzi --create-namespace
+helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version 1.4.0 -n strimzi --create-namespace
 
 # 5. RabbitMQ Operator
 kubectl apply -f https://github.com/rabbitmq/cluster-operator/releases/latest/download/cluster-operator.yml

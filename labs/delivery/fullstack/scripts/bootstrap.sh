@@ -86,17 +86,17 @@ platform() {
   log "Harbor"
   helm repo add harbor https://helm.goharbor.io >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install harbor harbor/harbor --version 1.19.4 -n harbor --create-namespace \
+  helm upgrade --install harbor harbor/harbor --version 1.20.0 -n harbor --create-namespace \
     -f platform/harbor/values.yaml --wait --timeout 15m
 
   log "Argo CD"
   helm repo add argo https://argoproj.github.io/argo-helm >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install argocd argo/argo-cd --version 10.20.4 -n argocd --create-namespace \
+  helm upgrade --install argocd argo/argo-cd --version 10.20.11 -n argocd --create-namespace \
     -f gitops/argocd/values.yaml --wait --timeout 10m
 
   log "Argo Rollouts"
-  helm upgrade --install argo-rollouts argo/argo-rollouts --version 2.43.12 -n argo-rollouts --create-namespace \
+  helm upgrade --install argo-rollouts argo/argo-rollouts --version 2.44.1 -n argo-rollouts --create-namespace \
     --wait --timeout 5m
 
   log "Tekton"
@@ -137,7 +137,7 @@ data() {
   helm repo update >/dev/null
   helm upgrade --install mysql-operator mysql-operator/mysql-operator --version 2.3.2 -n mysql-operator --create-namespace --wait --timeout 10m
   helm upgrade --install redis-operator redis-operator/redis-operator --version 3.3.0 -n redis-operator --create-namespace --wait --timeout 10m
-  helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version 1.3.1 -n strimzi --create-namespace --wait --timeout 10m
+  helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version 1.4.0 -n strimzi --create-namespace --wait --timeout 10m
   kubectl apply -f https://github.com/rabbitmq/cluster-operator/releases/latest/download/cluster-operator.yml
   kubectl -n rabbitmq-system wait --for=condition=Available deploy --all --timeout=5m
 
@@ -156,7 +156,7 @@ sonar() {
   log "SonarQube"
   helm repo add sonarqube https://SonarSource.github.io/helm-chart-sonarqube >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install sonarqube sonarqube/sonarqube --version 2026.5.1008 -n sonar --create-namespace \
+  helm upgrade --install sonarqube sonarqube/sonarqube --version 2026.6.1000 -n sonar --create-namespace \
     -f platform/sonar/values.yaml --wait --timeout 20m
   bash platform/sonar/bootstrap.sh
 }
@@ -239,8 +239,8 @@ observability() {
   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
   helm repo update >/dev/null
   helm upgrade --install loki grafana/loki --version 7.7.0 -n observability --create-namespace -f observability/loki/values.yaml --wait --timeout 10m
-  helm upgrade --install tempo grafana-community/tempo --version 3.2.1 -n observability -f observability/tempo/values.yaml --wait --timeout 10m
-  helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 -n observability \
+  helm upgrade --install tempo grafana-community/tempo --version 3.2.2 -n observability -f observability/tempo/values.yaml --wait --timeout 10m
+  helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.7.1 -n observability \
     -f observability/prometheus/values.yaml --wait --timeout 15m
 
   kubectl apply -f observability/otel/collector.yaml

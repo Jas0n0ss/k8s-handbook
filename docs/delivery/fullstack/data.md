@@ -243,7 +243,7 @@ kubectl -n data get redisfailover shop-redis -w
 
 ```bash
 helm repo add strimzi https://strimzi.io/charts/
-helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version 1.3.1 \
+helm upgrade --install strimzi strimzi/strimzi-kafka-operator --version 1.4.0 \
   -n strimzi --create-namespace --wait
 kubectl apply -f labs/delivery/fullstack/data/kafka/kafka.yaml
 ```

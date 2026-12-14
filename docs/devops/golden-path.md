@@ -33,7 +33,7 @@ kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/st
 kubectl create namespace argo-rollouts
 kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm install kps prometheus-community/kube-prometheus-stack --version 94.5.0 -n monitoring --create-namespace
+helm install kps prometheus-community/kube-prometheus-stack --version 94.7.1 -n monitoring --create-namespace
 ```
 
 需要 `kubectl`、`helm`、`argocd`、`kubectl argo rollouts` 插件。实验集群至少 4C/8G；没有 LoadBalancer 时用 `port-forward` 访问 Argo CD 和 Grafana。

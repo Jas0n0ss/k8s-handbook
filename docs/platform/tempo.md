@@ -113,7 +113,7 @@ prometheus:
 
 ```bash
 cd labs/observability/tracing/tempo
-helm upgrade prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 -n monitoring \
+helm upgrade prometheus prometheus-community/kube-prometheus-stack --version 94.7.1 -n monitoring \
   --reuse-values -f prometheus-values-tempo.yaml
 kubectl -n monitoring rollout status statefulset/prometheus-prometheus-kube-prometheus-prometheus
 kubectl -n monitoring get prometheus -o jsonpath='{.items[0].spec.enableRemoteWriteReceiver}{"\n"}'
@@ -177,7 +177,7 @@ persistence:
 ```bash
 helm repo add grafana-community https://grafana-community.github.io/helm-charts
 helm repo update
-helm install tempo grafana-community/tempo --version 3.2.1 -n observability -f tempo-values.yaml
+helm install tempo grafana-community/tempo --version 3.2.2 -n observability -f tempo-values.yaml
 kubectl -n observability rollout status statefulset/tempo
 kubectl -n observability get svc tempo
 ```

@@ -147,7 +147,7 @@ helm repo add elastic https://helm.elastic.co && helm repo add fluent https://fl
 ```
 
 ```bash
-helm upgrade --install elastic-operator elastic/eck-operator --version 3.5.0 -n elastic-system --create-namespace
+helm upgrade --install elastic-operator elastic/eck-operator --version 3.6.0 -n elastic-system --create-namespace
 ```
 
 ```bash
@@ -158,7 +158,7 @@ kubectl create namespace logging
 
 ```yaml [es-kibana.yaml]
 # 由 ECK Operator 管理的 Elasticsearch（1 节点）与 Kibana
-# 前置：helm install elastic-operator elastic/eck-operator --version 3.5.0 -n elastic-system --create-namespace
+# 前置：helm install elastic-operator elastic/eck-operator --version 3.6.0 -n elastic-system --create-namespace
 apiVersion: elasticsearch.k8s.elastic.co/v1
 kind: Elasticsearch
 metadata:

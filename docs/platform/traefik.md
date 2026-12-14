@@ -56,7 +56,7 @@ helm repo add traefik https://traefik.github.io/charts && helm repo update
 ```
 
 ```bash
-helm upgrade --install traefik traefik/traefik --version 43.1.0 -n traefik-system --create-namespace -f values.yaml
+helm upgrade --install traefik traefik/traefik --version 43.3.0 -n traefik-system --create-namespace -f values.yaml
 ```
 
 ```bash
@@ -118,7 +118,7 @@ kubectl apply -f issuer.yaml
 3. 安装 Traefik（注意命名空间为 `kube-system`，与 `tls-values.yml` 中 extraObjects 的命名空间一致）：
 
 ```bash
-helm upgrade --install traefik traefik/traefik --version 43.1.0 -n kube-system -f tls-values.yml
+helm upgrade --install traefik traefik/traefik --version 43.3.0 -n kube-system -f tls-values.yml
 ```
 
 ```bash
@@ -638,7 +638,7 @@ helm repo update >/dev/null
 echo "Helm repo added: traefik"
 
 echo "Installing Traefik Helm chart into namespace $NS"
-helm upgrade --install traefik traefik/traefik --version 43.1.0 \
+helm upgrade --install traefik traefik/traefik --version 43.3.0 \
   --namespace "$NS" \
   --values values.yaml
 # 注意：不要用 --version "^3.0"，chart 版本号（如 43.x）与 Traefik 版本号（v3.x）不是一回事

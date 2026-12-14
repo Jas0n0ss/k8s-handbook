@@ -12,8 +12,8 @@ helm repo add prometheus-community https://prometheus-community.github.io/helm-c
 helm repo update
 
 helm upgrade --install loki grafana/loki --version 7.7.0 -n observability --create-namespace -f loki/values.yaml
-helm upgrade --install tempo grafana-community/tempo --version 3.2.1 -n observability -f tempo/values.yaml
-helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.5.0 \
+helm upgrade --install tempo grafana-community/tempo --version 3.2.2 -n observability -f tempo/values.yaml
+helm upgrade --install prometheus prometheus-community/kube-prometheus-stack --version 94.7.1 \
   -n observability -f prometheus/values.yaml
 
 # 2. 采集

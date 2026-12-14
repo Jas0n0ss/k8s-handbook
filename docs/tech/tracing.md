@@ -143,8 +143,8 @@ persistence: {enabled: false}
 
 ```bash
 helm repo add grafana-community https://grafana-community.github.io/helm-charts
-helm upgrade --install tempo grafana-community/tempo --version 3.2.1 -n observability --create-namespace -f tempo-values.yaml
-helm upgrade --install grafana grafana-community/grafana --version 14.7.1 -n observability \
+helm upgrade --install tempo grafana-community/tempo --version 3.2.2 -n observability --create-namespace -f tempo-values.yaml
+helm upgrade --install grafana grafana-community/grafana --version 14.9.0 -n observability \
   --set adminPassword=ChangeMe-grafana
 kubectl -n observability rollout status statefulset/tempo
 kubectl -n observability get svc tempo
