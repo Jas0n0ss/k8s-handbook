@@ -55,7 +55,7 @@ flowchart TB
 ```bash
 helm repo add chaos-mesh https://charts.chaos-mesh.org
 helm repo update
-helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.9 \
+helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.10 \
   -n chaos-mesh --create-namespace \
   -f labs/delivery/fullstack/hardening/resilience/chaos-mesh-values.yaml \
   --wait --timeout 10m

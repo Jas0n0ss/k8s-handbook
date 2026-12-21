@@ -152,7 +152,7 @@ helm repo add cilium https://helm.cilium.io/ && helm repo update
 ```
 
 ```bash
-helm install cilium cilium/cilium --version 1.20.5 -n kube-system --set ipam.mode=kubernetes
+helm install cilium cilium/cilium --version 1.20.6 -n kube-system --set ipam.mode=kubernetes
 ```
 
 其他 CNI 见 [网络指南](/platform/network-quickref)。

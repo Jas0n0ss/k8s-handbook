@@ -92,7 +92,7 @@ platform() {
   log "Argo CD"
   helm repo add argo https://argoproj.github.io/argo-helm >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install argocd argo/argo-cd --version 10.20.11 -n argocd --create-namespace \
+  helm upgrade --install argocd argo/argo-cd --version 10.20.12 -n argocd --create-namespace \
     -f gitops/argocd/values.yaml --wait --timeout 10m
 
   log "Argo Rollouts"
@@ -123,7 +123,7 @@ data() {
   nodes=$(kubectl get nodes --no-headers | wc -l | tr -d ' ')
   replicas=2
   [[ "${nodes}" -lt 3 ]] && replicas=1
-  helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace \
+  helm upgrade --install longhorn longhorn/longhorn --version 1.13.1 -n longhorn-system --create-namespace \
     -f data/longhorn/values.yaml \
     --set persistence.defaultClassReplicaCount="${replicas}" \
     --set defaultSettings.defaultReplicaCount="${replicas}" \
@@ -212,7 +212,7 @@ hardening() {
   log "Chaos Mesh"
   helm repo add chaos-mesh https://charts.chaos-mesh.org >/dev/null 2>&1 || true
   helm repo update >/dev/null
-  helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.9 \
+  helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.10 \
     -n chaos-mesh --create-namespace -f hardening/resilience/chaos-mesh-values.yaml \
     --wait --timeout 10m
 

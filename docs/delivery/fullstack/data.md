@@ -50,7 +50,7 @@ flowchart TB
 
 ```bash
 helm repo add longhorn https://charts.longhorn.io
-helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace \
+helm upgrade --install longhorn longhorn/longhorn --version 1.13.1 -n longhorn-system --create-namespace \
   -f labs/delivery/fullstack/data/longhorn/values.yaml
 kubectl -n longhorn-system rollout status deploy/longhorn-driver-deployer --timeout=10m
 ```

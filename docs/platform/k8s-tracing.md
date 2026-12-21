@@ -153,7 +153,7 @@ alternateConfig:
 
 ```bash
 cd labs/observability/tracing/k8s-components
-helm install otel-agent open-telemetry/opentelemetry-collector --version 0.184.3 \
+helm install otel-agent open-telemetry/opentelemetry-collector --version 0.185.0 \
   -n observability -f agent-values.yaml
 kubectl -n observability rollout status ds/otel-agent
 kubectl -n observability get pods -l app.kubernetes.io/instance=otel-agent -o wide

@@ -147,11 +147,11 @@ helm repo add rook-release https://charts.rook.io/release && helm repo update
 ```
 
 ```bash
-helm install rook-ceph rook-release/rook-ceph --version v1.21.4 -n rook-ceph --create-namespace
+helm install rook-ceph rook-release/rook-ceph --version v1.21.5 -n rook-ceph --create-namespace
 ```
 
 ```bash
-helm install rook-ceph-cluster rook-release/rook-ceph-cluster --version v1.21.4 -n rook-ceph --set operatorNamespace=rook-ceph
+helm install rook-ceph-cluster rook-release/rook-ceph-cluster --version v1.21.5 -n rook-ceph --set operatorNamespace=rook-ceph
 ```
 
 `rook-ceph-cluster` chart 默认会创建 `ceph-block`、`ceph-filesystem` 等 StorageClass。至少需要 3 个节点、每个节点一块未格式化的空闲磁盘。
@@ -228,7 +228,7 @@ kubectl apply -k "github.com/kubernetes-sigs/aws-ebs-csi-driver/deploy/kubernete
 
 ```bash
 helm repo add longhorn https://charts.longhorn.io
-helm install longhorn longhorn/longhorn --version 1.13.0 --namespace longhorn-system --create-namespace
+helm install longhorn longhorn/longhorn --version 1.13.1 --namespace longhorn-system --create-namespace
 ```
 
 ## 8. OpenEBS

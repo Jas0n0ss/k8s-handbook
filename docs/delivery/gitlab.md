@@ -402,7 +402,7 @@ runners:
 ```bash
 helm repo add gitlab https://charts.gitlab.io
 helm repo update
-helm install gitlab-runner gitlab/gitlab-runner --version 0.95.2 \
+helm install gitlab-runner gitlab/gitlab-runner --version 0.96.0 \
   -n gitlab -f runner-values.yaml
 kubectl -n gitlab logs deploy/gitlab-runner | grep -i "runner"
 ```

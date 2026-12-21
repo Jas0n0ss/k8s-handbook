@@ -7,7 +7,7 @@
 ```bash
 # 1. Longhorn（若集群已有默认 StorageClass 可跳过）
 helm repo add longhorn https://charts.longhorn.io
-helm upgrade --install longhorn longhorn/longhorn --version 1.13.0 -n longhorn-system --create-namespace -f longhorn/values.yaml
+helm upgrade --install longhorn longhorn/longhorn --version 1.13.1 -n longhorn-system --create-namespace -f longhorn/values.yaml
 
 # 2. MySQL Operator
 helm repo add mysql-operator https://mysql.github.io/mysql-operator/

@@ -100,7 +100,7 @@ helm repo add jetstack https://charts.jetstack.io && helm repo update
 ```
 
 ```bash
-helm upgrade --install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace --version v1.21.3 --set crds.enabled=true
+helm upgrade --install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace --version v1.22.0 --set crds.enabled=true
 ```
 
 ```bash

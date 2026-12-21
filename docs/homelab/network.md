@@ -185,7 +185,7 @@ kubectl -n auth rollout status sts/authentik-pg --timeout=180s
 ```bash
 helm repo add authentik https://charts.goauthentik.io
 helm repo update authentik
-helm install authentik authentik/authentik --version 2026.11.0 \
+helm install authentik authentik/authentik --version 2026.11.1 \
   -n auth \
   -f labs/homelab/network/authentik-values.yaml
 ```

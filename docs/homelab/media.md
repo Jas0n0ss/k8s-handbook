@@ -169,7 +169,7 @@ Immich 的 HTTP Helm 仓库已经停止更新，官方改用 OCI：
 
 ```bash
 helm install immich oci://ghcr.io/immich-app/immich-charts/immich \
-  --version 0.13.4 -n immich \
+  --version 0.14.0 -n immich \
   -f labs/homelab/media/immich-values.yaml
 ```
 

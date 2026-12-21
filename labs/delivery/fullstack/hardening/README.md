@@ -27,7 +27,7 @@ helm upgrade --install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --cre
 
 # 4. 韧性：Chaos Mesh
 helm repo add chaos-mesh https://charts.chaos-mesh.org
-helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.9 -n chaos-mesh --create-namespace \
+helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.10 -n chaos-mesh --create-namespace \
   -f resilience/chaos-mesh-values.yaml
 kubectl apply -f resilience/experiments/pod-kill.yaml
 ```

@@ -112,7 +112,7 @@ cd ../eks
 
 ```bash
 envsubst < karpenter-values.yaml > /tmp/karpenter-values.yaml
-helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version 1.15.4 \
+helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version 1.15.5 \
   --namespace kube-system -f /tmp/karpenter-values.yaml --wait
 ```
 
@@ -178,7 +178,7 @@ kubectl -n kube-system logs deploy/karpenter -f | grep -E "disrupting|deleted"
 helm repo add eks https://aws.github.io/eks-charts
 helm repo update eks
 envsubst < lbc-values.yaml > /tmp/lbc-values.yaml
-helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller --version 3.7.1 \
+helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller --version 3.8.0 \
   --namespace kube-system -f /tmp/lbc-values.yaml --wait
 ```
 

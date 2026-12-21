@@ -1,4 +1,4 @@
-# helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version 1.15.4 -n kube-system -f karpenter-values.yaml
+# helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter --version 1.15.5 -n kube-system -f karpenter-values.yaml
 # CLUSTER_NAME / QUEUE_NAME 用 envsubst 替换，值来自 terraform output
 settings:
   clusterName: ${CLUSTER_NAME}

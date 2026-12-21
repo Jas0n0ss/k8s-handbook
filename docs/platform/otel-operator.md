@@ -128,7 +128,7 @@ webhook 必须是 HTTPS，证书由 cert-manager 签发并注入 `MutatingWebhoo
 ```bash
 cd labs/observability/tracing/operator
 kubectl get pods -n cert-manager
-helm install opentelemetry-operator open-telemetry/opentelemetry-operator --version 0.131.0 \
+helm install opentelemetry-operator open-telemetry/opentelemetry-operator --version 0.132.0 \
   -n opentelemetry-operator-system --create-namespace -f operator-values.yaml
 kubectl -n opentelemetry-operator-system rollout status deploy/opentelemetry-operator
 kubectl get crd | grep opentelemetry

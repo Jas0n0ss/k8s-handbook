@@ -87,7 +87,7 @@ helm repo add jetstack https://charts.jetstack.io && helm repo update
 ```
 
 ```bash
-helm upgrade --install cert-manager jetstack/cert-manager --version v1.21.3 -n cert-manager --create-namespace --set crds.enabled=true
+helm upgrade --install cert-manager jetstack/cert-manager --version v1.22.0 -n cert-manager --create-namespace --set crds.enabled=true
 ```
 
 ```bash
@@ -117,7 +117,7 @@ openssl req -x509 -new -nodes -key rootCA.key -sha256 -days 3650 -out rootCA.crt
 ### C.2 安装 cert-manager 并创建 ClusterIssuer
 
 ```bash
-helm upgrade --install cert-manager jetstack/cert-manager --version v1.21.3 -n cert-manager --create-namespace --set crds.enabled=true
+helm upgrade --install cert-manager jetstack/cert-manager --version v1.22.0 -n cert-manager --create-namespace --set crds.enabled=true
 ```
 
 ```bash

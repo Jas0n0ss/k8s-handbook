@@ -60,7 +60,7 @@ hardening-supply-chain: ## Kyverno + Cosign 签名与准入
 
 hardening-resilience: ## Chaos Mesh + 实验
 	helm repo add chaos-mesh https://charts.chaos-mesh.org
-	helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.9 -n chaos-mesh --create-namespace -f hardening/resilience/chaos-mesh-values.yaml
+	helm upgrade --install chaos-mesh chaos-mesh/chaos-mesh --version 2.8.10 -n chaos-mesh --create-namespace -f hardening/resilience/chaos-mesh-values.yaml
 
 e2e-kind: ## 本地完整数据流（kind：MySQL/Redis/Nacos/Kafka + 四服务）
 	CLUSTER=shop-e2e ./scripts/local-kind.sh up

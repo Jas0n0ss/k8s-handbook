@@ -188,7 +188,7 @@ rules:
 ```
 
 ```bash
-helm install prometheus-adapter prometheus-community/prometheus-adapter --version 5.4.4 \
+helm install prometheus-adapter prometheus-community/prometheus-adapter --version 5.5.0 \
   -n monitoring -f prometheus-adapter-values.yaml
 ```
 
